@@ -251,10 +251,21 @@ export const showFact = panel((cat, fact = randomFact(cat), onAnother) => {
   );
 });
 
+// Text colour for a button filled with `hex`: white or near-black, whichever contrasts more (WCAG luminance).
+function onColor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#0b0814';
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(m[1].slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.179 ? '#ffffff' : '#0b0814';
+}
+
 export const showSocial = panel((s) => {
   openPanel(
     s.label,
-    `<div class="social-one" style="--c:${esc(s.color)}">
+    `<div class="social-one" style="--c:${esc(s.color)};--on:${onColor(s.color)}">
        ${logoHTML(s, 'logo-big')}
        <div class="big">${esc(s.handle)}</div>
        <a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener">${t('open')} ${esc(s.label)} ↗</a>

@@ -107,6 +107,22 @@ const LOGOS = {
       '....PPP.....',
     ],
   },
+  lastfm: {
+    colors: { R: '#d51007', W: '#ffffff' },
+    rows: [
+      '.RRRRRRRRRRRR.',
+      'RRRRRRRRRRRRRR',
+      'RRRRRRRRRRRRRR',
+      'RRWWWRRRRWWWRR',
+      'RRRRRWRRWRRRRR',
+      'RRWWWWRRRWWRRR',
+      'RRWRRWRRRRRWRR',
+      'RRWWWWRRWWWRRR',
+      'RRRRRRRRRRRRRR',
+      'RRRRRRRRRRRRRR',
+      '.RRRRRRRRRRRR.',
+    ],
+  },
 };
 
 export const LOGO_IDS = Object.keys(LOGOS);

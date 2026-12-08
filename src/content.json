@@ -216,6 +216,14 @@
       "handle": "vkeq",
       "url": "https://discord.com/users/692789059323560017",
       "color": "#5865f2"
+    },
+    {
+      "id": "lastfm",
+      "icon": "lastfm",
+      "label": "Last.fm",
+      "handle": "vkeq",
+      "url": "https://www.last.fm/user/vkeq",
+      "color": "#d51007"
     }
   ]
 }
