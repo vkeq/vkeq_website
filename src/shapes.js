@@ -16,7 +16,8 @@ export function turned(profile, sides = 9) {
       const [a, b] = [profile[i - 1], profile[i]];
       if (a[0] < 1e-3 && b[0] < 1e-3) continue;
       const points = a[0] < 1e-3 ? [at(j, a), at(j + 1, b), at(j, b)] : b[0] < 1e-3 ? [at(j, a), at(j + 1, a), at(j, b)] : [at(j, a), at(j + 1, a), at(j + 1, b), at(j, b)];
-      faces.push({ points, strip: b[2], shade: tone(i, j) });
+      const top = b[0] < 1e-3 && a[1] === b[1]; // a flat round top has one shade: with many it would have rays
+      faces.push({ points, strip: b[2], shade: tone(i, top ? 0 : j) });
     }
   const [r, y, strip] = profile.at(-1);
   if (r > 1e-3) faces.push({ points: Array.from({ length: sides }, (_, j) => at(j, [r, y])), strip, shade: 40 });

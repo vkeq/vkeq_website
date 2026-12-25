@@ -156,8 +156,8 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   for (const [x, z, s, r] of [[30.9, 6.35, 0.95, 0], [31.75, 6.72, 0.8, 1], [32.55, 6.4, 0.9, 2], [33.3, 6.66, 0.72, 3], [35.9, 8.35, 0.66, 4], [36.3, 9.05, 0.7, 5]]) flat.add('step' + (Math.round(x * 3) % 3), x, 0, z, { turn: r, scale: s });
 
   // the sword: two round steps of stone, a stand of dark wood
-  kit.pieces.dais ??= turned([[2.36, 0, SLAB], [2.36, 0.2, SLAB], [2.2, 0.28, 0], [1.72, 0.28, SLAB], [1.72, 0.5, SLAB], [1.58, 0.58, 0]], 12);
-  still.add('dais', SWORD.x, 0, SWORD.z, { turn: 0.26 });
+  kit.pieces.sword_steps ??= turned([[2.36, 0, SLAB], [2.36, 0.2, SLAB], [2.2, 0.28, 0], [1.72, 0.28, SLAB], [1.72, 0.5, SLAB], [1.58, 0.58, 0]], 12);
+  still.add('sword_steps', SWORD.x, 0, SWORD.z, { turn: 0.26 });
   const wood = new VoxBatch(8);
   {
     const y = 0.29;
@@ -213,8 +213,8 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   }
 
   // the book on its lectern, two candles, the light of the moon on it
-  kit.pieces.lectern ??= turned([[0.62, 0, SLAB], [0.62, 0.16, SLAB], [0.4, 0.26, 0], [0.32, 0.36, SLAB], [0.3, 1.1, SLAB], [0.52, 1.3, SLAB], [0.56, 1.44, 0]], 4);
-  still.add('lectern', BOOK.x, 0, BOOK.z);
+  kit.pieces.book_stone ??= turned([[0.62, 0, SLAB], [0.62, 0.16, SLAB], [0.4, 0.26, 0], [0.32, 0.36, SLAB], [0.3, 1.1, SLAB], [0.52, 1.3, SLAB], [0.56, 1.44, 0]], 4);
+  still.add('book_stone', BOOK.x, 0, BOOK.z);
   const pages = new VoxBatch(9, { glow: true });
   const book = new THREE.Group();
   {

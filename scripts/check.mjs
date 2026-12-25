@@ -1,7 +1,7 @@
 // npm run check : what the browser may remember, the two languages of the legal texts, the camera and what it hides,
 // the katana, the creatures, the secret garden, the verses (no browser needed)
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
 import { PITCH, TITLE, enter, glide, heading, place, snap, turn } from '../src/camera.js';
@@ -178,5 +178,14 @@ const run = (seconds) => {
   return pace.extra;
 };
 assert.deepEqual([run(() => 1 / 60), run((extra) => 0.05 / (extra + 1)), run((extra) => 0.09 / (extra * 0.3 + 1)), run(() => 1 / 30)], [0, 1, 2, 0]);
+
+// the pieces of all the rooms share one list: with the same name twice, the second room gets the thing of the first
+const names = new Map();
+for (const file of readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.js')))
+  for (const [, name] of readFileSync(`src/${file}`, 'utf8').matchAll(/pieces\.(\w+) \?\?=/g)) {
+    assert.ok(!names.has(name), `the piece "${name}" is in ${names.get(name)} and in ${file}`);
+    names.set(name, file);
+  }
+assert.ok(names.size > 20, 'they are found');
 
 console.log('check ok');
