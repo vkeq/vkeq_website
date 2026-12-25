@@ -111,7 +111,8 @@ export function createCamera(el, { busy, tap }) {
   };
   el.addEventListener('pointerup', (e) => release(e, false));
   for (const name of ['pointercancel', 'lostpointercapture']) el.addEventListener(name, (e) => release(e, true));
-  el.addEventListener('wheel', (e) => busy() || (view.zoom = clamp(view.zoom + Math.sign(e.deltaY) * 0.08, ZOOM)), { passive: true });
+  // a notch of a wheel (100 pixels, or 3 lines) is one step, the many small moves of a trackpad add up to it
+  el.addEventListener('wheel', (e) => busy() || (view.zoom = clamp(view.zoom + clamp(e.deltaY * (e.deltaMode ? 33 : 1) * 0.0008, [-0.08, 0.08]), ZOOM)), { passive: true });
   const drop = () => {
     fingers.clear();
     document.body.classList.remove('turning');

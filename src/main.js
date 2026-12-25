@@ -85,7 +85,9 @@ async function boot() {
   // Photo mode (used only by the scripts that make README images): fixed camera, no UI.
   const photo = { pixelScale: 0, camera: null, hideUI: false };
 
+  let resized = false; // the canvas is empty since then
   function resize() {
+    resized = true;
     const w = window.innerWidth;
     const h = window.innerHeight;
     // phones always render at 1/2 (small screens need every pixel), tablets at 1/3, desktops by window width
@@ -127,7 +129,7 @@ async function boot() {
     performance: UI.showPerformance,
     social: UI.showSocial,
     allSocials: UI.showAllSocials,
-    fact: (cat) => UI.showFact(cat, undefined, () => sfx[FACT_SOUND[cat]]?.()),
+    fact: (cat) => UI.showFact(cat, () => sfx[FACT_SOUND[cat]]?.()),
     verse: () => UI.showVerse(verse(), verse),
     // the golden katana: taken, or put back
     gild(on) {
@@ -350,7 +352,7 @@ async function boot() {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     if (k === ' ') return swing();
     if (k === 'e' || k === 'enter') {
-      if (nearest) interact(nearest);
+      if (nearest && !e.repeat) interact(nearest);
       return;
     }
     if (k === 'm') {
@@ -369,7 +371,7 @@ async function boot() {
   raycaster.layers.enableAll();
   const ndc = new THREE.Vector2();
   const view = createCamera(canvas, { busy: () => !started || UI.isPanelOpen(), tap });
-  canvas.addEventListener('pointerdown', () => (started ? initAudio() : start()));
+  canvas.addEventListener('pointerdown', () => started && initAudio());
 
   // How far from the camera does a ray touch a barrel, a crate or a vase? A bit more is allowed around it: fingers are wide.
   function reach({ x, z, r }, o, d) {
@@ -422,6 +424,7 @@ async function boot() {
   $('#prompt').addEventListener('click', () => nearest && !UI.isPanelOpen() && interact(nearest));
   // the stroke answers when the finger comes down, not when it leaves
   $('#btn-strike').addEventListener('pointerdown', () => !UI.isPanelOpen() && swing());
+  $('#btn-strike').addEventListener('click', (e) => !e.detail && swing()); // chosen with a key or a screen reader
   $('#btn-menu').addEventListener('click', () => {
     sfx.ui();
     UI.showMenu(goTo, shrine.open);
@@ -467,7 +470,7 @@ async function boot() {
     e.stopPropagation();
     start();
   });
-  $('#intro').addEventListener('pointerdown', (e) => e.target.closest('.intro-foot') || start());
+  $('#intro').addEventListener('click', (e) => e.target.closest('.intro-foot') || start());
   $('#start').focus();
 
   // ---------------- Loop ----------------
@@ -551,8 +554,8 @@ async function boot() {
         if (!collides(nx, pos.z)) pos.x = nx;
         if (!collides(pos.x, nz)) pos.z = nz;
       }
-      // stuck while following a path → give up
-      if (path && dt > 0 && pos.x === ox && pos.z === oz) {
+      // stuck while following a path, or sliding along a wall by less and less → give up
+      if (path && dt > 0 && Math.hypot(pos.x - ox, pos.z - oz) < speed * dt * 0.1) {
         if (++stuckFrames > 12) stopPath();
       } else stuckFrames = 0;
       stepAcc += dt * speed;
@@ -650,7 +653,8 @@ async function boot() {
     if (started) minimap.draw(pos.x, pos.z, time, view.view.yaw);
     updateLabels();
     // behind an open panel one frame in three is enough
-    if (frames++ % 3 === 0 || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position);
+    if (frames++ % 3 === 0 || resized || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position);
+    resized = false;
   }
   // everything is drawn once now, also what is not in sight: nothing will have to stop later to prepare it
   action.rehearse(true);
@@ -696,6 +700,9 @@ async function boot() {
     cut,
     action,
     shrine,
+    get walking() {
+      return !!path;
+    },
     teleport(x, z) {
       pos.set(x, 0, z);
       stopPath();

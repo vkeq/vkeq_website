@@ -106,6 +106,7 @@ export function createPlayer(kit) {
   ghost.renderOrder = -1;
 
   // ---- katana: on the back, or in the right hand for the strokes
+  const swords = {};
   let sword;
   let held = false;
   function hold(inHand) {
@@ -124,8 +125,9 @@ export function createPlayer(kit) {
   }
   /** Steel or gold. */
   function gild(on) {
+    const look = on ? 'gold' : 'steel';
     sword?.removeFromParent();
-    sword = katana(on ? 'gold' : 'steel');
+    sword = swords[look] ??= katana(look);
     sword.traverse((o) => o.layers.set(LAYER.mover));
     hold(held);
   }

@@ -104,7 +104,9 @@ Check desktop 1280x800, a phone in portrait AND landscape, and a tablet: use Pla
 `devices['iPhone 13 landscape']`, `devices['iPad (gen 7)']` so `isMobile`/`hasTouch`/UA are emulated and device.js
 picks the right layout (portrait uses a different camera). Touch drags on the joystick need CDP `Input.dispatchTouchEvent`.
 Every script enters with `await start(page, { touch })` from `scripts/start.cjs` and reads the address from `SITE_URL`. The dev server reloads the
-page whenever a file changes: for long tests build a copy and use `vite preview`. `npm run qa:game` plays for real: it breaks, opens, takes, reads.
+page whenever a file changes: for long tests build a copy and use `vite preview`. `npm run qa:game` plays for real: it breaks, opens, takes, reads. Then `scripts/qa/habits.cjs` does what people do: it taps
+beside a panel, holds a key down, scrolls with a trackpad, resizes the window, walks against a wall. What closes or starts something listens to
+`click`, not `pointerdown`: otherwise the click that follows presses what was underneath.
 
 ## UI polish rules (from the impeccable / mobile-native / review-animations / break-ui passes)
 - No emoji as icons: panel icons are 12x12 pixel maps in `src/icons.js` (`iconHTML(name)`); add new ones there.

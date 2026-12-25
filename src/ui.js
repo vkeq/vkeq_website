@@ -39,7 +39,7 @@ function openPanel(title, html, { onClose, wide = false, accent = '#f5c542', aft
   $('#panel-close').setAttribute('aria-label', t('close'));
   if (p.hidden) {
     p.hidden = false;
-    $('#intro').inert = true; // over the first screen, Tab and Enter stay in the panel
+    $('#intro').inert = $('#hud').inert = true; // Tab and Enter stay in the panel
     onCloseCb = onClose || null;
     requestAnimationFrame(() => box.focus({ preventScroll: true })); // the dialog itself takes focus; Tab reaches its controls
   } else if (document.activeElement === document.body) box.focus({ preventScroll: true }); // the focused control went away with the old content
@@ -59,7 +59,7 @@ export function closePanel() {
   const p = $('#panel');
   if (p.hidden) return;
   p.hidden = true;
-  $('#intro').inert = false;
+  $('#intro').inert = $('#hud').inert = false;
   rerender = null;
   sfx.close();
   const cb = onCloseCb;
@@ -77,9 +77,10 @@ function redraw() {
 
 export function initPanel() {
   $('#panel-close').addEventListener('click', closePanel);
-  $('#panel').addEventListener('pointerdown', (e) => {
-    if (e.target.id === 'panel') closePanel();
-  });
+  // Outside the box, on the click: closed when the finger comes down, the click would press what is below.
+  let outside = false;
+  $('#panel').addEventListener('pointerdown', (e) => (outside = e.target.id === 'panel'));
+  $('#panel').addEventListener('click', (e) => outside && e.target.id === 'panel' && closePanel());
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closePanel();
   });
@@ -247,7 +248,8 @@ export const showPerformance = panel((onClose) => {
 
 // Random market anecdote from an object in the world
 const FACT_TINT = { gold: '#ffd257', oil: '#ff9a5c', books: '#e8b478' };
-export const showFact = panel((cat, fact = randomFact(cat), onAnother) => {
+export const showFact = (cat, onAnother) => drawFact(cat, randomFact(cat), onAnother);
+const drawFact = panel((cat, fact, onAnother) => {
   const c = FACTS[cat];
   openPanel(
     tr(c.title),
@@ -261,7 +263,7 @@ export const showFact = panel((cat, fact = randomFact(cat), onAnother) => {
       after: () =>
         $('#fact-next').addEventListener('click', () => {
           onAnother?.();
-          showFact(cat, randomFact(cat), onAnother);
+          showFact(cat, onAnother);
         }),
     },
   );
@@ -549,7 +551,7 @@ export function initHUD() {
     $('#btn-menu').textContent = t('menu');
     $('#btn-music').title = t('music');
     $('#btn-sfx').title = t('effects');
-    $('#btn-strike').setAttribute('aria-label', t('strike'));
+    for (const [what, name] of [['#game', 'gameName'], ['#minimap', 'map'], ['#btn-action', 'interact'], ['#btn-strike', 'strike'], ['#lang', 'language']]) $(what).setAttribute('aria-label', t(name));
   };
   render();
   onLangChange(render);
