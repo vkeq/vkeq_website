@@ -32,6 +32,7 @@ const LABEL_FAR = 7.5; // tiles: farther than this a label is not shown
 const PORTAL_POS = { x: 33.5, z: 15.5 };
 // which sound a category of anecdotes makes when you ask for "another one"
 const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shelf', trading: 'pc' };
+const WHITE = new THREE.Color('#ffffff');
 const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' };
 
 async function boot() {
@@ -179,7 +180,10 @@ async function boot() {
   const labelEls = labels.map((o) => {
     const d = document.createElement('div');
     d.className = 'wlabel';
-    d.style.color = o.userData.label.color;
+    // the colour of the brand, lighter if it is too dark for a word: at least 7 to 1 on the line around the letters
+    const color = new THREE.Color(o.userData.label.color);
+    while (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722 < 0.36) color.lerp(WHITE, 0.1);
+    d.style.color = color.getStyle();
     labelLayer.appendChild(d);
     return d;
   });
