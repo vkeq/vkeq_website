@@ -38,9 +38,9 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
   if (ONLY.includes('phone')) {
     const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
     const menu = await middle(p, '#btn-menu');
-    await p.touchscreen.tap(...menu);
+    await p.touchscreen.tap(...(await middle(p, '#btn-sfx'))); // where the menu will be, the first screen has a flag
     await p.waitForTimeout(350);
-    ok(await shut(p), 'the tap that enters the game also opens the menu below it');
+    ok(!(await p.$('#btn-sfx.off')), 'the tap that enters the game also presses the key below it');
     await opened(p);
     await p.tap('#panel-close');
     await oil(p); // a short sheet: the menu button is behind the dark part above it
@@ -50,6 +50,22 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     await p.focus('#btn-strike');
     await p.keyboard.press('Enter');
     ok(await p.evaluate(() => window.__dungeon.action.busy), 'the katana button answers a finger only, not a key');
+
+    // the keys in the corner are small, but a finger has 44px for each; the only flag leads to the other language
+    if (!(await shut(p))) await p.tap('#panel-close');
+    await p.waitForTimeout(400);
+    const missed = await p.evaluate(() =>
+      ['#lang .on', '#btn-sfx', '#btn-music', '#btn-menu'].filter((q) => {
+        const key = document.querySelector(q);
+        const r = key.getBoundingClientRect();
+        const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+        return r.width > 30 || r.height > 30 || [[-21, -21], [21, -21], [-21, 21], [21, 21]].some(([i, j]) => document.elementFromPoint(x + i, y + j)?.closest('button') !== key);
+      }),
+    );
+    ok(!missed.length, `keys too large, or too small for a finger: ${missed}`);
+    const tongue = () => p.getAttribute('html', 'lang');
+    const [first, second, third] = [await tongue(), await p.tap('#lang .on').then(tongue), await p.tap('#lang .on').then(tongue)];
+    ok(first !== second && first === third, `the flag does not change the language (${first}, ${second}, ${third})`);
     await p.context().close();
   }
 

@@ -61,6 +61,8 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - `src/joystick.js` – on-screen joystick (`#stick`, touch input only), read in the main loop; full push = run.
   The floating `#prompt` is clickable (interacts with the nearest object); it shows `A` on touch, `E` with a keyboard.
   Phone portrait panels are bottom sheets (drag the header down to close, `initSheetSwipe` in ui.js).
+  In the game a phone shows one row of small keys at the top right (28 x 26, `::after` gives a finger 44px) with the map under it;
+  its only flag is the language in use, and a tap on it goes to the other one. Tablets and computers keep the larger keys under the map.
 - While the hero walks, he and the camera move by whole pixels (`snap()` in camera.js) so the low-res image never swims.
 - `src/action.js` – what the katana does (`swing()`, Space, `#btn-strike`, or a tap on something that breaks): `src/stroke.js` says when it cuts and
   what it `reaches`, then `breakables.js`, `creatures.js` and `rooms/shrine.js` answer. It alone slows the game for a blow (`pace()`) and shakes

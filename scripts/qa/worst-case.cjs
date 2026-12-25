@@ -60,7 +60,12 @@ fs.mkdirSync(OUT, { recursive: true });
         await p.keyboard.press('Escape');
         await p.waitForTimeout(300);
       }
-      const hud = await p.evaluate(() => { const a = document.querySelector('.hud-id').getBoundingClientRect(); const l = document.querySelector('#lang').getBoundingClientRect(); return { hudRight: Math.round(a.right), langLeft: Math.round(l.left), overlap: a.right > l.left && a.top < l.bottom }; });
+      // the words at the top left and the keys at the top right never meet
+      const hud = await p.evaluate(() => {
+        const box = (q) => document.querySelector(q).getBoundingClientRect();
+        const meet = (a, b) => a.width && b.width && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+        return ['#hud-name', '#hud-tag', '.hud-room'].flatMap((q) => ['#lang', '#minimap', '.hud-buttons'].filter((k) => meet(box(q), box(k))).map((k) => `${q} over ${k}`));
+      });
       console.log(dname, fname, JSON.stringify(hud), JSON.stringify(over), errs.join(' | ') || 'no errors');
       await ctx.close();
     }

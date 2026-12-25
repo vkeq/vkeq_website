@@ -1282,25 +1282,78 @@ html[data-input='touch'] #game {
 html[data-device='phone'] {
   --stick: 116px;
 }
+/* In the game: one row of small keys, flag, sounds, music, menu, with the map under it. A finger can press 44px around each. */
+html[data-device='phone'] :is(#lang, .hud-buttons) button {
+  position: relative;
+  width: 28px;
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--rim, var(--edge)), 0 0 0 4px var(--line);
+}
+html[data-device='phone'] :is(#lang, .hud-buttons) button::after {
+  content: '';
+  position: absolute;
+  inset: -9px -8px;
+}
 html[data-device='phone'] #lang {
-  gap: 8px;
+  gap: 16px;
 }
-html[data-device='phone'] #lang button {
-  padding: 0 7px;
+html[data-device='phone'] #lang span {
+  display: none;
 }
-html[data-device='phone'] #lang button span {
-  display: none; /* flags only: the bar stays narrow */
+html[data-device='phone'] #lang button.on {
+  --rim: var(--gold);
+}
+html[data-device='phone'] .flag {
+  width: 20px;
+  height: calc(40px / 3); /* whole pixels on a screen with three for each */
+}
+html[data-device='phone'] #hud:not([hidden]) ~ #lang {
+  right: calc(max(16px, env(safe-area-inset-right, 0px)) + 132px); /* three keys and their gaps */
+}
+html[data-device='phone'] #hud:not([hidden]) ~ #lang button:not(.on) {
+  display: none;
+}
+html[data-device='phone'] #draft-badge {
+  top: auto; /* above there are the keys */
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+html[data-device='phone'] .hud-right {
+  top: max(16px, env(safe-area-inset-top, 0px));
+  flex-direction: column-reverse;
+  gap: 16px;
+}
+html[data-device='phone'] .hud-buttons {
+  flex-direction: row-reverse;
+  gap: 16px;
+}
+html[data-device='phone'] .hud-buttons :is(.note, .speaker) {
+  width: 12px;
+  height: 12px;
+}
+html[data-device='phone'] #btn-menu {
+  font-size: 0; /* the word stays for screen readers */
+}
+html[data-device='phone'] #btn-menu::before {
+  content: '';
+  width: 14px;
+  height: 12px;
+  background: linear-gradient(var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 7px, transparent 7px 10px, var(--ink) 10px);
 }
 html[data-device='phone'] #hud-tag {
   font-size: 14px;
-  margin-top: 6px;
+  margin-top: 14px; /* under the row of keys, so it can be as long as the map allows */
 }
 html[data-device='phone'] .hud-room {
   font-size: 16px;
 }
 html[data-device='phone'] #minimap {
-  width: 123px;
-  height: 81px;
+  width: 82px;
+  height: 54px;
+  border-width: 2px;
+  outline-width: 2px;
 }
 html[data-device='phone'] .wlabel {
   font-size: 14px;
@@ -1380,13 +1433,6 @@ html[data-device='phone'][data-orient='landscape'] #hud-tag {
 }
 html[data-device='phone'][data-orient='landscape'] .hud-room {
   margin-top: 8px;
-}
-html[data-device='phone'][data-orient='landscape'] #minimap {
-  width: 102px;
-  height: 67px;
-}
-html[data-device='phone'][data-orient='landscape'] .hud-right {
-  gap: 10px;
 }
 html[data-device='phone'][data-orient='landscape'] #room-toast {
   top: max(20px, env(safe-area-inset-top, 0px));
@@ -1657,7 +1703,10 @@ a,
   max-width: calc(100vw - 230px);
 }
 html[data-device='phone'] .hud-id {
-  max-width: calc(100vw - 172px);
+  max-width: calc(100vw - 130px);
+}
+html[data-device='phone'] #hud-name {
+  max-width: calc(100vw - 206px);
 }
 html[data-device='tablet'] .hud-id {
   max-width: calc(100vw - 260px);

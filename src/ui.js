@@ -531,12 +531,20 @@ export function initLangSwitch() {
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       backToStart(e);
-      setLang(code);
+      const other = box.querySelector('button:not(.on)');
+      const alone = !other.offsetWidth; // in the game a phone shows only the flag in use: it leads to the other one
+      setLang(alone ? other.dataset.lang : code);
+      if (alone) other.focus();
       sfx.ui();
     });
     box.appendChild(b);
   }
-  const sync = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.lang === getLang()));
+  const sync = () =>
+    box.querySelectorAll('button').forEach((b) => {
+      const on = b.dataset.lang === getLang();
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    });
   sync();
   onLangChange(sync);
 }
