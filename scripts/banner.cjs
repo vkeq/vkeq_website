@@ -1,4 +1,4 @@
-// Takes the picture of the link previews (Discord, Telegram, X...): the portals room with the logo and the name, public/banner.png, 1200x630.
+// Takes the picture of the link previews (Discord, Telegram, X...): the logo in the ring of the portal, and the name, public/banner.png, 1200x630.
 // Usage: npm run dev   (in another terminal)   then   npm run banner
 const { chromium } = require('playwright');
 const path = require('path');
@@ -15,9 +15,8 @@ const URL = process.env.SITE_URL || 'http://localhost:5173/';
   await start(p);
   await p.evaluate(async ({ LOGO, PAL }) => {
     const d = window.__dungeon;
-    d.teleport(31, 17.4); // beside the portal, clear of the name
-    d.scene.background.set('#000000'); // the black of the void: with another one the horizon is a line across the sky
-    d.photo({ pixelScale: 3, hideUI: true, camera: { pos: [33.5, 3.4, 24.6], target: [33.5, 1.5, 15] }, vision: [9, 15], fov: 38, facing: 0 });
+    d.teleport(31.6, 17.7); // beside the portal, clear of the name
+    d.photo({ pixelScale: 3, hideUI: true, camera: { pos: [33.5, 2.85, 25.5], target: [33.5, 1.55, 14.85] }, fov: 28.4, facing: 0.5 });
 
     // the logo and the name are drawn on the same grid as the game: 400x210, three times bigger on the page
     const c = document.createElement('canvas');
@@ -50,10 +49,10 @@ const URL = process.env.SITE_URL || 'http://localhost:5173/';
     if (g.getImageData(0, 0, 400, 210).data.some((v, i) => i % 4 === 3 && v % 255)) throw new Error('soft edges: the name is off the grid');
   }, { LOGO, PAL });
   await p.waitForTimeout(2500);
-  // the logos on the altars swing: wait for the moment when Spotify and Discord both look at the camera
+  // the logos on the altars swing: wait for the moment when the two at the sides look towards the middle
   await p.waitForFunction(() => {
-    const turn = (x) => window.__dungeon.scene.children.find((o) => o.isGroup && o.position.x === x).rotation.y;
-    return turn(30.9) > 0.5 && turn(36.8) < -0.5;
+    const [left, right] = window.__dungeon.scene.children.filter((o) => o.name.startsWith('logo-')).map((o) => o.userData.swing);
+    return left > 0.38 && right < -0.38;
   });
   await p.screenshot({ path: OUT });
   console.log('saved public/banner.png');
