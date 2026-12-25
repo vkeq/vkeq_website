@@ -9,9 +9,8 @@
     <meta property="og:title" content="vkeq · The Trader's Dungeon" />
     <meta property="og:description" content="A 3D mini-game: explore the rooms to discover who I am, my results and my socials." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect width='16' height='16' fill='%230b0814'/><rect x='3' y='6' width='2' height='6' fill='%233ddc84'/><rect x='7' y='3' width='2' height='8' fill='%233ddc84'/><rect x='11' y='7' width='2' height='5' fill='%23ff5470'/></svg>" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/src/fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <canvas id="game" aria-label="Interactive 3D dungeon"></canvas>
@@ -51,6 +50,17 @@
         <button id="start"><span class="blink" id="start-text"></span></button>
         <div class="intro-hint" id="intro-hint"></div>
       </div>
+      <footer class="intro-foot">
+        <section id="ask" aria-label="Cookies" hidden>
+          <p id="ask-text"></p>
+          <p class="pair">
+            <button type="button" id="ask-yes" data-answer="yes"></button>
+            <button type="button" id="ask-no" data-answer="no"></button>
+            <a id="ask-more" href="#cookies"></a>
+          </p>
+        </section>
+        <nav id="legal"></nav>
+      </footer>
     </div>
 
     <!-- Panel -->

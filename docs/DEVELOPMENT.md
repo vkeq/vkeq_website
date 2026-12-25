@@ -24,13 +24,26 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 - **Anteprima** apre il dungeon con le modifiche prima di pubblicarle.
 - **In locale** (`npm run dev`): `http://localhost:5173/admin.html` non chiede login e **Salva** scrive il file su disco.
 
+## Privacy, termini, cookie e contatti
+
+- I testi sono in `src/legal.js`, in inglese e in italiano. Si aprono dai link in basso nella schermata iniziale,
+  da **MENU → Privacy e termini** e dagli indirizzi `/#privacy`, `/#terms`, `/#cookies`, `/#contacts`.
+- Vanno corretti, data compresa, se cambiano l'hosting, l'email, i profili Discord e TikTok o quello che il gioco
+  salva nel browser. `npm run check` avvisa se email e profili non sono uguali a quelli di `src/content.json`.
+- Il gioco ricorda lingua e audio solo dopo un sì (`src/store.js`): senza, il browser tiene solo la risposta.
+- I caratteri stanno in `src/fonts/` con le loro licenze: nessuna richiesta parte verso Google.
+
 ## Sviluppo
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # sito statico in dist/
+npm run check    # memoria del browser e testi legali nelle due lingue
 ```
+
+Con `npm run dev` acceso, `npm run qa:legal`, `qa:devices` e `qa:worst` provano il sito vero su computer, telefono e
+tablet e lasciano le foto in `qa-shots/`.
 
 ## Pubblicazione (GitHub Pages)
 

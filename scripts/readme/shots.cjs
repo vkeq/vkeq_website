@@ -24,6 +24,7 @@ const SHOTS = [
   for (const s of SHOTS) {
     if (ONLY && !s.name.startsWith(ONLY)) continue;
     const p = await b.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: s.dsf || 2 });
+    await p.addInitScript(() => localStorage.setItem('vkeq-cookies', 'no')); // no question in the pictures
     await p.goto(URL + (s.query || ''));
     await p.waitForTimeout(2500);
     if (s.intro) {

@@ -1,4 +1,6 @@
 // Language handling: English is the default, Italian is the only alternative.
+import { store } from './store.js';
+
 const STRINGS = {
   en: {
     introSub: "THE TRADER'S DUNGEON",
@@ -57,7 +59,7 @@ const STRINGS = {
     contact: 'Contact',
     menuTitle: 'Menu',
     menuBody: "Don't feel like exploring? Jump straight to it:",
-    menuItems: { bio: 'About me', chest: 'Performance', portal: 'Socials', welcome: 'Notice board' },
+    menuItems: { bio: 'About me', chest: 'Performance', portal: 'Socials', welcome: 'Notice board', legal: 'Privacy and terms' },
     menuHint: 'Tip: pick a button and your character walks you there.',
     close: 'Close',
     music: 'Music',
@@ -71,6 +73,11 @@ const STRINGS = {
     adminNotSetup: 'The admin password has not been set yet. Open the admin page and log in with the GitHub token once to create it.',
     adminOpen: 'Open admin page',
     language: 'Language',
+    legal: 'Legal',
+    ask: 'Can the game remember your language and sound? No cookies follow you.',
+    askYes: 'Accept',
+    askNo: 'Decline',
+    askMore: 'Details',
   },
   it: {
     introSub: 'IL DUNGEON DEL TRADER',
@@ -129,7 +136,7 @@ const STRINGS = {
     contact: 'Contatti',
     menuTitle: 'Menu',
     menuBody: 'Non hai voglia di esplorare? Vai dritto al punto:',
-    menuItems: { bio: 'Chi sono', chest: 'Performance', portal: 'Social', welcome: 'Bacheca' },
+    menuItems: { bio: 'Chi sono', chest: 'Performance', portal: 'Social', welcome: 'Bacheca', legal: 'Privacy e termini' },
     menuHint: 'Suggerimento: scegli un pulsante e il tuo personaggio ti ci porta.',
     close: 'Chiudi',
     music: 'Musica',
@@ -143,15 +150,18 @@ const STRINGS = {
     adminNotSetup: "La password admin non è ancora stata impostata. Apri la pagina admin e accedi una volta con il token GitHub per crearla.",
     adminOpen: 'Apri la pagina admin',
     language: 'Lingua',
+    legal: 'Note legali',
+    ask: 'Il gioco può ricordare la lingua e l’audio che scegli? Nessun cookie ti segue.',
+    askYes: 'Accetta',
+    askNo: 'Rifiuta',
+    askMore: 'Dettagli',
   },
 };
 
 export const LANGS = ['en', 'it'];
 let lang = 'en';
-try {
-  const saved = localStorage.getItem('vkeq-lang');
-  if (LANGS.includes(saved)) lang = saved;
-} catch {}
+const saved = store.get('vkeq-lang');
+if (LANGS.includes(saved)) lang = saved;
 const url = new URLSearchParams(location.search).get('lang');
 if (LANGS.includes(url)) lang = url;
 document.documentElement.lang = lang;
@@ -166,9 +176,7 @@ export function setLang(l) {
   if (!LANGS.includes(l) || l === lang) return;
   lang = l;
   document.documentElement.lang = l;
-  try {
-    localStorage.setItem('vkeq-lang', l);
-  } catch {}
+  store.set('vkeq-lang', l);
   listeners.forEach((fn) => fn(l));
 }
 

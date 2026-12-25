@@ -3,19 +3,17 @@
 // - Sound effects per room, per object and per floor surface
 // - Ambient emitters: torch crackle and portal hum, by distance
 
+import { store } from './store.js';
+
 let ctx = null;
 let master, musicBus, sfxBus, reverb, noiseBuf;
 const prefs = { music: true, sfx: true };
 try {
-  const saved = JSON.parse(localStorage.getItem('vkeq-audio') || 'null');
+  const saved = JSON.parse(store.get('vkeq-audio'));
   if (saved) Object.assign(prefs, saved);
 } catch {}
 
-const savePrefs = () => {
-  try {
-    localStorage.setItem('vkeq-audio', JSON.stringify(prefs));
-  } catch {}
-};
+const savePrefs = () => store.set('vkeq-audio', JSON.stringify(prefs));
 
 export function initAudio() {
   if (ctx) {

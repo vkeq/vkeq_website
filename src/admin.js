@@ -190,6 +190,7 @@ function render() {
       'general',
       'Generale',
       `<div class="a-bi">${field('Nome', 'name')}${field('Email contatti', 'contactEmail', { type: 'email' })}</div>
+       <p class="muted">Email, Discord e TikTok sono scritti a parte anche nelle pagine Privacy e Contatti (<code>src/legal.js</code>): se li cambi qui, vanno cambiati anche lì.</p>
        ${bi('Sottotitolo', 'tagline')}
        <label class="a-field"><span>Valuta</span><select data-path="currency">${['USD', 'EUR', 'GBP']
          .map((c) => `<option ${cur === c ? 'selected' : ''}>${c}</option>`)

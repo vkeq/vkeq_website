@@ -7,6 +7,8 @@ import { logoDataURL } from './logos.js';
 import { loadKey, decryptToken, setSessionToken } from './adminkey.js';
 import { device, onDeviceChange } from './device.js';
 import { iconHTML } from './icons.js';
+import { LEGAL, PAGES } from './legal.js';
+import { store } from './store.js';
 
 const logoHTML = (s, cls) => {
   const url = logoDataURL(s.icon || s.id);
@@ -27,18 +29,21 @@ export function isPanelOpen() {
 
 function openPanel(title, html, { onClose, wide = false, accent = '#f5c542', after } = {}) {
   const p = $('#panel');
+  const box = p.querySelector('.panel-box');
   if (p.hidden) lastFocus = document.activeElement;
   $('#panel-title').textContent = title;
   $('#panel-body').innerHTML = html;
-  p.querySelector('.panel-box').classList.toggle('wide', wide);
+  box.classList.toggle('wide', wide);
   p.style.setProperty('--accent', accent);
   if (p.hidden) resetSheet();
   $('#panel-close').setAttribute('aria-label', t('close'));
   if (p.hidden) {
     p.hidden = false;
+    $('#intro').inert = true; // over the first screen, Tab and Enter stay in the panel
     onCloseCb = onClose || null;
-    requestAnimationFrame(() => p.querySelector('.panel-box').focus({ preventScroll: true })); // the dialog itself takes focus; Tab reaches its controls
-  }
+    requestAnimationFrame(() => box.focus({ preventScroll: true })); // the dialog itself takes focus; Tab reaches its controls
+  } else if (document.activeElement === document.body) box.focus({ preventScroll: true }); // the focused control went away with the old content
+  $('#panel-body').scrollTop = 0;
   after?.();
 }
 
@@ -54,12 +59,20 @@ export function closePanel() {
   const p = $('#panel');
   if (p.hidden) return;
   p.hidden = true;
+  $('#intro').inert = false;
   rerender = null;
   sfx.close();
   const cb = onCloseCb;
   onCloseCb = null;
   cb?.();
   lastFocus?.focus?.();
+}
+
+// draws the open panel again, at the same point of the text
+function redraw() {
+  const at = $('#panel-body').scrollTop;
+  rerender?.();
+  $('#panel-body').scrollTop = at;
 }
 
 export function initPanel() {
@@ -70,14 +83,14 @@ export function initPanel() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closePanel();
   });
-  onLangChange(() => rerender?.());
+  onLangChange(redraw);
   // switching between touch and mouse redraws the open panel (controls help differs);
   // rotating the phone does not, so a half-typed password is never lost
   let input = device.input;
   onDeviceChange(() => {
     if (device.input === input) return;
     input = device.input;
-    if (!$('#admin-login')) rerender?.();
+    if (!$('#admin-login')) redraw();
   });
   initSheetSwipe();
 }
@@ -291,7 +304,7 @@ export const showAllSocials = panel(() => {
 
 export const showMenu = panel((go) => {
   const m = t('menuItems');
-  const icons = { bio: 'book', chest: 'chest', portal: 'portal', welcome: 'scroll' };
+  const icons = { bio: 'book', chest: 'chest', portal: 'portal', welcome: 'scroll', legal: 'shield' };
   openPanel(
     t('menuTitle'),
     `<p>${t('menuBody')}</p>
@@ -305,6 +318,7 @@ export const showMenu = panel((go) => {
           .querySelectorAll('button[data-go]')
           .forEach((b) =>
             b.addEventListener('click', () => {
+              if (b.dataset.go === 'legal') return showLegal(PAGES[0]);
               closePanel();
               go(b.dataset.go);
             }),
@@ -312,6 +326,63 @@ export const showMenu = panel((go) => {
     },
   );
 });
+
+// ---------------- Privacy, terms, cookies, contacts ----------------
+const legalLinks = (current) =>
+  PAGES.map((p) => `<a href="#${p}"${p === current ? ' aria-current="page"' : ''}>${LEGAL[getLang()].names[p]}</a>`).join('');
+
+function showAnswer() {
+  const el = $('#answer');
+  if (el) el.textContent = LEGAL[getLang()].choice[store.answer() ?? 'none'];
+}
+
+export const showLegal = panel((page) => {
+  const l = LEGAL[getLang()];
+  openPanel(
+    l.names[page],
+    `<nav class="tabs" aria-label="${t('legal')}">${legalLinks(page)}</nav>
+     <div class="legal">${l[page]}<p class="muted">${l.updated}</p></div>`,
+    { wide: true, after: showAnswer },
+  );
+});
+
+// after a click with the mouse the focus goes back to the start button, so that Enter still starts the game
+// (once the game is on, or under a panel, that button cannot take the focus and nothing happens)
+const backToStart = (e) => e.detail && $('#start').focus();
+
+// Bottom of the first screen: the question about what the browser may remember, and the legal links.
+// The same links and answers also work inside the panels.
+export function initLegal() {
+  const render = () => {
+    $('#ask-text').textContent = t('ask');
+    $('#ask-yes').textContent = t('askYes');
+    $('#ask-no').textContent = t('askNo');
+    $('#ask-more').textContent = t('askMore');
+    $('#legal').setAttribute('aria-label', t('legal'));
+    $('#legal').innerHTML = legalLinks();
+  };
+  render();
+  onLangChange(render);
+  $('#ask').hidden = store.answer() !== null;
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="#"]');
+    const button = e.target.closest('[data-answer]');
+    if (link) {
+      e.preventDefault();
+      backToStart(e);
+      showLegal(link.hash.slice(1));
+      $('.tabs [aria-current]').focus({ preventScroll: true });
+    } else if (button) {
+      store.choose(button.dataset.answer === 'yes');
+      $('#ask').hidden = true;
+      showAnswer();
+      $('#start').focus();
+    } else return;
+    sfx.ui();
+  });
+  const page = location.hash.slice(1);
+  if (PAGES.includes(page)) showLegal(page);
+}
 
 // Admin login: the password decrypts the publishing token, then the admin page opens.
 export const showAdminLogin = panel(() => {
@@ -432,6 +503,7 @@ export function initLangSwitch() {
     b.appendChild(s);
     b.addEventListener('click', (e) => {
       e.stopPropagation();
+      backToStart(e);
       setLang(code);
       sfx.ui();
     });

@@ -76,6 +76,24 @@ const ICONS = {
       '............',
     ],
   },
+  // shield: privacy, terms, cookies, contacts
+  shield: {
+    pal: { k: K, s: '#9aa4c8', b: '#3a6fd8', w: '#efe6ff' },
+    rows: [
+      '............',
+      '.kkkkkkkkkk.',
+      '.kssssssssk.',
+      '.ksbbbbbbsk.',
+      '.ksbbbbwbsk.',
+      '.ksbbbwbbsk.',
+      '.kswbwbbbsk.',
+      '.ksbwbbbbsk.',
+      '..ksbbbbsk..',
+      '...ksbbsk...',
+      '....kssk....',
+      '.....kk.....',
+    ],
+  },
   // trading PC with candles
   pc: {
     pal: { k: K, d: '#0b0f14', g: '#3ddc84', r: '#ff5470', m: '#6a6488' },

@@ -19,6 +19,11 @@ Vite + Three.js, no framework. Low-res render (canvas at 1/2-1/4 size, `image-re
 - `src/config.js` – loads content (or the draft), money/month formatting, `auto:payouts` / `auto:payoutsTotal` stat values.
 - `src/i18n.js` – UI strings (`t('key')`), content picker `tr(field)`, `setLang`/`onLangChange`. English default, Italian alternative.
   Every visible string must exist in BOTH `en` and `it`; panels re-render on language change via `panel()` in ui.js.
+- `src/store.js` – the only way to remember something for a visitor: `store.get/set(key)`. Nothing reaches localStorage before a yes
+  to the question on the first screen (`#ask`), except the answer. A new key goes in `KEYS` and in the Cookies text of `legal.js`.
+- `src/legal.js` – Privacy, Terms, Cookies, Contacts in both languages (`showLegal(page)` in ui.js; opened by any `<a href="#privacy">`,
+  by the MENU entry and by the address `/#privacy`). Mailbox and profiles are written there too, not read from content.json.
+- `src/fonts/` – the two typefaces, complete and with their licences; nothing is asked to Google Fonts (the privacy text says so).
 - `src/map.js` – tile grid. `ROOMS` / `CORRIDORS` rectangles (x = column, z = row, cell (x,z) centred at world (x,0,z)). Walls are generated around floor. `findPath` = 8-dir BFS.
 - `src/world.js` – floors/walls (InstancedMesh), torches (auto-placed on north walls, skips `world.reserve(x,z)` cells), dust + embers.
   Walls with floor directly north are drawn LOW (cut-away) so they never hide the player – keep that rule.
@@ -68,14 +73,16 @@ picks the right layout (portrait uses a different camera). Touch drags on the jo
 - Animate only `transform` / `opacity` / `translate`. The prompt bob uses `translate` because JS owns `transform`.
 - Gesture-driven motion uses transitions, never keyframes (sheet swipe in ui.js, joystick knob return).
 - Panels must survive worst-case content: wrap with `overflow-wrap: anywhere` / `minmax(0, 1fr)`, and every list
-  has an empty state (`payoutsEmpty`, `portalEmpty`). Run `npm run qa:worst` and `npm run qa:devices`
-  (dev server running) after UI changes; screenshots land in `qa-shots/` (gitignored).
+  has an empty state (`payoutsEmpty`, `portalEmpty`). Run `npm run check`, `npm run qa:worst`, `npm run qa:devices` and
+  `npm run qa:legal` (dev server running) after UI changes; screenshots land in `qa-shots/` (gitignored).
+- On the first screen Enter starts the game only when no panel is open and no other control has the focus; after a mouse click
+  the focus goes back to `#start` (`backToStart` in ui.js). `#intro` is `inert` under a panel.
 
 ## Typography
 Press Start 2P only at 8/16/24/32/64 px (otherwise it blurs). Body text uses Pixelify Sans.
 
 ## Live preview on claude.ai
-`npm run build:single` writes `dist-single/vkeq-dungeon.html` (one self-contained page: inlined JS/CSS, only Google Fonts external).
+`npm run build:single` writes `dist-single/vkeq-dungeon.html` (one self-contained page: JS, CSS and fonts inside).
 Publish that file with the Artifact tool to show the owner the site inside Claude; republish the same path to update it.
 The admin page is not part of that build (it needs the dev server or GitHub).
 

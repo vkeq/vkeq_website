@@ -26,6 +26,11 @@ const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shel
 const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal' };
 
 async function boot() {
+  // none of this needs the 3D world: the legal sections open even where the game cannot start
+  UI.initPanel();
+  UI.initLangSwitch();
+  UI.initLegal();
+
   // Pixel font must be ready before we rasterise the voxel title and canvas text.
   try {
     await Promise.race([
@@ -109,9 +114,7 @@ async function boot() {
   // Limited vision around the player (patches every material in the scene)
   applyVision(scene);
 
-  UI.initPanel();
   UI.initHUD();
-  UI.initLangSwitch();
   $('#draft-badge').hidden = !IS_DRAFT;
   const minimap = UI.createMinimap(grid, items);
 
@@ -240,7 +243,8 @@ async function boot() {
 
   window.addEventListener('keydown', (e) => {
     if (!started) {
-      if (e.key === 'Enter' || e.key === ' ') {
+      // unless a panel is open or the focus is on another control, which wants the key for itself
+      if ((e.key === 'Enter' || e.key === ' ') && !UI.isPanelOpen() && !e.target.closest?.('a, button:not(#start)')) {
         e.preventDefault();
         start();
       }
@@ -363,7 +367,7 @@ async function boot() {
     e.stopPropagation();
     start();
   });
-  $('#intro').addEventListener('pointerdown', start);
+  $('#intro').addEventListener('pointerdown', (e) => e.target.closest('.intro-foot') || start());
   $('#start').focus();
 
   // ---------------- Loop ----------------

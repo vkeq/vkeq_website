@@ -7,15 +7,13 @@ await build({ root, configFile: false, logLevel: 'error', build: { outDir, empty
 const html = readFileSync(outDir + '/index.html', 'utf8');
 const assets = readdirSync(outDir + '/assets');
 const js = assets.filter((f) => f.endsWith('.js')).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8'));
-const css = assets.filter((f) => f.endsWith('.css')).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8')).join('\n');
+const css = assets.filter((f) => f.endsWith('.css')).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8')).join('\n')
+  .replace(/\/assets\/([\w-]+\.woff2)/g, (_, f) => `data:font/woff2;base64,${readFileSync(outDir + '/assets/' + f, 'base64')}`);
+if (css.includes('/assets/')) throw new Error('a file is missing from the single page');
 if (js.length !== 1) throw new Error('expected one js chunk, got ' + js.length);
 const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<script[^>]*src=[^>]*><\/script>/g, '');
-const fonts = html.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/)[0];
 const page = `<title>vkeq's Dungeon</title>
 <meta name="description" content="vkeq, day trader. A 3D pixel dungeon to explore." />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-${fonts}
 <style>
 :root { color-scheme: dark; }
 ${css}

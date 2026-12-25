@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "build:single": "node scripts/build-single.mjs",
+    "check": "node scripts/check.mjs",
     "readme:images": "node scripts/readme/map.cjs && node scripts/readme/shots.cjs",
+    "qa:legal": "node scripts/qa/legal.cjs qa-shots",
     "qa:devices": "node scripts/qa/devices.cjs qa-shots",
     "qa:worst": "node scripts/qa/worst-case.cjs qa-shots"
   },
