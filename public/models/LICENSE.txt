@@ -1,0 +1,6 @@
+kaykit.bin holds models by Kay Lousberg (www.kaylousberg.com), made smaller by scripts/models.mjs:
+KayKit Dungeon Remastered 1.0     https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0
+KayKit Character Pack Adventurers https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
+
+Licence: Creative Commons Zero, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Free for personal and commercial use, credit is not mandatory. Thank you, Kay!
