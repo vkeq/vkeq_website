@@ -150,7 +150,7 @@ function render() {
     )
     .join('');
 
-  // tracks shown as cassettes on the new front page (vkeq-home)
+  // the tracklist cassette on the new front page (vkeq-home)
   const tracks = (state.home?.tracks || [])
     .map(
       (t, i, all) => `<div class="a-item">
@@ -176,8 +176,8 @@ function render() {
       'home',
       'Nuovo sito',
       `${bi('Scritta sotto il nome', 'home.subtitle', { ph: 'Orderflow trader' })}
-       <h3>Cassette</h3>
-       <p class="muted">Brani fissi mostrati come cassette, prima di quelli più ascoltati su Last.fm.</p>
+       <h3>Tracklist</h3>
+       <p class="muted">Brani fissi nella cassetta, prima di quelli più ascoltati su Last.fm. Se ne vedono al massimo 8.</p>
        ${tracks}<button class="a-add" data-add="home.tracks">+ Aggiungi brano</button>`,
     ),
     section(
@@ -201,7 +201,8 @@ function render() {
       'Equity curve',
       `${field('Saldo cumulativo, un valore per giorno (separati da virgola o a capo)', 'performance.equity', { kind: 'numbers', rows: 5 })}
        <canvas id="a-eq" width="300" height="90"></canvas>
-       <p class="muted">Puoi incollare direttamente una colonna da Excel / Google Sheets.</p>`,
+       <p class="muted">Puoi incollare direttamente una colonna da Excel / Google Sheets.</p>
+       <p class="muted">Sul nuovo sito gli importi giorno per giorno compaiono solo se l'ultimo valore è uguale al P&amp;L netto.</p>`,
     ),
   ].join('');
 
