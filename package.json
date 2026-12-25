@@ -12,6 +12,7 @@
     "icons": "node scripts/icons.mjs",
     "banner": "node scripts/banner.cjs",
     "readme:images": "node scripts/readme/map.cjs && node scripts/readme/shots.cjs",
+    "qa:game": "node scripts/qa/game.cjs qa-shots",
     "qa:legal": "node scripts/qa/legal.cjs qa-shots",
     "qa:devices": "node scripts/qa/devices.cjs qa-shots",
     "qa:worst": "node scripts/qa/worst-case.cjs qa-shots"

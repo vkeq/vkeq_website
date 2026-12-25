@@ -202,18 +202,17 @@ kbd {
   background: var(--panel);
   color: var(--ink);
   border: 0;
-  font-size: 8px;
-  line-height: 8px;
-  padding: 0 7px;
-  height: 22px;
-  min-width: 22px;
+  font: 600 17px/1 var(--body);
+  padding: 0 9px;
+  height: 30px;
+  min-width: 34px;
   display: grid;
   place-items: center;
 }
 .hud-buttons .note,
 .hud-buttons .speaker {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
 }
 .hud-buttons button:focus-visible {
   background: var(--panel-2);
@@ -1201,8 +1200,8 @@ html[data-input='touch'] .hud-buttons {
   gap: 12px;
 }
 html[data-input='touch'] .hud-buttons button {
-  height: 36px;
-  min-width: 36px;
+  height: 40px;
+  min-width: 44px;
   padding: 0 10px;
 }
 html[data-input='touch'] .hud-buttons .note,
@@ -1434,9 +1433,10 @@ html[data-device='tablet'] #minimap {
   height: 135px;
 }
 html[data-input='touch'][data-device='tablet'] .hud-buttons button {
-  height: 40px;
-  min-width: 40px;
+  height: 44px;
+  min-width: 48px;
   padding: 0 12px;
+  font-size: 19px;
 }
 html[data-device='tablet'] :is(#btn-action, #btn-strike) {
   width: 84px;

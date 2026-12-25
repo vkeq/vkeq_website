@@ -12,6 +12,7 @@ import { iconHTML } from './icons.js';
 import { buildShrine } from './rooms/shrine.js';
 import { createBursts } from './burst.js';
 import { createAction } from './action.js';
+import { REACH } from './stroke.js';
 import { createDeck } from './verses.js';
 import { initAudio, sfx, ambient, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
 import * as UI from './ui.js';
@@ -175,18 +176,31 @@ async function boot() {
     labelLayer.appendChild(d);
     return d;
   });
+  const LEADS = { 'labels.toTreasury': 'treasury', 'labels.toLibrary': 'bio', 'labels.toPortals': 'social' };
+  const labelSizes = [];
+  let inside = null; // the room the hero is in
   const labelText = (o, i) => {
     const l = o.userData.label;
-    const text = l.key ? t(l.key) : l.text;
+    // a sign over a door says the room behind it: seen from there, the way back
+    const to = LEADS[l.key];
+    const text = to ? t('rooms')[to === inside ? 'entrance' : to] : l.key ? t(l.key) : l.text;
     labelEls[i].textContent = l.way === '→' ? `${text} →` : l.way ? `${l.way} ${text}` : text;
+    labelSizes[i] = [labelEls[i].offsetWidth / 2, labelEls[i].offsetHeight / 2];
   };
   const labelTexts = () => labels.forEach(labelText);
   labelTexts();
   onLangChange(labelTexts);
   const lv = new THREE.Vector3();
+  let taken = []; // where buttons and minimap are: no label goes there
   function updateLabels() {
     labelLayer.hidden = !started || photo.hideUI;
     if (!started) return;
+    if (frames % 20 === 0) taken = UI.hudBoxes();
+    const room = grid.roomAt(Math.round(pos.x), Math.round(pos.z)) ?? inside;
+    if (room !== inside) {
+      inside = room;
+      labelTexts();
+    }
     lv.set(pos.x, 0.8, pos.z).project(camera);
     const [heroX, heroY] = [lv.x * camera.aspect, lv.y];
     labels.forEach((o, i) => {
@@ -197,6 +211,9 @@ async function boot() {
       let a = THREE.MathUtils.clamp((LABEL_FAR - dist) / 1.5, 0, 1);
       // the "press E" prompt replaces the label of the object you are standing at
       if (nearest && !UI.isPanelOpen() && Math.hypot(o.position.x - nearest.x, o.position.z - nearest.z) < 1.3) a = 0;
+      const [x, y] = [Math.round((lv.x * 0.5 + 0.5) * window.innerWidth), Math.round((-lv.y * 0.5 + 0.5) * window.innerHeight)];
+      const [w, h] = labelSizes[i];
+      if (taken.some((b) => x + w > b.left - 8 && x - w < b.right + 8 && y + h > b.top - 8 && y - h < b.bottom + 8)) a = 0;
       // only touch the DOM when something actually changed
       const op = lv.z > 1 || a <= 0 ? '0' : String(Math.round(a * 20) / 20);
       if (el.style.opacity !== op) el.style.opacity = op;
@@ -211,7 +228,7 @@ async function boot() {
           labelText(o, i);
         }
       }
-      const tr = `translate(${Math.round((lv.x * 0.5 + 0.5) * window.innerWidth)}px, ${Math.round((-lv.y * 0.5 + 0.5) * window.innerHeight)}px) translate(-50%, -50%)`;
+      const tr = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       if (el.style.transform !== tr) el.style.transform = tr;
     });
   }
@@ -318,6 +335,7 @@ async function boot() {
     }
     if (UI.isPanelOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if ((k === ' ' || k === 'enter') && e.target.closest?.('a, button')) return; // that button is chosen with the keyboard
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     if (k === ' ') return swing();
     if (k === 'e' || k === 'enter') {
@@ -333,6 +351,8 @@ async function boot() {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
+  // a button used with the mouse does not keep the space bar for itself
+  document.addEventListener('click', (e) => started && e.detail && e.target.closest('#hud button, #lang button')?.blur(), true);
 
   const raycaster = new THREE.Raycaster();
   raycaster.layers.enableAll();
@@ -340,13 +360,13 @@ async function boot() {
   const view = createCamera(canvas, { busy: () => !started || UI.isPanelOpen(), tap });
   canvas.addEventListener('pointerdown', () => (started ? initAudio() : start()));
 
-  // Does a ray from the camera touch a barrel, a crate or a vase? A bit more is allowed around it: fingers are wide.
-  function hits({ x, z, r }, o, d) {
-    for (let y = 0; y <= 0.6; y += 0.1) {
+  // How far from the camera does a ray touch a barrel, a crate or a vase? A bit more is allowed around it: fingers are wide.
+  function reach({ x, z, r }, o, d) {
+    for (let y = 0.6; y >= 0; y -= 0.1) {
       const k = (y - o.y) / d.y;
-      if (k > 0 && Math.hypot(o.x + d.x * k - x, o.z + d.z * k - z) < r + 0.08) return true;
+      if (k > 0 && Math.hypot(o.x + d.x * k - x, o.z + d.z * k - z) < r + 0.08) return k;
     }
-    return false;
+    return Infinity;
   }
   // A tap (or a click) goes there, or to the object under the finger. Turning the view is in camera.js.
   function tap(x, y) {
@@ -362,9 +382,13 @@ async function boot() {
       });
       if (it) return goToItem(it);
     }
-    const thing = action.things.filter((o) => !o.gone && hits(o, origin, direction)).sort((a, b) => Math.hypot(a.x - origin.x, a.z - origin.z) - Math.hypot(b.x - origin.x, b.z - origin.z))[0];
-    if (thing && !floor?.wall) {
-      const it = { x: thing.x, z: thing.z, radius: 1.4, breaks: true };
+    let [thing, near] = [null, floor?.wall ? floor.t : Infinity]; // not what is behind a wall that stands
+    for (const o of action.things) {
+      const k = o.gone ? Infinity : reach(o, origin, direction);
+      if (k < near) [thing, near] = [o, k];
+    }
+    if (thing) {
+      const it = { x: thing.x, z: thing.z, radius: REACH + 0.15, breaks: true };
       return Math.hypot(pos.x - it.x, pos.z - it.z) < it.radius ? interact(it) : goToItem(it);
     }
     if (!floor) return;
@@ -649,6 +673,7 @@ async function boot() {
     device,
     joystick,
     scene,
+    camera,
     renderer,
     engine,
     view: view.view,

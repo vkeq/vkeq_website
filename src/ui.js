@@ -581,6 +581,9 @@ export function setCoins(n) {
   el.querySelector('b').textContent = n;
 }
 
+/** The parts of the screen that the HUD takes now. */
+export const hudBoxes = () => ['.hud-id', '.hud-right', '#lang', '#stick', '#btn-strike', '#btn-action'].map((s) => $(s)?.getBoundingClientRect()).filter((b) => b?.width);
+
 let promptSize = [0, 0];
 export function setPrompt(text, screen, touch) {
   const p = $('#prompt');
