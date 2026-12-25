@@ -150,7 +150,7 @@ function render() {
     )
     .join('');
 
-  // the tracklist cassette on the new front page (vkeq-home)
+  // the tracklist in the car stereo of the new front page (vkeq-home)
   const tracks = (state.home?.tracks || [])
     .map(
       (t, i, all) => `<div class="a-item">
@@ -177,7 +177,7 @@ function render() {
       'Nuovo sito',
       `${bi('Scritta sotto il nome', 'home.subtitle', { ph: 'Orderflow trader' })}
        <h3>Tracklist</h3>
-       <p class="muted">Brani fissi nella cassetta, prima di quelli più ascoltati su Last.fm. Se ne vedono al massimo 8.</p>
+       <p class="muted">Brani fissi nell’autoradio, prima di quelli più ascoltati su Last.fm. Se ne vedono al massimo 8.</p>
        ${tracks}<button class="a-add" data-add="home.tracks">+ Aggiungi brano</button>`,
     ),
     section(
