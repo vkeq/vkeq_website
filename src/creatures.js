@@ -78,6 +78,7 @@ export function moveSlime(c, dt, hero, free, random, to = null) {
   if (near < 1.8) c.scared = true;
   else if (near > 3.5) c.scared = false;
   if (!c.hop) {
+    if (near < 6) c.facing += wrap(Math.atan2(hero.x - c.x, hero.z - c.z) - c.facing) * Math.min(1, dt * 5); // it looks at him
     c.squash += (1 + Math.sin((c.wait + c.x) * 5) * 0.04 - c.squash) * Math.min(1, dt * 10);
     if ((c.wait -= dt * (c.scared || to ? 6 : 1)) > 0) return null;
     let w = null;

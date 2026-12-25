@@ -262,8 +262,8 @@ export const sfx = {
   // ---- the katana
   slash: () => {
     if (!ctx) return;
-    noise(0, 0.17, { vol: 0.1, freq: 700, slide: 5200, q: 1.1, attack: 0.05 });
-    tone(3100, 0.04, 0.22, { vol: 0.008, slide: 2500, wet: 0.3 });
+    noise(0, 0.17, { vol: 0.19, freq: 700, slide: 5200, q: 1.1, attack: 0.05 });
+    tone(3100, 0.04, 0.22, { vol: 0.012, slide: 2500, wet: 0.3 });
   },
   smash: (kind) => {
     if (!ctx) return;
@@ -286,8 +286,8 @@ export const sfx = {
   coin: (i = 0) => {
     if (!ctx) return;
     const f = 1047 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(i, 9)] / 12);
-    tone(f, 0, 0.07, { type: 'square', vol: 0.02, lp: 5200 });
-    tone(f * 1.335, 0.06, 0.26, { type: 'square', vol: 0.02, lp: 5200, wet: 0.15 });
+    tone(f, 0, 0.07, { type: 'square', vol: 0.032, lp: 5200 });
+    tone(f * 1.335, 0.06, 0.26, { type: 'square', vol: 0.032, lp: 5200, wet: 0.15 });
   },
   // the hollow wall: a blow, then the fall and the bells of the garden
   crack: () => {
