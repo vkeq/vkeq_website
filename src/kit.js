@@ -45,12 +45,29 @@ const COLOURS = [
   ['#a99be8', '#7a68c0', '#463a86'], // 32 portals: paving, 33 trim, 34 stone
   ['#9a92d8', '#625aa4', '#383074'],
   ['#d8dcff', '#9a9ae0', '#5c58a4', '#403a7c'],
+  ['#e2505a', '#a02840', '#561632'], // 35 leather: red, 36 blue, 37 green, 38 tan, 39 violet
+  ['#5b9ae0', '#2c56b0', '#1c2c6c'],
+  ['#5cc08a', '#268064', '#154a50'],
+  ['#ecb56a', '#b8743a', '#6a3a2e'],
+  ['#b478e0', '#7440b0', '#3c2270'],
+  ...Array(8), // 40..47 are the garden's, see rooms/shrine.js
+  ['#fffbe8', '#ecdcc0', '#b89a90'], // 48 paper
+  ['#4a4870', '#26243f', '#100e22'], // 49 screens and other machines
+  ['#ffffff', '#8af0ff', '#2a9cf0', '#2440b8', '#1c2078'], // 50 crystal: cyan, 51 violet, 52 pink
+  ['#ffffff', '#e0b8ff', '#9a58ff', '#5424c0', '#2c1470'],
+  ['#ffffff', '#ffc0e8', '#ff58b0', '#a82090', '#4a1468'],
+  ['#fff0a0', '#ff9a30', '#e03a18', '#5a1a24'], // 53 embers
+  ['#ffe27a', '#f9b42e', '#cf6f1c', '#7c3218'], // 54 old gold: statues, frames, bars
 ];
 const STRIPS = 64;
 const STEPS = 9;
-const SHINING = [25];
+const SHINING = { 25: 2.2, 50: 0.95, 51: 0.95, 52: 0.95, 53: 1.5 }; // how strong the ones that shine by themselves are
+const METAL = [21, 23, 54]; // gold glints when the camera turns
 
-/** The colour table as a tiny picture: one column per strip. `changes` = { strip: [light .. dark] }. */
+/**
+ * The colour table as a tiny picture: one column per strip. `changes` = { strip: [light .. dark] }.
+ * Its transparency says what the strip is made of: under 128 it shines by itself (that strong), 192 metal, 255 the rest.
+ */
 export function palette(changes = {}) {
   const data = new Uint8Array(STRIPS * STEPS * 4);
   const c = new THREE.Color();
@@ -62,7 +79,7 @@ export function palette(changes = {}) {
       const i = Math.min(Math.floor(f), stops.length - 2);
       // mixed as they are written (sRGB), like a painter would
       c.setStyle(stops[i], THREE.LinearSRGBColorSpace).lerp(next.setStyle(stops[i + 1], THREE.LinearSRGBColorSpace), f - i);
-      data.set([c.r * 255, c.g * 255, c.b * 255, SHINING.includes(s) ? 0 : 255], (k * STRIPS + s) * 4);
+      data.set([c.r * 255, c.g * 255, c.b * 255, SHINING[s] ? SHINING[s] * 32 : METAL.includes(s) ? 192 : 255], (k * STRIPS + s) * 4);
     }
   }
   const t = new THREE.DataTexture(data, STRIPS, STEPS);
@@ -238,4 +255,39 @@ export function madeOf(faces) {
     for (let i = 2; i < points.length; i++) p.index.push(start, start + i - 1, start + i);
   }
   return p;
+}
+
+/**
+ * A box with cut edges, like the ones of KayKit: faces for madeOf. Its middle and its size are in tiles.
+ * `shade`: 0 light .. 255 dark for the sides, the top is lighter and the edges catch the light. `edge: 0` = a plain box.
+ */
+export function block([x, y, z], [w, h, d], strip, { edge = 0.025, shade = 110, turn = 0, lean = 0, roll = 0 } = {}) {
+  const half = [w / 2, h / 2, d / 2];
+  const e = Math.min(edge, ...half);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, roll, 'YXZ'));
+  const middle = new THREE.Vector3(x, y, z).divideScalar(UNIT);
+  // the corner s = [±1, ±1, ±1] of the side that looks along `axis`
+  const at = (axis, s) => new THREE.Vector3(...half.map((k, i) => s[i] * (i === axis ? k : k - e))).applyQuaternion(q).divideScalar(UNIT).add(middle);
+  const faces = [];
+  const [n, a, b] = [0, 0, 0].map(() => new THREE.Vector3());
+  const face = (points, cut) => {
+    n.crossVectors(a.subVectors(points[1], points[0]), b.subVectors(points[2], points[0])).normalize();
+    if (n.dot(a.subVectors(points[0], middle)) < 0) {
+      points.reverse();
+      n.negate();
+    }
+    const tone = shade - (cut ? 45 : 0) - n.y * (n.y > 0 ? 55 : 90) + n.x * 8;
+    faces.push({ points: points.map((p) => p.toArray()), strip, shade: Math.max(0, Math.min(255, Math.round(tone))) });
+  };
+  const sign = [-1, 1];
+  for (let i = 0; i < 3; i++) {
+    const [j, k] = [(i + 1) % 3, (i + 2) % 3];
+    const s = (vi, vj, vk) => ((r) => ((r[i] = vi), (r[j] = vj), (r[k] = vk), r))([]);
+    for (const v of sign) {
+      face([at(i, s(v, -1, -1)), at(i, s(v, 1, -1)), at(i, s(v, 1, 1)), at(i, s(v, -1, 1))]);
+      if (e > 0) for (const u of sign) face([at(i, s(v, u, -1)), at(i, s(v, u, 1)), at(j, s(v, u, 1)), at(j, s(v, u, -1))], true);
+    }
+  }
+  if (e > 0) for (const i of sign) for (const j of sign) for (const k of sign) face([0, 1, 2].map((axis) => at(axis, [i, j, k])), true);
+  return faces;
 }

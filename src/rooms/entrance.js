@@ -46,7 +46,7 @@ export function buildEntrance(ctx) {
     const [x, z] = onWall(side, 22.6, -0.25);
     kit.add('banner_shield_red', x, 0.05, z, { turn: side.turn, slot: side.slot });
   }
-  candles(ctx, 21.95, 14.78);
+  candles(ctx, 23.15, 14.8);
   candles(ctx, 25.2, 16.9, 1.3);
   candles(ctx, 14.8, 21.1, 2.2);
 
@@ -83,22 +83,29 @@ export function buildEntrance(ctx) {
   // Red carpet towards the treasury
   rug(ctx, 19, 15, 21, 23, { inset: 0.4 });
 
-  // Oil barrels (south-west corner) → oil market anecdotes
-  kit.add('barrel_large_decorated', 15, 0, 24, { turn: 0.5, scale: 0.78 });
-  kit.add('barrel_large', 16.02, 0, 24, { turn: -0.4, scale: 0.76 });
-  kit.add('barrel_large', 14.98, 0, 23, { turn: 1.9, scale: 0.74 });
-  for (const [x, z] of [[15, 24], [16, 24], [15, 23]]) ctx.solid(x, z, 0.3);
+  // Oil (south-west corner): big kegs with a tap that drips → oil market anecdotes. Nobody can break these.
+  kit.add('keg', 15.05, 0, 23.75, { turn: 2.2, scale: 1.12 });
+  kit.add('barrel_large_decorated', 16.12, 0, 24, { turn: 0.5, scale: 0.86 });
+  kit.add('barrel_large', 15.0, 0, 22.72, { turn: 1.9, scale: 0.8 });
+  ctx.solid(15.05, 23.75, 0.44);
+  ctx.solid(16.12, 24, 0.36);
+  ctx.solid(15, 22.72, 0.33);
   // it leaks
-  for (const [x, z, w, d, r] of [[16.5, 23.45, 0.62, 0.4, 0.3], [16.75, 23.3, 0.4, 0.44, 0.9], [16.2, 23.55, 0.34, 0.2, 0]]) vb.add(x, 0.008, z, w, 0.016, d, '#2b2450', 0, r);
-  for (const [x, z, w, d, r, c] of [[16.55, 23.42, 0.34, 0.16, 0.3, '#4b3f8c'], [16.72, 23.3, 0.2, 0.22, 0.9, '#4b3f8c'], [16.62, 23.36, 0.14, 0.06, 0.3, '#c86adf'], [16.44, 23.5, 0.1, 0.05, 0.3, '#5fd0e8']]) vb.add(x, 0.012, z, w, 0.016, d, c, 0, r);
-  ctx.item({ id: 'oil', x: 15.4, z: 23.6, radius: 1.8, prompt: () => T('prompts.oil'), hitBox: [15.4, 0.45, 23.6, 1.6, 0.9, 1.6], sound: 'barrel', action: () => actions.fact('oil') });
+  for (const [x, z, w, d, r] of [[15.86, 23.12, 0.66, 0.42, 0.3], [16.14, 22.98, 0.42, 0.46, 0.9], [15.56, 23.24, 0.36, 0.22, 0]]) vb.add(x, 0.008, z, w, 0.016, d, '#2b2450', 0, r);
+  for (const [x, z, w, d, r, c] of [[15.9, 23.08, 0.36, 0.17, 0.3, '#4b3f8c'], [16.1, 22.98, 0.2, 0.22, 0.9, '#4b3f8c'], [15.98, 23.02, 0.14, 0.06, 0.3, '#c86adf'], [15.8, 23.16, 0.1, 0.05, 0.3, '#5fd0e8']]) vb.add(x, 0.012, z, w, 0.016, d, c, 0, r);
+  ctx.item({ id: 'oil', x: 15.4, z: 23.4, radius: 1.9, prompt: () => T('prompts.oil'), hitBox: [15.45, 0.5, 23.4, 1.7, 1, 1.9], sound: 'barrel', action: () => actions.fact('oil') });
 
-  // Crates (south-east corner) → futures & options anecdotes
-  kit.add('crates_stacked', 25, 0, 24, { turn: -1.4, scale: 0.72 });
-  kit.add('box_large', 24, 0, 24.02, { turn: 0.16, scale: 0.8 });
-  kit.add('box_small_decorated', 25, 0, 23, { turn: -0.35, scale: 0.86 });
-  ctx.solid(25, 24, 0.36);
-  ctx.solid(24, 24, 0.36);
-  ctx.solid(25, 23, 0.31);
-  ctx.item({ id: 'crates', x: 24.6, z: 23.6, radius: 1.8, prompt: () => T('prompts.crates'), hitBox: [24.6, 0.5, 23.6, 1.6, 1.1, 1.6], sound: 'crate', action: () => actions.fact('futures') });
+  // Goods (south-east corner): big crates one on the other → futures & options anecdotes. Nobody can break these either.
+  kit.add('crates_stacked', 24.95, 0, 23.95, { turn: -1.4, scale: 0.86 });
+  kit.add('box_large', 23.86, 0, 24, { turn: 0.12, scale: 0.94 });
+  kit.add('box_large', 23.9, 0.7, 24.02, { turn: 0.5, scale: 0.62 });
+  kit.add('box_large', 25.02, 0, 22.9, { turn: -0.2, scale: 0.84 });
+  kit.add('coin_stack_small', 24.35, 0, 23.3, { turn: 0.6 });
+  ctx.solid(24.95, 23.95, 0.42);
+  ctx.solid(23.86, 24, 0.38);
+  ctx.solid(25.02, 22.9, 0.34);
+  ctx.item({ id: 'crates', x: 24.6, z: 23.5, radius: 1.9, prompt: () => T('prompts.crates'), hitBox: [24.6, 0.5, 23.6, 1.6, 1.1, 1.6], sound: 'crate', action: () => actions.fact('futures') });
+
+  // What the katana can break: along the walls, never on the way to something
+  for (const [kind, x, z] of [['vase', 18, 14.95], ['vase', 22.05, 14.95], ['barrel', 25.05, 14.98], ['crate', 24.35, 14.95], ['vase', 25.12, 15.68], ['barrel', 14.95, 15.0], ['vase', 18.05, 24.1], ['vase', 21.95, 24.1]]) ctx.breakable(kind, x, z, x * 3 + z);
 }

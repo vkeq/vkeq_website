@@ -65,15 +65,15 @@ const SOLID_VERTEX = `
     gl_Position = projectionMatrix * v;
   }`;
 const SOLID_FRAGMENT = `
-  layout(location = 0) out highp vec4 gColour; // colour, then how much the thing is sunk or -1 if it shines by itself
+  layout(location = 0) out highp vec4 gColour; // colour, then how much the thing is sunk (8 more if it is metal) or -1 if it shines by itself
   layout(location = 1) out highp vec4 gShape; // the way it faces (2 numbers), then the distance split in two so that half floats are enough
   uniform vec3 paint; uniform sampler2D map; uniform float shine, grain;
   varying vec3 vFace, vAt, vTint; varying vec2 vUv; varying float vDeep, vDrop;
   float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   void main() {
-    vec3 c = paint * vTint; float own = shine;
+    vec3 c = paint * vTint; float own = shine, metal = 0.;
     #ifdef PALETTE
-      vec4 t = texture(map, vUv); c *= t.rgb; if (t.a < .5) { own = 1.; c *= 2.2; }
+      vec4 t = texture(map, vUv); c *= t.rgb; if (t.a < .4) { own = 1.; c *= t.a * 7.97; } else if (t.a < .9) metal = 8.;
     #elif defined(PICTURE)
       vec4 t = texture(map, vUv); if (t.a < .5) discard; c *= t.rgb;
     #endif
@@ -84,7 +84,7 @@ const SOLID_FRAGMENT = `
       float g = hash(cell) * .6 + hash(floor(cell / 3.) + 7.) * .4;
       c *= 1. + (floor(g * 4.) / 3. - .5) * grain;
     }
-    gColour = vec4(min(c, 6.), own > 0. ? -1. : vDrop);
+    gColour = vec4(min(c, 6.), own > 0. ? -1. : vDrop + metal);
     n /= abs(n.x) + abs(n.y) + abs(n.z);
     vec2 o = n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
     float near = floor(vDeep * 32.) / 32.;
@@ -178,9 +178,12 @@ const LIGHT = `
     vec3 q = (m * vec4(at, 1.)).xyz;
     return any(greaterThan(abs(q - .5), vec3(.5))) ? 1. : texture(map, vec3(q.xy, q.z - .0008));
   }
+  vec3 glint = vec3(0.), eye; float metal = 0.; // what metal sends back towards the camera
   vec3 shine(vec4 at, vec3 c, vec3 P, vec3 n) {
     vec3 d = at.xyz - P; float q = dot(d, d), r = sqrt(q + 1e-4), w = max(0., 1. - q * q / (at.w * at.w * at.w * at.w));
-    return c * max(dot(n, d) / r, 0.) * w * w / (q * .55 + r * .45 + .02);
+    c *= w * w / (q * .55 + r * .45 + .02);
+    if (metal > 0.) { float k = max(dot(n, normalize(d / r + eye + 1e-4)), 0.); k *= k; k *= k; k *= k; glint += c * k * k; }
+    return c * max(dot(n, d) / r, 0.);
   }
   void main() {
     ivec2 p = ivec2(gl_FragCoord.xy), last = ivec2(size) - 1;
@@ -211,10 +214,12 @@ const LIGHT = `
       }
       ao = clamp(1. - ao / float(samples) * 2.1, 0., 1.);
 
-      vec3 W = (back * vec4(P, 1.)).xyz, N = mat3(back) * n; W.y += a.a; // light falls as if nothing was sunk
+      vec3 W = (back * vec4(P, 1.)).xyz, N = mat3(back) * n;
+      eye = normalize(back[3].xyz - W); if (a.a > 6.) { metal = 1.; a.a -= 8.; }
+      W.y += a.a; // light falls as if nothing was sunk
       vec3 L = mix(below, above, N.y * .5 + .5);
       float sun = dot(N, moonWay);
-      if (sun > 0.) { vec3 at = W + N * .03; L += moon * sun * min(shade(tMoon, moonAt, at), shade(tHero, heroAt, at)); }
+      if (sun > 0.) { vec3 at = W + N * .03; float lit = min(shade(tMoon, moonAt, at), shade(tHero, heroAt, at)); L += moon * sun * lit; if (metal > 0.) glint += moon * lit * pow(max(dot(N, normalize(moonWay + eye + 1e-4)), 1e-3), 16.); }
       L += shine(ownAt, own, W, N);
       ivec2 cell = ivec2(floor(W.xz + .5)) + ${MARGIN};
       if (cell.x >= 0 && cell.y >= 0 && cell.x < ${CELLS[0]} && cell.y < ${CELLS[1]}) for (int k = 0; k < 2; k++) {
@@ -225,9 +230,10 @@ const LIGHT = `
       float m = max(L.r, max(L.g, L.b));
       L *= mix(ao, 1., clamp(m - 1.2, 0., .5)); // bright places keep their light in the corners
       m = max(max(L.r, max(L.g, L.b)), 1e-4);
-      float b = max((floor(sqrt(m) * BANDS + (bayer(p) - .5) * DITHER) + .5) / BANDS, .04);
+      float b = max((floor(sqrt(min(m, 1.4 + m * .3)) * BANDS + (bayer(p) - .5) * DITHER) + .5) / BANDS, .04); // near a lamp things keep their own colour
       c *= L * b * b / m;
       c *= 1. + .45 * crease * smoothstep(.12, .6, m); c *= 1. - .38 * dent * (1. - crease);
+      if (metal > 0.) { float k = max(glint.r, max(glint.g, glint.b)); c += (c + vec3(.1, .075, .03)) * floor(min(k * 1.2, 1.2) * 4. + bayer(p) * .7) / 4.; }
       c = mix(c, c * vec3(.2, .17, .3), edge);
     }
     c = mix(c, haze * vec3(.3, .4, .5), smoothstep(17., 38., deep) * (a.a < 0. ? .3 : .85));

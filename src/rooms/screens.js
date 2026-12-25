@@ -1,22 +1,18 @@
-import * as THREE from 'three';
+import { pixels } from './decor.js';
 
-// Small animated candlestick chart rendered to a canvas texture (pixel look).
-export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed = 1 } = {}) {
+// Small live candlestick chart drawn on a canvas, few big pixels so that it reads from the other side of the room.
+export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed = 1, body = 3, gap = 2 } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const g = canvas.getContext('2d');
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const texture = pixels(canvas);
 
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const top = header ? 10 : 2;
-  const cw = w > 80 ? 5 : 3;
-  const maxC = Math.floor((w - 4) / cw);
+  const top = header ? 12 : 2;
+  const step = body + gap;
+  const count = Math.floor((w - 4) / step);
   const candles = [];
   let price = start;
   const push = () => {
@@ -24,43 +20,52 @@ export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed =
     const c = o + (rnd() - 0.46) * vol;
     candles.push({ o, c, h: Math.max(o, c) + rnd() * vol * 0.4, l: Math.min(o, c) - rnd() * vol * 0.4 });
     price = c;
-    if (candles.length > maxC) candles.shift();
+    if (candles.length > count) candles.shift();
   };
-  for (let i = 0; i < maxC; i++) push();
+  for (let i = 0; i < count; i++) push();
 
   let n = 0;
+  const f = (color, x, y, ww, hh) => ((g.fillStyle = color), g.fillRect(Math.round(x), Math.round(y), ww, hh));
   function draw() {
-    g.fillStyle = '#060b10';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#0d1a22';
-    for (let y = top + 4; y < h; y += 10) g.fillRect(0, y, w, 1);
+    f('#081226', 0, 0, w, h);
+    for (let y = top + 5; y < h; y += 10) for (let x = 0; x < w; x += 4) f('#1c3354', x, y, 2, 1);
     const hi = Math.max(...candles.map((c) => c.h));
     const lo = Math.min(...candles.map((c) => c.l));
     const Y = (v) => Math.round(top + 2 + (1 - (v - lo) / (hi - lo || 1)) * (h - top - 5));
+    // the mean of the last candles, in gold behind them
+    let mean = candles[0].c;
     candles.forEach((c, i) => {
-      const x = 2 + i * cw;
-      g.fillStyle = c.c >= c.o ? '#3ddc84' : '#ff5470';
-      const mid = x + Math.floor((cw - 2) / 2);
-      g.fillRect(mid, Y(c.h), 1, Math.max(1, Y(c.l) - Y(c.h)));
-      const t = Y(Math.max(c.o, c.c));
-      g.fillRect(x, t, cw - 2, Math.max(1, Y(Math.min(c.o, c.c)) - t));
+      const before = mean;
+      mean += (c.c - mean) * 0.22;
+      const [a, b] = [Y(before), Y(mean)].sort((p, q) => p - q);
+      f('#f5b93c', 2 + i * step, a, 1, b - a + 1);
+      f('#f5b93c', 2 + i * step, Y(mean), step, 1);
     });
+    candles.forEach((c, i) => {
+      const x = 2 + i * step;
+      const [color, edge] = c.c >= c.o ? ['#2fd27a', '#b4ffd0'] : ['#ff4a62', '#ffc0c6'];
+      f(color, x + (body - 1) / 2, Y(c.h), 1, Math.max(1, Y(c.l) - Y(c.h)));
+      const y = Y(Math.max(c.o, c.c));
+      const tall = Math.max(1, Y(Math.min(c.o, c.c)) - y);
+      f(color, x, y, body, tall);
+      if (body > 2) f(edge, x, y, 1, tall);
+    });
+    // where the price is now
+    const last = candles[candles.length - 1];
+    for (let x = n % 2; x < w; x += 4) f('#ffffff', x, Y(last.c), 1, 1);
     if (header) {
-      g.fillStyle = '#0a1218';
-      g.fillRect(0, 0, w, 10);
+      f('#14254a', 0, 0, w, 11);
+      f('#f5b93c', 0, 11, w, 1);
       g.font = '8px "Press Start 2P", monospace';
       g.textBaseline = 'top';
-      g.fillStyle = '#9fb8c8';
-      g.fillText(header, 2, 1);
-      const last = candles[candles.length - 1];
-      g.fillStyle = last.c >= last.o ? '#3ddc84' : '#ff5470';
-      g.fillText(price.toFixed(0), 64, 1);
-      if (n % 2 === 0) {
-        g.fillStyle = '#ff5470';
-        g.fillRect(w - 8, 2, 5, 5);
-      }
+      g.fillStyle = '#dfe8ff';
+      g.fillText(header, 3, 2);
+      g.fillStyle = last.c >= last.o ? '#5cf0a0' : '#ff7a8a';
+      const text = price.toFixed(0);
+      g.fillText(text, w - 11 - text.length * 8, 2);
+      if (n % 2 === 0) f('#ff4a62', w - 8, 3, 5, 5);
     }
-    tex.needsUpdate = true;
+    texture.needsUpdate = true;
   }
   draw();
 
@@ -78,5 +83,5 @@ export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed =
     if (n % 8 === 0) push();
     draw();
   }
-  return { texture: tex, tick };
+  return { texture, tick };
 }

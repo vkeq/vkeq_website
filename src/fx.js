@@ -16,8 +16,9 @@ const BOARD = `
   uniform vec2 shape; uniform float tall;
   void main() {
     float d = drops[int(tint.w + .5)];
-    u = position.xy * 2.; c = tint.rgb * (1. - smoothstep(.4, 1.5, d)); s = seed;
     vec4 v = viewMatrix * vec4(at.x, at.y - d, at.z, 1.);
+    u = position.xy * 2.; s = seed;
+    c = tint.rgb * (1. - smoothstep(.4, 1.5, d)) * (tall > 0. ? 1. : smoothstep(2.5, 7.5, -v.z)); // halos: none in our face
     v.xy += position.xy * at.w * shape + vec2(0., tall * at.w);
     v.z += .06; // a little towards us, so it does not cut into the torch
     gl_Position = projectionMatrix * v;
@@ -28,8 +29,52 @@ const FLAME = `in vec2 u; in vec3 c; in float s; uniform float time;
     vec2 q = u; float y = (q.y + 1.) * .5, t = time + s * 50.;
     q.x += sin(y * 7. - t * 9.) * .16 * y + sin(y * 13. - t * 14.) * .08 * y;
     float w = .62 * sqrt(max(0., 1. - y)) * smoothstep(-.05, .22, y), d = 1. - abs(q.x) / max(w, 1e-3);
-    if (d < 0. || c.r <= 0.) discard;
-    o = vec4(d > .62 && y < .62 ? vec3(2.6, 2.3, 1.1) : d > .28 && y < .82 ? vec3(2.1, .95, .06) : vec3(1.7, .18, .02), 1.);
+    if (d < 0. || c.g <= 0.) discard;
+    int part = d > .62 && y < .62 ? 0 : d > .28 && y < .82 ? 1 : 2;
+    o = vec4(c.r > 0. ? vec3[3](vec3(2.6, 2.3, 1.1), vec3(2.1, .95, .06), vec3(1.7, .18, .02))[part] : vec3[3](vec3(2.2, 2.1, 2.8), vec3(1., .42, 2.6), vec3(.34, .08, 1.7))[part], 1.);
+  }`;
+
+// A star that opens and closes on a few pixels, then sleeps
+const STAR_AT = `
+  attribute vec4 tint; attribute float seed; out vec3 c; out float arm;
+  void main() {
+    float t = fract(time * (.22 + .16 * fract(seed * 7.3)) + seed);
+    arm = 3.6 * max(0., 1. - abs(t - .5) * 7.); c = tint.rgb;
+    vec4 v = viewMatrix * vec4(position.x, position.y - drops[int(tint.w + .5)], position.z, 1.);
+    v.z += .12; gl_Position = arm > .3 ? projectionMatrix * v : vec4(0., 0., -9., 1.); gl_PointSize = 7.;
+  }`;
+const STAR = `in vec3 c; in float arm;
+  void main() {
+    vec2 q = abs(floor(gl_PointCoord * 7.) - 3.); float far = q.x + q.y;
+    if (min(q.x, q.y) > .5 || far > arm) discard;
+    o = vec4(c * (far < .5 ? 3. : 1.7 - far * .35), 1.);
+  }`;
+// Pixels that rise and go out, each on its own way
+const SPARK_AT = `
+  attribute vec4 tint; attribute vec3 way; out vec3 c;
+  void main() {
+    float s = way.z * 97., l = fract(time * (.16 + .2 * fract(s * 3.7)) + s), a = s * 5. + time * .5;
+    vec3 w = position + vec3(cos(a), 0., sin(a)) * way.x * (.35 + .65 * fract(s * 1.9)) + vec3(0., l * way.y - drops[int(tint.w + .5)], 0.);
+    c = tint.rgb * (1. - l) * 2.2 * smoothstep(0., .1, l);
+    vec4 v = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * v; gl_PointSize = fract(s * 7.1) > .7 && -v.z < 11. ? 2. : 1.;
+  }`;
+const SPARK = 'in vec3 c; void main(){ o = vec4(c, 1.); }';
+// Light that rises from something: a cone without ends, bright below
+const BEAM_AT = `
+  attribute vec4 at, tint; attribute vec3 size; out vec2 u; out vec3 c; out float s, side;
+  void main() {
+    float up = position.y; vec3 p = vec3(at.x, at.y - drops[int(tint.w + .5)], at.z);
+    vec3 round = vec3(position.x, 0., position.z);
+    p += round * mix(size.x, size.y, up) + vec3(0., up * size.z, 0.);
+    c = tint.rgb * at.w; u = vec2(atan(round.z, round.x), up); s = at.x + at.z;
+    side = abs(dot(round, normalize(vec3(cameraPosition.x - at.x, 0., cameraPosition.z - at.z) + 1e-4)));
+    gl_Position = at.w > .01 ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(0., 0., -9., 1.);
+  }`;
+const BEAM = `in vec2 u; in vec3 c; in float s, side; uniform float time;
+  void main() {
+    float rays = .55 + .45 * sin(u.x * 9. + s + time * .7) * sin(u.x * 5. - time * .4);
+    float d = (1. - u.y) * (1. - u.y) * smoothstep(0., .5, side) * rays;
+    o = vec4(c * floor(d * 5. + bayer(ivec2(gl_FragCoord.xy)) * .9) / 5., 1.);
   }`;
 
 function boards(list, material) {
@@ -51,17 +96,38 @@ export class Glows {
     this.halos = [];
     this.flames = [];
     this.shafts = [];
-    this.embers = [];
+    this.stars = [];
+    this.beams = [];
+    this.rising = [];
   }
   halo(x, y, z, size, color, power = 0.3, slot = 0) {
     this.halos.push({ x, y, z, size, slot, color: new THREE.Color(color).multiplyScalar(power) });
   }
-  flame(x, y, z, size, slot = 0) {
-    this.flames.push({ x, y, z, size, slot, color: new THREE.Color(1, 1, 1) });
+  /** `cold`: violet instead of orange. */
+  flame(x, y, z, size, slot = 0, cold = false) {
+    this.flames.push({ x, y, z, size, slot, color: new THREE.Color(cold ? 0 : 1, 1, 1) });
+  }
+  /** Pixels that rise from a circle (x, z) of radius r at height y, for h tiles, `n` of them. */
+  sparks(x, y, z, r, h, n, color, slot = 0) {
+    for (let i = 0; i < n; i++) this.rising.push({ x, y, z, r, h, slot, color: new THREE.Color(color) });
   }
   /** From a window (centre, half width along x or z, half height) for `way` metres into the room. */
   shaft(x, y, z, w, h, along, way, color, power, slot = 0) {
     this.shafts.push({ x, y, z, w, h, along, way, slot, color: new THREE.Color(color).multiplyScalar(power / 5) });
+  }
+  /** A star that flashes now and then: on gold, on a crystal. */
+  star(x, y, z, color = '#fff0b0', slot = 0) {
+    this.stars.push({ x, y, z, slot, color: new THREE.Color(color) });
+  }
+  /** Light that rises from (x, y, z): `r` below, `R` above, `h` tall. Returns set(power), to change it at any time. */
+  beam(x, y, z, r, R, h, color, power = 1, slot = 0) {
+    const i = this.beams.push({ x, y, z, r, R, h, slot, power, color: new THREE.Color(color) }) - 1;
+    return (value) => {
+      const at = this.beamAt;
+      if (!at || at.getW(i) === value) return;
+      at.setW(i, value);
+      at.needsUpdate = true;
+    };
   }
   build(scene) {
     const shape = (x, y, tall) => ({ shape: { value: new THREE.Vector2(x, y) }, tall: { value: tall }, drops, time });
@@ -96,6 +162,37 @@ export class Glows {
           ),
         ),
       );
+    }
+    if (this.stars.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(this.stars.flatMap((s) => [s.x, s.y, s.z]), 3));
+      g.setAttribute('tint', new THREE.Float32BufferAttribute(this.stars.flatMap((s) => [...s.color, s.slot]), 4));
+      g.setAttribute('seed', new THREE.Float32BufferAttribute(this.stars.map((s, i) => (i * 0.618) % 1), 1));
+      const p = new THREE.Points(g, make(STAR_AT, STAR));
+      p.frustumCulled = false;
+      scene.add(p);
+    }
+    if (this.rising.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(this.rising.flatMap((s) => [s.x, s.y, s.z]), 3));
+      g.setAttribute('tint', new THREE.Float32BufferAttribute(this.rising.flatMap((s) => [...s.color, s.slot]), 4));
+      g.setAttribute('way', new THREE.Float32BufferAttribute(this.rising.flatMap((s, i) => [s.r, s.h, (i * 0.618) % 1]), 3));
+      const p = new THREE.Points(g, make(SPARK_AT, SPARK));
+      p.frustumCulled = false;
+      scene.add(p);
+    }
+    if (this.beams.length) {
+      const g = new THREE.InstancedBufferGeometry();
+      const cone = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0);
+      g.index = cone.index;
+      g.setAttribute('position', cone.attributes.position);
+      this.beamAt = new THREE.InstancedBufferAttribute(new Float32Array(this.beams.flatMap((b) => [b.x, b.y, b.z, b.power])), 4);
+      g.setAttribute('at', this.beamAt);
+      g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(this.beams.flatMap((b) => [...b.color, b.slot])), 4));
+      g.setAttribute('size', new THREE.InstancedBufferAttribute(new Float32Array(this.beams.flatMap((b) => [b.r, b.R, b.h])), 3));
+      const m = new THREE.Mesh(g, make(BEAM_AT, BEAM, THREE.AdditiveBlending, { side: THREE.DoubleSide }));
+      m.frustumCulled = false;
+      scene.add(m);
     }
     scene.children.forEach((o) => o.material?.uniforms?.time === time && o.layers.set(LAYER.effect));
   }

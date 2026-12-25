@@ -8,6 +8,16 @@ import { onWall } from '../cutaway.js';
 
 const TAU = Math.PI * 2;
 
+/** A drawing as a texture: hard pixels near, a quiet average far away (nothing trembles while you walk). */
+export function pixels(canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // Ring of `n` boxes around (x, z): an octagonal "cylinder" made of staves.
 export function ring(batch, x, y, z, r, h, n, colors, thick = 0.05, jitter = 0.1) {
   const w = 2 * r * Math.tan(Math.PI / n) + 0.01;
@@ -53,10 +63,7 @@ export function rug(ctx, x0, z0, x1, z1, { cloth = '#c4243c', dark = '#7e1236', 
       g.fillStyle = light;
       g.fillRect(Math.round(W / 2) - s + 2, y, s * 2 - 4, 1);
     }
-  const map = new THREE.CanvasTexture(c);
-  map.magFilter = map.minFilter = THREE.NearestFilter;
-  map.generateMipmaps = false;
-  map.colorSpace = THREE.SRGBColorSpace;
+  const map = pixels(c);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(W / 16, L / 16), solid({ map }));
   top.rotation.set(-Math.PI / 2, 0, across ? Math.PI / 2 : 0);
   top.position.set(cx, 0.045, cz);
@@ -91,10 +98,7 @@ export function banner(ctx, side, along) {
     f(color, x, y, 4, h);
     f(edge, x, y, 1, h);
   }
-  const map = new THREE.CanvasTexture(c);
-  map.magFilter = map.minFilter = THREE.NearestFilter;
-  map.generateMipmaps = false;
-  map.colorSpace = THREE.SRGBColorSpace;
+  const map = pixels(c);
   const cloth = new THREE.PlaneGeometry(0.8, 1.47, 1, 8);
   const p = cloth.attributes.position;
   for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 4.4 + 1) * 0.025);
