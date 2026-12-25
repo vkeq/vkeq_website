@@ -9,6 +9,7 @@ muove un piccolo eroe incappucciato tra le stanze. Ogni stanza mostra un pezzo d
 | Biblioteca | Leggio, scaffali, PC | Chi sono, citazioni di trading, aneddoti sui mercati |
 | Sala del Tesoro | Forziere, oro | Statistiche, equity curve, payout, aneddoti sull'oro |
 | Sala dei Portali | Portale, loghi 3D | Link ai social |
+| Giardino segreto | Katana d'oro, libro | Dietro un muro della Sala del Tesoro: tre colpi di katana per aprirlo. Il libro mostra ogni volta un'altra frase della Bibbia |
 
 ## Modificare i contenuti (pannello admin)
 
@@ -27,7 +28,7 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 ## Privacy, termini, cookie e contatti
 
 - I testi sono in `src/legal.js`, in inglese e in italiano. Si aprono dai link in basso nella schermata iniziale,
-  da **MENU → Privacy e termini** e dagli indirizzi `/#privacy`, `/#terms`, `/#cookies`, `/#contacts`.
+  da **Menu → Privacy e termini** e dagli indirizzi `/#privacy`, `/#terms`, `/#cookies`, `/#contacts`.
 - Vanno corretti, data compresa, se cambiano l'hosting, l'email, i profili Discord e TikTok o quello che il gioco
   salva nel browser. `npm run check` avvisa se email e profili non sono uguali a quelli di `src/content.json`.
 - Il gioco ricorda lingua e audio solo dopo un sì (`src/store.js`): senza, il browser tiene solo la risposta.
@@ -39,7 +40,7 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # sito statico in dist/
-npm run check    # memoria del browser e testi legali nelle due lingue
+npm run check    # mappa, telecamera, katana, frasi, memoria del browser e testi legali nelle due lingue
 npm run icons    # logo in pixel: favicon.svg, favicon.ico, apple-touch-icon.png e icon-512.png in public/
 npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm run dev acceso)
 ```
@@ -49,8 +50,10 @@ Il logo è disegnato in due mappe di pixel, 16x16 e 32x32, in `scripts/icons.mjs
 Titolo e descrizione delle anteprime (Discord, Telegram, X...) sono nei tag in cima a `index.html`. L'immagine viene letta
 da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia dominio.
 
-Con `npm run dev` acceso, `npm run qa:legal`, `qa:devices` e `qa:worst` provano il sito vero su computer, telefono e
-tablet e lasciano le foto in `qa-shots/`.
+Con `npm run dev` acceso, `npm run qa:game`, `qa:legal`, `qa:devices` e `qa:worst` provano il sito vero su computer, telefono e
+tablet e lasciano le foto in `qa-shots/`. `npm run readme:images` rifà le immagini del README, mappa compresa.
+
+Le frasi della Bibbia sono in `src/verses.js`, nelle due lingue: per aggiungerne una basta una riga in più.
 
 ## Pubblicazione (GitHub Pages)
 
@@ -73,4 +76,4 @@ Da fare una volta sola:
 - **WASD / frecce** muoversi · **Shift** correre
 - **Click / tap** sul pavimento per camminare, su un oggetto per raggiungerlo e aprirlo
 - **Trascinare** (o **Q / R**) per girare la vista · **rotella / due dita** per lo zoom
-- **E / Spazio** interagire · **M** menu rapido · **Esc** chiudere
+- **E / Invio** interagire · **Spazio** colpo di katana (o tocca un barile, una cassa, un vaso) · **M** menu rapido · **Esc** chiudere

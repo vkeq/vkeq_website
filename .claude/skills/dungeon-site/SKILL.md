@@ -60,8 +60,18 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   The floating `#prompt` is clickable (interacts with the nearest object); it shows `A` on touch, `E` with a keyboard.
   Phone portrait panels are bottom sheets (drag the header down to close, `initSheetSwipe` in ui.js).
 - While the hero walks, he and the camera move by whole pixels (`snap()` in camera.js) so the low-res image never swims.
+- `src/action.js` – what the katana does (`swing()`, Space, `#btn-strike`, or a tap on something that breaks): `src/stroke.js` says when it cuts and
+  what it `reaches`, then `breakables.js`, `creatures.js` and `rooms/shrine.js` answer. It alone slows the game for a blow (`pace()`) and shakes
+  the picture (`feel(trauma, seconds)`, never with reduced motion). `burst.js` = sparks, splinters, coins, all from pools made at the start.
+- `ctx.breakable(kind, x, z, turn)` in a room puts a barrel, a crate or a vase that breaks and comes back when the hero has been elsewhere for 25 s.
+  Some free cell centre must be closer than 1.5 to it. Things to read and things to break are never the same object.
+- `src/rooms/shrine.js` – the secret garden behind the hollow wall of the Treasure Room (`shrine.open` after three strokes). `grid.seal()` takes it
+  out of map, minimap and paths, `grid.open()` puts it back. The golden katana, and the book: `src/verses.js` holds 30 verses in both languages
+  (Riveduta 1927, World English Bible, both public domain; the credits are in legal.js) and `createDeck`, which shuffles without repeating.
 - `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `play('use' | 'cheer' | 'stroke' | 'stroke2')`, `hold(true)` puts
   the katana in his hand, `gild(true)` makes it golden. Where something hides him, his shape shows through.
+- Labels over objects (`updateLabels` in main.js) disappear where buttons and minimap are (`hudBoxes` in ui.js); the signs over the doors say the
+  room behind them, taken from `rooms` in i18n.js.
 
 ## Adding a room
 1. Add a rect to `ROOMS` (with minimap `color`) and a `CORRIDORS` rect joining it; enlarge `W`/`H` if needed. Then its walls, colours and torches
@@ -81,6 +91,8 @@ Press Enter to leave the intro; `window.__dungeon.teleport(x, z)` jumps the play
 Check desktop 1280x800, a phone in portrait AND landscape, and a tablet: use Playwright `devices['iPhone 13']`,
 `devices['iPhone 13 landscape']`, `devices['iPad (gen 7)']` so `isMobile`/`hasTouch`/UA are emulated and device.js
 picks the right layout (portrait uses a different camera). Touch drags on the joystick need CDP `Input.dispatchTouchEvent`.
+Every script enters with `await start(page, { touch })` from `scripts/start.cjs` and reads the address from `SITE_URL`. The dev server reloads the
+page whenever a file changes: for long tests build a copy and use `vite preview`. `npm run qa:game` plays for real: it breaks, opens, takes, reads.
 
 ## UI polish rules (from the impeccable / mobile-native / review-animations / break-ui passes)
 - No emoji as icons: panel icons are 12x12 pixel maps in `src/icons.js` (`iconHTML(name)`); add new ones there.
@@ -90,8 +102,8 @@ picks the right layout (portrait uses a different camera). Touch drags on the jo
 - Animate only `transform` / `opacity` / `translate`. The prompt bob uses `translate` because JS owns `transform`.
 - Gesture-driven motion uses transitions, never keyframes (sheet swipe in ui.js, joystick knob return).
 - Panels must survive worst-case content: wrap with `overflow-wrap: anywhere` / `minmax(0, 1fr)`, and every list
-  has an empty state (`payoutsEmpty`, `portalEmpty`). Run `npm run check`, `npm run qa:worst`, `npm run qa:devices` and
-  `npm run qa:legal` (dev server running) after UI changes; screenshots land in `qa-shots/` (gitignored).
+  has an empty state (`payoutsEmpty`, `portalEmpty`). Run `npm run check`, `npm run qa:worst`, `npm run qa:devices`, `npm run qa:game`
+  and `npm run qa:legal` (dev server running) after UI changes; screenshots land in `qa-shots/` (gitignored).
 - On the first screen Enter starts the game only when no panel is open and no other control has the focus; after a mouse click
   the focus goes back to `#start` (`backToStart` in ui.js). `#intro` is `inert` under a panel.
 
@@ -104,9 +116,9 @@ Publish that file with the Artifact tool to show the owner the site inside Claud
 The admin page is not part of that build (it needs the dev server or GitHub).
 
 ## README images
-`README.md` shows `docs/readme/*.png` (banner 3840x1280, map ~3900x2800, highlights 3840x2160).
+`README.md` shows `docs/readme/*.png` (banner 3840x1280, map 3200x1880, highlights 3840x2160).
 Regenerate with the dev server running: `npm run readme:images` (or `node scripts/readme/map.cjs`, `node scripts/readme/shots.cjs docs/readme <prefix>`).
-The map is drawn by `scripts/readme/map-draw.js` from the real grid + torch positions; prop positions there are copied
-from `src/rooms/*.js`, so update both when moving props. Shots use `window.__dungeon.photo({...})` (fixed camera, no UI).
+The map is a photo of the real dungeon from above, without the haze of the night (map.cjs takes it out of the shader on the fly).
+All of them use `window.__dungeon.photo({...})` (fixed camera, no UI).
 The page needs `public/models/kaykit.bin`; the single page has it inside (`window.__models`).
 Development / admin / hosting notes moved to `docs/DEVELOPMENT.md`. README text must not assume vkeq's pronouns.
