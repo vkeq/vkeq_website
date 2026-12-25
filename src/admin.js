@@ -78,6 +78,7 @@ const TEMPLATES = {
   'bio.facts': () => ({ label: { en: '', it: '' }, value: { en: '', it: '' } }),
   'performance.stats': () => ({ label: { en: '', it: '' }, value: '', tone: '' }),
   'performance.payouts': () => ({ firm: '', amount: 0, date: new Date().toISOString().slice(0, 7) }),
+  'home.tracks': () => ({ title: '', artist: '', url: '' }),
   socials: () => ({ id: 'link' + Date.now().toString(36), icon: 'instagram', label: '', handle: '', url: 'https://', color: '#ffffff' }),
 };
 
@@ -149,6 +150,17 @@ function render() {
     )
     .join('');
 
+  // tracks shown as cassettes on the new front page (vkeq-home)
+  const tracks = (state.home?.tracks || [])
+    .map(
+      (t, i, all) => `<div class="a-item">
+        <div class="a-bi">${field('Titolo', `home.tracks.${i}.title`)}${field('Artista', `home.tracks.${i}.artist`)}</div>
+        ${field('Link del brano', `home.tracks.${i}.url`, { ph: 'https://open.spotify.com/track/…' })}
+        ${listTools('home.tracks', i, all.length)}
+      </div>`,
+    )
+    .join('');
+
   $('#a-main').innerHTML = [
     section(
       'payouts',
@@ -159,6 +171,14 @@ function render() {
       'socials',
       `Social <em>${state.socials.length}/${MAX_SOCIALS}</em>`,
       `${socials}${state.socials.length < MAX_SOCIALS ? '<button class="a-add" data-add="socials">+ Aggiungi social</button>' : '<p class="muted">Massimo 6 social (uno per piedistallo).</p>'}`,
+    ),
+    section(
+      'home',
+      'Nuovo sito',
+      `${bi('Scritta sotto il nome', 'home.subtitle', { ph: 'Orderflow trader' })}
+       <h3>Cassette</h3>
+       <p class="muted">Brani fissi mostrati come cassette, prima di quelli più ascoltati su Last.fm.</p>
+       ${tracks}<button class="a-add" data-add="home.tracks">+ Aggiungi brano</button>`,
     ),
     section(
       'stats',
@@ -231,6 +251,7 @@ $('#a-main').addEventListener('click', (e) => {
   const i = Number(b.dataset.i);
   if (b.dataset.add) {
     const path = b.dataset.add;
+    if (!get(path)) set(path, []);
     get(path).push(TEMPLATES[path]());
     openSecs.add(b.closest('details').id.slice(4));
   } else if (b.dataset.del) {
@@ -271,6 +292,10 @@ function validate() {
   });
   state.socials.forEach((s, i) => {
     if (!/^(https?:\/\/|mailto:)/.test(s.url)) errs.push(`Social ${i + 1}: il link deve iniziare con https://`);
+  });
+  (state.home?.tracks || []).forEach((t, i) => {
+    if (!t.title?.trim()) errs.push(`Brano ${i + 1}: manca il titolo`);
+    if (t.url && !/^https?:\/\//.test(t.url)) errs.push(`Brano ${i + 1}: il link deve iniziare con https://`);
   });
   if (!(state.performance.equity || []).length) errs.push('Equity curve vuota');
   if (errs.length) alert('Da sistemare prima di continuare:\n\n' + errs.join('\n'));
