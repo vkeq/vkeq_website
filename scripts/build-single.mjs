@@ -12,17 +12,27 @@ const css = assets.filter((f) => f.endsWith('.css')).map((f) => readFileSync(out
 if (css.includes('/assets/')) throw new Error('a file is missing from the single page');
 if (js.length !== 1) throw new Error('expected one js chunk, got ' + js.length);
 const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<script[^>]*src=[^>]*><\/script>/g, '');
-const page = `<title>vkeq's Dungeon</title>
+const page = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+<title>vkeq's Dungeon</title>
+<meta name="claude:search" content="A 3D pixel art game in the browser: a hooded hero with a katana explores a dungeon seen from above. Four rooms, a library, a treasure room, a portal room and an entrance hall, open panels about a trader, the results and the social profiles. Barrels break, coins jump out, and one wall hides a secret garden." />
 <meta name="description" content="vkeq, day trader. A 3D pixel dungeon to explore." />
 <style>
 :root { color-scheme: dark; }
 ${css}
 </style>
+</head>
+<body>
 ${body}
 <script>window.__models = '${readFileSync(root + '/public/models/kaykit.bin', 'base64')}'</script>
 <script type="module">
 ${js[0].replace(/<\/script/g, '<\\/script')}
 </script>
+</body>
+</html>
 `;
 writeFileSync(out + '/vkeq-dungeon.html', page);
 console.log('written', (page.length / 1024).toFixed(0) + ' KB');
