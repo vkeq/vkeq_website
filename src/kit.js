@@ -257,6 +257,30 @@ export function madeOf(faces) {
   return p;
 }
 
+/** The body of the hero stopped at a second of a clip, as a piece like the others: a statue. `hold(m)` gets the matrix of the right hand. */
+export function frozen({ body, joint, weight, bones, clips }, name, second = 0, hold) {
+  const moves = Object.fromEntries(clips.find((c) => c.name === name).tracks.map((t) => [t.name, t.createInterpolant().evaluate(second)]));
+  const v = new THREE.Vector3();
+  const world = [];
+  const skin = bones.map((b, i) => {
+    const at = THREE.PropertyBinding.sanitizeNodeName(b.name);
+    const [p, r, s] = [['position', b.t], ['quaternion', b.r], ['scale', b.s]].map(([kind, rest]) => moves[`${at}.${kind}`] ?? rest);
+    world[i] = new THREE.Matrix4().compose(v.fromArray(p), new THREE.Quaternion().fromArray(r).normalize(), new THREE.Vector3().fromArray(s));
+    if (b.parent >= 0) world[i].premultiply(world[b.parent]);
+    if (at === 'handslotr') hold?.(world[i]);
+    return world[i].clone().multiply(new THREE.Matrix4().fromArray(b.inverse));
+  });
+  const [position, normal] = [body.position.slice(), body.normal.slice()];
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < body.strip.length; i++) {
+    m.elements.fill(0);
+    for (let k = i * 4; k < i * 4 + 4; k++) for (let e = 0; e < 16; e++) m.elements[e] += (skin[joint[k]].elements[e] * weight[k]) / 255;
+    v.fromArray(position, i * 3).applyMatrix4(m).toArray(position, i * 3);
+    v.fromArray(normal, i * 3).transformDirection(m).toArray(normal, i * 3);
+  }
+  return { ...body, position, normal };
+}
+
 /**
  * A box with cut edges, like the ones of KayKit: faces for madeOf. Its middle and its size are in tiles.
  * `shade`: 0 light .. 255 dark for the sides, the top is lighter and the edges catch the light. `edge: 0` = a plain box.

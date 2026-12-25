@@ -7,29 +7,31 @@ import { LAYER, drops, heroSpot, time } from './render.js';
 const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
 const SINK = `uniform float drops[${drops.value.length}]; uniform float time;\n`;
 // Light in the air gets thinner between the hero and the camera, so he is always the clearest shape
-const CLEAR = `uniform vec3 hero;
+export const CLEAR = `uniform vec3 hero;
   float clear(vec3 w) {
-    vec3 way = cameraPosition - hero, d = w - hero;
-    return mix(.12, 1., smoothstep(.45, 1.5, length(d - way * clamp(dot(d, way) / max(dot(way, way), 1e-3), 0., 1.))));
+    vec3 way = cameraPosition - hero, d = w - hero; float t = dot(d, way) / max(dot(way, way), 1e-3);
+    return mix(1., mix(.12, 1., smoothstep(.45, 1.5, length(d - way * clamp(t, 0., 1.)))), smoothstep(-.06, .04, t));
   }\n`;
-const make = (vertexShader, fragmentShader, blending = THREE.AdditiveBlending, extra = {}) =>
+/** A material for the effects pass. The two shaders get `drops`, `time`, `hero` (declare what you use), bayer() and the output `o`. */
+export const make = (vertexShader, fragmentShader, blending = THREE.AdditiveBlending, extra = {}) =>
   new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { drops, time, hero: heroSpot }, vertexShader: SINK + vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader, ...extra });
 
 // Squares that always look at the camera: `at` = place and size, `tint` = colour and slot, `seed` = so they do not move together
 const BOARD = `
   attribute vec4 at, tint; attribute float seed;
-  out vec2 u; out vec3 c; out float s;
+  out vec2 u; out vec3 c, w; out float s;
   uniform vec2 shape; uniform float tall;
   void main() {
     float d = drops[int(tint.w + .5)];
     vec4 v = viewMatrix * vec4(at.x, at.y - d, at.z, 1.);
     u = position.xy * 2.; s = seed;
     c = tint.rgb * (1. - smoothstep(.4, 1.5, d)) * (tall > 0. ? 1. : smoothstep(2.5, 7.5, -v.z)); // halos: none in our face
-    v.xy += position.xy * at.w * shape + vec2(0., tall * at.w);
+    vec2 q = position.xy * at.w * shape + vec2(0., tall * at.w);
+    v.xy += q; w = at.xyz - vec3(0., d, 0.) + q * mat3x2(viewMatrix[0].xy, viewMatrix[1].xy, viewMatrix[2].xy);
     v.z += .06; // a little towards us, so it does not cut into the torch
     gl_Position = projectionMatrix * v;
   }`;
-const HALO = 'in vec2 u; in vec3 c; in float s; uniform float time; void main(){ float d = max(0., 1. - length(u)); o = vec4(c * (.93 + .07 * sin(time * 9. + s * 40.)) * floor(d * d * 7. + bayer(ivec2(gl_FragCoord.xy)) * .8) / 7., 1.); }';
+const HALO = CLEAR + 'in vec2 u; in vec3 c, w; in float s; uniform float time; void main(){ float d = max(0., 1. - length(u)); o = vec4(c * clear(w) * (.93 + .07 * sin(time * 9. + s * 40.)) * floor(d * d * 7. + bayer(ivec2(gl_FragCoord.xy)) * .8) / 7., 1.); }';
 const FLAME = `in vec2 u; in vec3 c; in float s; uniform float time;
   void main() {
     vec2 q = u; float y = (q.y + 1.) * .5, t = time + s * 50.;
@@ -119,7 +121,7 @@ export class Glows {
   }
   /** From a window (centre, half width along x or z, half height) for `way` metres into the room. */
   shaft(x, y, z, w, h, along, way, color, power, slot = 0) {
-    this.shafts.push({ x, y, z, w, h, along, way, slot, color: new THREE.Color(color).multiplyScalar(power / 5) });
+    this.shafts.push({ x, y, z, w, h, along, way, slot, color: new THREE.Color(color).multiplyScalar(power / 6) });
   }
   /** A star that flashes now and then: on gold, on a crystal. */
   star(x, y, z, color = '#fff0b0', slot = 0) {
@@ -136,7 +138,7 @@ export class Glows {
     };
   }
   build(scene) {
-    const shape = (x, y, tall) => ({ shape: { value: new THREE.Vector2(x, y) }, tall: { value: tall }, drops, time });
+    const shape = (x, y, tall) => ({ shape: { value: new THREE.Vector2(x, y) }, tall: { value: tall }, drops, time, hero: heroSpot });
     if (this.halos.length) scene.add(boards(this.halos, make(BOARD, HALO, THREE.AdditiveBlending, { uniforms: shape(1, 1, 0) })));
     if (this.flames.length) scene.add(boards(this.flames, make(BOARD, FLAME, THREE.NormalBlending, { uniforms: shape(1, 1.7, 0.4) })));
     if (this.shafts.length) {
@@ -162,7 +164,11 @@ export class Glows {
           g,
           make(
             'attribute vec4 tint; out vec2 u; out vec3 c, w; void main(){ u = uv; w = position; float d = drops[int(tint.w + .5)]; c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-            CLEAR + 'in vec2 u; in vec3 c, w; void main(){ float d = (1. - u.x) * (1. - u.x * .4) * smoothstep(0., .2, u.y) * smoothstep(1., .8, u.y) * clear(w); o = vec4(c * floor(d * 6. + bayer(ivec2(gl_FragCoord.xy))) / 6., 1.); }',
+            // five sheets make a shaft: seen across they lie one on the other and would be milk, seen along there is more air to light
+            CLEAR + `in vec2 u; in vec3 c, w; void main(){
+              float d = (1. - u.x) * (1. - u.x * .4) * smoothstep(0., .2, u.y) * smoothstep(1., .8, u.y) * clear(w);
+              float across = abs(dot(normalize(cross(dFdx(w), dFdy(w)) + 1e-8), normalize(cameraPosition - w)));
+              o = vec4(c * min(.5 / max(across, .1), 1.6) * floor(d * 6. + bayer(ivec2(gl_FragCoord.xy))) / 6., 1.); }`,
             THREE.AdditiveBlending,
             { side: THREE.DoubleSide },
           ),

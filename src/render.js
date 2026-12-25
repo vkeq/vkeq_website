@@ -28,6 +28,9 @@ export const heroSpot = { value: new THREE.Vector3() }; // the middle of the her
 
 export const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
 
+export const NOISE = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float puff(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }\n`;
+
 // ------------------------------------------------------------------ 1. shapes
 const SOLID_VERTEX = `
   uniform float drops[${SLOTS}];
@@ -154,10 +157,7 @@ const LIGHT = `
 
   vec3 faceOf(vec2 o) { vec3 n = vec3(o, 1. - abs(o.x) - abs(o.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); return normalize(n); }
   vec3 placeOf(ivec2 p, float d) { return vec3(((vec2(p) + .5) / size * 2. - 1.) * lens * d, -d); }
-  float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-
-  float puff(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
-  // The night: haze at the horizon, blue above, deep below, banks of cloud, and stars that stay still when the camera turns.
+  ${NOISE}  // The night: haze at the horizon, blue above, deep below, banks of cloud, and stars that stay still when the camera turns.
   // The camera looks down, so all of this happens in a band of about ten degrees around the horizon.
   vec3 night(ivec2 p) {
     vec3 d = normalize(mat3(back) * vec3((u * 2. - 1.) * lens, -1.));
@@ -235,8 +235,8 @@ const LIGHT = `
       c *= L * b * b / m;
       c *= 1. + .45 * crease * smoothstep(.12, .6, m); c *= 1. - .38 * dent * (1. - crease);
       if (metal > 0.) { float k = max(glint.r, max(glint.g, glint.b)); c += (c + vec3(.1, .075, .03)) * floor(min(k * 1.2, 1.2) * 4. + bayer(p) * .7) / 4.; }
-      c = mix(c, c * vec3(.2, .17, .3), edge);
-    }
+    } else c *= 1. + .3 * crease;
+    c = mix(c, c * vec3(.2, .17, .3), edge);
     c = mix(c, haze * vec3(.3, .4, .5), smoothstep(17., 38., deep) * (a.a < 0. ? .3 : .85));
     o = vec4(c, 1.);
   }`;
@@ -251,6 +251,18 @@ const END = `uniform sampler2D t, b1, b2, b3; uniform float fade;
     c = pow(max(mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.12), 1e-4), vec3(1. / 2.2));
     vec2 v = u - .5; o = vec4(c * (1. - dot(v, v) * .42) * fade, 1.);
   }`;
+
+/** The light a thing must send for END to show exactly this colour: brands. Nearly white is as far as it goes without glowing. */
+export function shown(color) {
+  const c = color.clone();
+  const grey = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+  for (const k of ['r', 'g', 'b']) {
+    const y = Math.max(0, Math.min(0.8, grey + (c[k] - grey) / 1.12));
+    const [a, b] = [2.35 - 2.2 * y, 0.06 - 0.62 * y];
+    c[k] = (Math.sqrt(b * b + 0.52 * a * y) - b) / (2 * a) / 1.08;
+  }
+  return c;
+}
 
 // ------------------------------------------------------------------ the engine
 const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType };
