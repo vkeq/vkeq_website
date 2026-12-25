@@ -44,8 +44,9 @@ of this room sounds hollow.
 
 ### IV · The Portal Room
 
-To the east the floor turns to violet crystal. A stone arch hums around a spiralling portal, with runes burning
-along its pillars. The altars hold floating sigils, each one a gateway to the keeper's world beyond the dungeon.
+To the east the light turns violet and crystals grow out of the walls. A ring of stone hums around a spiralling
+portal, watched by two stone guardians, and a circle of light glows on the floor. The altars hold floating sigils,
+each one a gateway to the keeper's world beyond the dungeon.
 
 ## How to explore
 

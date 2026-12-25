@@ -132,5 +132,6 @@ The admin page is not part of that build (it needs the dev server or GitHub).
 Regenerate with the dev server running: `npm run readme:images` (or `node scripts/readme/map.cjs`, `node scripts/readme/shots.cjs docs/readme <prefix>`).
 The map is a photo of the real dungeon from above, without the haze of the night (map.cjs takes it out of the shader on the fly).
 All of them use `window.__dungeon.photo({...})` (fixed camera, no UI).
+The map and the first screen weigh 3 MB each: `convert x.png -dither None -colors 256 PNG8:x.png` takes them under 700 KB.
 The page needs `public/models/kaykit.bin`; the single page has it inside (`window.__models`).
 Development / admin / hosting notes moved to `docs/DEVELOPMENT.md`. README text must not assume vkeq's pronouns.
