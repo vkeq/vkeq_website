@@ -50,6 +50,15 @@
       "skillPath": "skills/ask-sonner/SKILL.md",
       "computedHash": "9e82788679f5f71c9e0686b66200565c3f4e47037a06b9d1e94567ed42361bbc"
     },
+    "audio-design": {
+      "commit": "2edd54a2af7234030770e862b155057df79988be",
+      "computedHash": "25322f6d81b0eb243bcfe2c890252cb6fc986481ed1ff6995dfb9c0dc31ea2d6",
+      "installMode": "copy",
+      "ref": "2edd54a2af7234030770e862b155057df79988be",
+      "skillPath": "skills/disciplines/audio-design/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
     "break-ui": {
       "source": "emilkowalski/skills",
       "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c",
@@ -84,6 +93,15 @@
       "sourceType": "github",
       "skillPath": "skills/find-animation-opportunities/SKILL.md",
       "computedHash": "9ec1c8c622b2c3caf9bda1712440e25dd4f9bc6da1207db4fa80b784aa319186"
+    },
+    "free-audio": {
+      "commit": "fbd97fe304c5d5fb785cc5fdfe1446ab1f1afe29",
+      "computedHash": "474dbe7bd9ea3e14c1d28f00916418595ec264740eb075a59f3130acf8a30c38",
+      "installMode": "copy",
+      "ref": "fbd97fe304c5d5fb785cc5fdfe1446ab1f1afe29",
+      "skillPath": "skills/free-audio/SKILL.md",
+      "source": "MichaelBarney/agent-skills",
+      "sourceType": "github"
     },
     "game-feel": {
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
@@ -155,12 +173,30 @@
       "skillPath": "skills/review-animations/SKILL.md",
       "computedHash": "50f1de2394b88bb3433eca1e30da6866a4e310963d872a66af20ca77fd77f07d"
     },
+    "sound-effects": {
+      "commit": "c28bc08c4242a95b73c959f5f8fca47b953f7ab7",
+      "computedHash": "25cc5acf8023cf8ea39a2ec3b44fb7cfe2129aed3c6faabe83b960af856f50b9",
+      "installMode": "copy",
+      "ref": "c28bc08c4242a95b73c959f5f8fca47b953f7ab7",
+      "skillPath": "skills/sound-effects/SKILL.md",
+      "source": "owoevan-dev/sfx-skill",
+      "sourceType": "github"
+    },
     "threejs-aaa-vfx-builder": {
       "source": "majidmanzarpour/threejs-game-skills",
       "commit": "def2d5b2525bde4cfc1a4f4be33049f7a09c60c9",
       "sourceType": "github",
       "skillPath": "skills/threejs-aaa-vfx-builder/SKILL.md",
       "computedHash": "89afcf01af98a7803155cede4fe3117aa9549f37b820e5f304f7436910fb6bd7"
+    },
+    "threejs-audio": {
+      "commit": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+      "computedHash": "248d828cdda757afbe5b0473dbee70fa54eff229b74397a44fd9f0e6dfb1b935",
+      "installMode": "copy",
+      "ref": "9dd1234d3a3bbc23be6d0d46bce63c2962b940c6",
+      "skillPath": "skills/threejs-audio/SKILL.md",
+      "source": "cloudai-x/threejs-skills",
+      "sourceType": "github"
     },
     "threejs-debug-profiler": {
       "source": "majidmanzarpour/threejs-game-skills",
