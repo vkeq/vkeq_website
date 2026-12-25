@@ -1325,6 +1325,13 @@ html[data-device='phone'] .facts {
 
 /* phone held upright: toast above the joystick, panels as bottom sheets */
 html[data-device='phone'][data-orient='portrait'] #room-toast {
+  left: calc(50% - 48px); /* the column of the A button (96px) stays free */
+  width: max-content;
+  max-width: calc(100% - 112px);
+  line-height: 24px;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
   bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--stick) + 28px);
 }
 html[data-device='phone'][data-orient='portrait'] #panel {
