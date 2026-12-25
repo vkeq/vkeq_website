@@ -394,6 +394,7 @@ html[data-input='touch'] #btn-strike {
   margin-left: -8px;
 }
 #start:not(.ready) {
+  white-space: normal; /* what is wrong, said in full on a narrow screen too */
   color: #f4ecff;
   background: none;
   box-shadow: none;

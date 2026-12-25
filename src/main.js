@@ -41,11 +41,11 @@ async function boot() {
   UI.initLegal();
 
   // ---------------- Intro ----------------
-  let state = 'loading'; // then 'ready', or 'broken' if the models did not arrive
+  let state = 'loading'; // then 'ready', or 'broken' if the models did not arrive, or 'unable' if this browser has no WebGL 2
   const introText = () => {
     $('#intro-sub').textContent = t('introSub');
     $('#start').className = state;
-    $('#start').innerHTML = state === 'ready' ? iconHTML('katana') + t('introStart') : t(state === 'broken' ? 'introBroken' : 'introLoading');
+    $('#start').innerHTML = state === 'ready' ? iconHTML('katana') + t('introStart') : t({ loading: 'introLoading', broken: 'introBroken', unable: 'introUnable' }[state]);
     $('#intro-hint').textContent = t(device.touch ? 'introHintTouch' : 'introHint');
   };
   introText();
@@ -57,16 +57,21 @@ async function boot() {
     loadKit().catch((e) => console.error(e)),
     Promise.race([Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('600 16px "Pixelify Sans"')]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}),
   ]);
-  if (!kit) {
-    state = 'broken';
+  const canvas = $('#game');
+  let engine = null;
+  try {
+    engine = kit && createEngine(canvas);
+  } catch (e) {
+    console.error(e);
+  }
+  if (!engine) {
+    state = kit ? 'unable' : 'broken';
     introText();
     $('#start').addEventListener('click', () => location.reload());
     return;
   }
 
   // ---------------- Renderer ----------------
-  const canvas = $('#game');
-  const engine = createEngine(canvas);
   const { renderer } = engine;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0.06, 0.045, 0.21); // the night at the horizon: the rest of the sky follows from it
@@ -159,6 +164,8 @@ async function boot() {
   scene.add(marker);
 
   engine.settle(scene, (lamp, x, z) => sees(grid, lamp.x, lamp.z, x, z));
+  // phones take the graphics away from a page left in the background: three.js brings all back but what is drawn only once
+  canvas.addEventListener('webglcontextrestored', () => engine.recast(scene));
   grid.seal();
 
   UI.initHUD();
