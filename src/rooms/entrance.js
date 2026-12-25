@@ -1,110 +1,104 @@
-import * as THREE from 'three';
-import { box, label, voxelText } from '../voxel.js';
+import { label, voxelText } from '../voxel.js';
 import { CONFIG } from '../config.js';
 import { t as T } from '../i18n.js';
-import { rug, barrel, crate } from './decor.js';
+import { onWall } from '../cutaway.js';
+import { rug, banner, candles } from './decor.js';
 
 // Entrance hall: x 15..25, z 15..24. Spawn at (20, 21).
 export function buildEntrance(ctx) {
-  const { scene, world, actions, vb } = ctx;
+  const { scene, world, actions, vb, kit } = ctx;
+  const { cut } = world;
+  const north = cut.side('entrance', 'north');
 
   // Notice board on the north wall (opens automatically on start)
-  {
-    const g = new THREE.Group();
-    g.position.set(16.5, 0, 14.55);
-    box(g, 1.8, 1.2, 0.1, '#5a3a22', 0, 1.15, 0);
-    box(g, 1.6, 1.0, 0.06, '#3b2616', 0, 1.15, 0.04);
-    for (const x of [-0.85, 0.85]) box(g, 0.1, 1.3, 0.12, '#4a2e1a', x, 1.15, 0.02);
-    for (const y of [0.57, 1.73]) box(g, 1.84, 0.1, 0.12, '#4a2e1a', 0, y, 0.02);
-    // pinned notes
-    [[-0.45, 1.3, 0.5, 0.36, '#e8dcb0', 0.05], [0.15, 1.08, 0.46, 0.52, '#f0e6c8', -0.06], [0.55, 1.38, 0.36, 0.26, '#d9c48a', 0.1], [-0.5, 0.86, 0.4, 0.3, '#cfe0b0', -0.04]].forEach(([x, y, w, h, c, r]) => {
-      const n = box(g, w, h, 0.02, c, x, y, 0.08);
-      n.rotation.z = r;
-      for (let i = 0; i < 3; i++) box(g, w * 0.7, 0.025, 0.01, '#6a5a48', x, y + h * 0.25 - i * 0.08, 0.095).rotation.z = r;
-      box(g, 0.05, 0.05, 0.03, '#d0302a', x, y + h / 2 - 0.05, 0.1);
-    });
-    const l = label({ key: 'labels.welcome' }, { color: '#ffe9a8' });
-    l.position.set(0, 1.95, 0.1);
-    g.add(l);
-    scene.add(g);
-    world.reserve(16, 14);
-    world.reserve(17, 14);
-    ctx.item({ id: 'welcome', x: 16.5, z: 15.2, radius: 1.6, prompt: () => T('prompts.welcome'), hit: g, sound: 'board', action: actions.welcome });
-  }
-
-  // Banner with a candlestick emblem
-  {
-    const g = new THREE.Group();
-    g.position.set(23.5, 0, 14.56);
-    box(g, 1.4, 0.08, 0.08, '#5a3a22', 0, 1.95, 0);
-    for (const x of [-0.7, 0.7]) box(g, 0.1, 0.1, 0.1, '#c9a24a', x, 1.95, 0);
-    box(g, 1.1, 1.3, 0.04, '#5b1e2e', 0, 1.25, 0.02);
-    box(g, 1.1, 0.06, 0.05, '#c9a24a', 0, 1.88, 0.03);
-    // swallow-tail bottom
-    box(g, 0.5, 0.2, 0.04, '#5b1e2e', -0.3, 0.52, 0.02);
-    box(g, 0.5, 0.2, 0.04, '#5b1e2e', 0.3, 0.52, 0.02);
-    box(g, 1.1, 0.05, 0.05, '#c9a24a', 0, 0.62, 0.03);
-    [[-0.28, 1.15, 0.36, '#3ddc84'], [0, 1.3, 0.5, '#3ddc84'], [0.28, 1.1, 0.3, '#ff5470']].forEach(([x, y, h, c]) => {
-      box(g, 0.13, h, 0.03, c, x, y, 0.06, { emissive: c, emissiveIntensity: 0.4 });
-      box(g, 0.03, h + 0.2, 0.02, c, x, y, 0.06);
-    });
-    scene.add(g);
-    world.reserve(23, 14);
-    world.reserve(24, 14);
-  }
-
-  // Stone pillars made of uneven blocks
-  for (const [x, z] of [[17, 17], [23, 17], [17, 22], [23, 22]]) {
-    const shade = ['#5c5578', '#544d6e', '#615a7e', '#4f4868'];
-    vb.add(x, 0.06, z, 0.92, 0.12, 0.92, '#3e3854');
-    vb.add(x, 0.19, z, 0.78, 0.14, 0.78, '#4a4460');
-    for (let i = 0; i < 5; i++) {
-      const w = 0.56 + ((i * 7 + x) % 3) * 0.03;
-      vb.add(x + (((i * 13 + x) % 3) - 1) * 0.015, 0.43 + i * 0.35, z, w, 0.33, w, shade[(i + z) % 4], 0.08, ((i * 5) % 3) * 0.03);
-      // chipped corners / small stones sticking out
-      if ((i + x + z) % 2) vb.add(x + 0.3, 0.4 + i * 0.35, z + 0.2, 0.1, 0.1, 0.12, shade[(i + 1) % 4]);
+  ctx.on(north.slot, () => {
+    const [x, z] = [16.5, 14.5];
+    const WOOD = ['#a9552f', '#6e2f26', '#d58446'];
+    vb.add(x, 1.12, z + 0.05, 1.66, 1.08, 0.1, WOOD[1], 0.06);
+    for (let i = 0; i < 4; i++) vb.add(x, 0.72 + i * 0.27, z + 0.09, 1.6, 0.25, 0.06, WOOD[0], 0.16);
+    for (const s of [-1, 1]) vb.add(x + s * 0.84, 1.08, z + 0.08, 0.12, 1.3, 0.16, WOOD[2]);
+    vb.add(x, 0.54, z + 0.08, 1.8, 0.1, 0.16, WOOD[2]);
+    // little roof
+    for (const s of [-1, 1]) vb.add(x + s * 0.49, 1.84, z + 0.13, 1.06, 0.09, 0.36, WOOD[0], 0.1, 0, -s * 0.2);
+    vb.add(x, 1.96, z + 0.13, 0.12, 0.1, 0.4, '#f5c542', 0);
+    // pinned notes, the middle one with the candles of a chart
+    for (const [nx, ny, w, h, c, r] of [[-0.48, 1.3, 0.44, 0.4, '#fffaf0', 0.05], [0.1, 1.14, 0.5, 0.62, '#fff0a8', -0.05], [0.58, 1.34, 0.32, 0.3, '#ffb0ac', 0.1], [-0.5, 0.82, 0.4, 0.28, '#a6ffc4', -0.05]]) {
+      vb.add(x + nx, ny, z + 0.135, w, h, 0.02, c, 0, 0, r);
+      if (w < 0.5) for (let i = 0; i < 3; i++) vb.add(x + nx - 0.03, ny + h * 0.18 - i * 0.08, z + 0.15, w * (0.62 - i * 0.12), 0.03, 0.01, '#7a5a60', 0, 0, r);
+      vb.add(x + nx, ny + h / 2 - 0.05, z + 0.16, 0.06, 0.06, 0.04, '#e0263a', 0);
     }
-    vb.add(x + 0.12, 1.0, z + 0.3, 0.06, 0.5, 0.02, '#2e2940', 0.02);
-    vb.add(x, 2.2, z, 0.78, 0.14, 0.78, '#4a4460');
-    vb.add(x, 2.33, z, 0.92, 0.12, 0.92, '#3e3854');
-    vb.add(x + 0.2, 2.42, z - 0.15, 0.3, 0.06, 0.3, '#3f6b45');
+    for (const [cx, cy, h, c] of [[-0.14, 1.04, 0.16, '#22a45c'], [0, 1.14, 0.22, '#22a45c'], [0.14, 1.08, 0.14, '#e0263a']]) {
+      vb.add(x + 0.1 + cx, cy, z + 0.15, 0.08, h, 0.012, c, 0);
+      vb.add(x + 0.1 + cx, cy, z + 0.149, 0.024, h + 0.14, 0.012, c, 0);
+    }
+  });
+  {
+    const l = label({ key: 'labels.welcome' }, { color: '#ffe9a8' });
+    l.position.set(16.5, 2.3, 14.65);
+    scene.add(l);
+    ctx.item({ id: 'welcome', x: 16.5, z: 15.2, radius: 1.6, prompt: () => T('prompts.welcome'), hitBox: [16.5, 1.1, 14.65, 1.9, 1.7, 0.5], sound: 'board', action: actions.welcome });
+  }
+
+  // On the walls: the chart of the house, shields
+  banner(ctx, north, 23.3);
+  for (const wall of ['west', 'east']) {
+    const side = cut.side('entrance', wall);
+    const [x, z] = onWall(side, 22.6, -0.25);
+    kit.add('banner_shield_red', x, 0.05, z, { turn: side.turn, slot: side.slot });
+  }
+  candles(ctx, 21.95, 14.78);
+  candles(ctx, 25.2, 16.9, 1.3);
+  candles(ctx, 14.8, 21.1, 2.2);
+
+  // Pillars: each one sinks only while it covers the hero
+  for (const [x, z] of [[17, 17], [23, 17], [17, 22], [23, 22]]) {
+    kit.add(z < 20 ? 'pillar_decorated' : 'pillar', x, 0, z, { slot: cut.add(x, z, 0.46, 2) });
     ctx.solid(x, z, 0.46);
   }
 
-  // Floating voxel title over the treasury corridor
+  // The name in gold on the arch towards the treasure
+  ctx.on(north.over, () => {
+    vb.add(20, 2.78, 14.6, 2.72, 0.86, 0.1, '#eab040', 0);
+    vb.add(20, 2.78, 14.63, 2.6, 0.74, 0.1, '#2a1c4a', 0);
+    for (const s of [-1, 1]) for (const v of [-1, 1]) vb.add(20 + s * 1.24, 2.78 + v * 0.31, 14.66, 0.1, 0.1, 0.12, '#fff0a8', 0);
+  });
   {
-    const title = voxelText(CONFIG.name.toUpperCase(), { voxel: 0.11, depth: 0.14 });
-    title.position.set(20, 1.15, 14.65);
+    const title = voxelText(CONFIG.name.toUpperCase(), { voxel: 0.072, depth: 0.1 });
+    title.position.set(20.02, 2.38, 14.7);
     scene.add(title);
-    ctx.updaters.push((time) => {
-      title.position.y = 1.2 + Math.sin(time * 1.5) * 0.06;
-    });
+    cut.follow(title, north.over);
   }
 
-  // Direction signs
+  // Direction signs: the arrow follows the camera
   [
-    [{ key: 'labels.toTreasury' }, 20, 2.05, 12.6, '#f5c542'],
-    [{ key: 'labels.toLibrary' }, 13, 1.2, 19.5, '#e0a96d'],
-    [{ key: 'labels.toPortals' }, 27, 1.2, 19.5, '#b48cff'],
-  ].forEach(([text, x, y, z, color]) => {
-    const s = label(text, { color });
+    ['labels.toTreasury', 20, 1.75, 14.25, '#f5c542'],
+    ['labels.toLibrary', 14.25, 1.75, 19.5, '#e0a96d'],
+    ['labels.toPortals', 25.75, 1.75, 19.5, '#b48cff'],
+  ].forEach(([key, x, y, z, color]) => {
+    const s = label({ key, arrow: true }, { color });
     s.position.set(x, y, z);
     scene.add(s);
   });
 
   // Red carpet towards the treasury
-  rug(ctx, 19, 15, 21, 23, '#b8902c', '#6a1824', '#8e2a36');
+  rug(ctx, 19, 15, 21, 23, { inset: 0.4 });
 
   // Oil barrels (south-west corner) → oil market anecdotes
-  barrel(ctx, 15, 24, { tap: true, rot: -Math.PI / 2 });
-  barrel(ctx, 16, 24);
-  barrel(ctx, 15, 23);
+  kit.add('barrel_large_decorated', 15, 0, 24, { turn: 0.5, scale: 0.78 });
+  kit.add('barrel_large', 16.02, 0, 24, { turn: -0.4, scale: 0.76 });
+  kit.add('barrel_large', 14.98, 0, 23, { turn: 1.9, scale: 0.74 });
+  for (const [x, z] of [[15, 24], [16, 24], [15, 23]]) ctx.solid(x, z, 0.3);
+  // it leaks
+  for (const [x, z, w, d, r] of [[16.5, 23.45, 0.62, 0.4, 0.3], [16.75, 23.3, 0.4, 0.44, 0.9], [16.2, 23.55, 0.34, 0.2, 0]]) vb.add(x, 0.008, z, w, 0.016, d, '#2b2450', 0, r);
+  for (const [x, z, w, d, r, c] of [[16.55, 23.42, 0.34, 0.16, 0.3, '#4b3f8c'], [16.72, 23.3, 0.2, 0.22, 0.9, '#4b3f8c'], [16.62, 23.36, 0.14, 0.06, 0.3, '#c86adf'], [16.44, 23.5, 0.1, 0.05, 0.3, '#5fd0e8']]) vb.add(x, 0.012, z, w, 0.016, d, c, 0, r);
   ctx.item({ id: 'oil', x: 15.4, z: 23.6, radius: 1.8, prompt: () => T('prompts.oil'), hitBox: [15.4, 0.45, 23.6, 1.6, 0.9, 1.6], sound: 'barrel', action: () => actions.fact('oil') });
 
   // Crates (south-east corner) → futures & options anecdotes
-  crate(ctx, 25, 24, { rot: 0.1 });
-  crate(ctx, 25, 24, { size: 0.48, y: 0.66, rot: -0.25, straw: true });
-  crate(ctx, 24, 24, { rot: -0.15, straw: true });
-  crate(ctx, 25, 23, { size: 0.56, rot: 0.3 });
+  kit.add('crates_stacked', 25, 0, 24, { turn: -1.4, scale: 0.72 });
+  kit.add('box_large', 24, 0, 24.02, { turn: 0.16, scale: 0.8 });
+  kit.add('box_small_decorated', 25, 0, 23, { turn: -0.35, scale: 0.86 });
+  ctx.solid(25, 24, 0.36);
+  ctx.solid(24, 24, 0.36);
+  ctx.solid(25, 23, 0.31);
   ctx.item({ id: 'crates', x: 24.6, z: 23.6, radius: 1.8, prompt: () => T('prompts.crates'), hitBox: [24.6, 0.5, 23.6, 1.6, 1.1, 1.6], sound: 'crate', action: () => actions.fact('futures') });
 }

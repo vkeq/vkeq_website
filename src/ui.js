@@ -185,6 +185,7 @@ export function controlsHTML() {
       <div><kbd>CLICK</kbd> ${c[1]}</div>
       <div><kbd>E</kbd> <kbd>SPACE</kbd> ${c[2]}</div>
       <div><kbd>SHIFT</kbd> ${c[3]} &nbsp; <kbd>M</kbd> ${c[4]}</div>
+      <div><kbd>${c[7]}</kbd> <kbd>Q</kbd><kbd>R</kbd> ${c[5]} &nbsp; <kbd>${c[8]}</kbd> ${c[6]}</div>
     </div>`;
 }
 
@@ -560,8 +561,8 @@ export function setPrompt(text, screen, touch) {
 }
 
 // ---------------- Minimap (fog of war) ----------------
-const FACE = ['HHHHHHHH', 'HHHHHHHH', 'HSSSSSSH', 'SGLGGLGS', 'SSSDDSSS', 'SSSSSSSS', 'SSMMMMSS', 'DDDDDDDD'];
-const FACE_COLORS = { H: '#2a1a10', S: '#e7b183', D: '#c98f62', G: '#0a0a10', L: '#6fe0ff', M: '#8a4a3a' };
+const FACE = ['DDHHHHDD', 'DHHHHHHD', 'HHDDDDHH', 'HDSSSSDH', 'HDESSEDH', 'HDSSSSDH', 'HHDDDDHH', 'WWHHHHWW'];
+const FACE_COLORS = { H: '#5d60a0', D: '#23254c', S: '#e7a878', E: '#0a0a10', W: '#e6ecff' };
 export function createMinimap(grid, items) {
   const c = $('#minimap');
   const S = 4;
@@ -612,11 +613,19 @@ export function createMinimap(grid, items) {
     for (const it of items) if (seen[Math.round(it.z)]?.[Math.round(it.x)]) bg.fillRect(Math.round(it.x * S + 1), Math.round(it.z * S + 1), 2, 2);
     dirty = false;
   }
-  function draw(px, pz, t) {
+  function draw(px, pz, t, yaw) {
     if (dirty) redrawBase();
     g.clearRect(0, 0, c.width, c.height);
     g.drawImage(base, 0, 0);
-    // player marker: the character's pixel face, like a block-game skin seen from the front
+    // what the camera sees
+    const [ex, ez] = [px * S + S / 2, pz * S + S / 2];
+    const way = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+    g.fillStyle = 'rgba(255, 233, 168, 0.3)';
+    g.beginPath();
+    g.moveTo(ex, ez);
+    g.arc(ex, ez, 34, way - 0.55, way + 0.55);
+    g.fill();
+    // player marker: the hero's face in the hood, seen from the front
     const P = 2; // canvas pixels per face pixel
     const fx = Math.round(px * S + S / 2 - 4 * P);
     const fy = Math.round(pz * S + S / 2 - 4 * P) + (Math.floor(t * 2) % 2 ? 0 : -1);

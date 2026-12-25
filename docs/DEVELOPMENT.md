@@ -1,7 +1,7 @@
 # vkeq dungeon: development, admin and hosting notes
 
-Sito personale in stile **mini-game**: un dungeon 3D voxel/pixel-art (Three.js) in cui il visitatore
-muove un piccolo trader tra le stanze. Ogni stanza mostra un pezzo del mio mondo.
+Sito personale in stile **mini-game**: un dungeon 3D in pixel art (Three.js) in cui il visitatore
+muove un piccolo eroe incappucciato tra le stanze. Ogni stanza mostra un pezzo del mio mondo.
 
 | Stanza | Oggetto | Contenuto |
 | --- | --- | --- |
@@ -72,4 +72,5 @@ Da fare una volta sola:
 
 - **WASD / frecce** muoversi · **Shift** correre
 - **Click / tap** sul pavimento per camminare, su un oggetto per raggiungerlo e aprirlo
+- **Trascinare** (o **Q / R**) per girare la vista · **rotella / due dita** per lo zoom
 - **E / Spazio** interagire · **M** menu rapido · **Esc** chiudere

@@ -88,6 +88,19 @@ export function buildGrid() {
   };
 }
 
+// Can light go straight from (ax, az) to the tile (x, z), at least to one of its corners? Walls stop it.
+export function sees(grid, ax, az, x, z) {
+  return [[0, 0], [0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]].some(([dx, dz]) => {
+    const n = Math.ceil(Math.hypot(x + dx - ax, z + dz - az) * 8);
+    for (let i = 1; i < n; i++) {
+      const cx = Math.round(ax + ((x + dx - ax) * i) / n);
+      const cz = Math.round(az + ((z + dz - az) * i) / n);
+      if ((cx !== x || cz !== z) && grid.cells[cz]?.[cx] === WALL) return false;
+    }
+    return true;
+  });
+}
+
 // 8-directional BFS with no corner cutting. goal(x, z) → boolean.
 export function findPath(grid, sx, sz, goal) {
   const key = (x, z) => z * W + x;

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import './style.css';
-import { buildGrid, findPath, SPAWN } from './map.js';
-import { makeTextures } from './textures.js';
+import { buildGrid, findPath, sees, SPAWN } from './map.js';
+import { createEngine, createPace, time as clock } from './render.js';
+import { loadKit } from './kit.js';
+import { createCutaway, castFloor } from './cutaway.js';
+import { createCamera, heading, place, snap } from './camera.js';
 import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
 import { createPlayer } from './player.js';
@@ -10,7 +13,6 @@ import * as UI from './ui.js';
 import { labels } from './voxel.js';
 import { t, onLangChange } from './i18n.js';
 import { IS_DRAFT } from './config.js';
-import { applyVision, updateVision, vision } from './vision.js';
 import { device, onDeviceChange, haptic } from './device.js';
 import { createJoystick } from './joystick.js';
 
@@ -18,8 +20,7 @@ const $ = (s) => document.querySelector(s);
 
 const WALK_SPEED = 4.2;
 const RUN_SPEED = 5.6;
-const CAM_OFFSET = new THREE.Vector3(0, 12.5, 10.2);
-const CAM_PITCH_SIN = CAM_OFFSET.y / CAM_OFFSET.length();
+const LABEL_FAR = 7.5; // tiles: farther than this a label is not shown
 const PORTAL_POS = { x: 33.5, z: 15.5 };
 // which sound a category of anecdotes makes when you ask for "another one"
 const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shelf', trading: 'pc' };
@@ -31,25 +32,40 @@ async function boot() {
   UI.initLangSwitch();
   UI.initLegal();
 
+  // ---------------- Intro ----------------
+  let state = 'loading'; // then 'ready', or 'broken' if the models did not arrive
+  const introText = () => {
+    $('#intro-sub').textContent = t('introSub');
+    $('#start-text').textContent = state === 'ready' ? '▶ ' + t(device.touch ? 'introStartTouch' : 'introStart') : t(state === 'broken' ? 'introBroken' : 'introLoading');
+    $('#intro-hint').textContent = t(device.touch ? 'introHintTouch' : 'introHint');
+  };
+  introText();
+  onLangChange(introText);
+  onDeviceChange(introText);
+
   // Pixel font must be ready before we rasterise the voxel title and canvas text.
-  try {
-    await Promise.race([
-      Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('600 16px "Pixelify Sans"')]),
-      new Promise((r) => setTimeout(r, 2500)),
-    ]);
-  } catch {}
+  const [kit] = await Promise.all([
+    loadKit().catch((e) => console.error(e)),
+    Promise.race([Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('600 16px "Pixelify Sans"')]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}),
+  ]);
+  if (!kit) {
+    state = 'broken';
+    introText();
+    $('#start').addEventListener('click', () => location.reload());
+    return;
+  }
 
   // ---------------- Renderer ----------------
   const canvas = $('#game');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(1);
+  const engine = createEngine(canvas);
+  const { renderer } = engine;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0814');
+  scene.background = new THREE.Color(0.06, 0.045, 0.21); // the night at the horizon: the rest of the sky follows from it
 
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  let zoom = 1;
-  let userZoom = 1;
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 90);
+  let farther = 1; // narrow screens see the hero from farther away
   let renderHeight = 1;
+  const pace = createPace();
 
   // Photo mode (used only by the scripts that make README images): fixed camera, no UI.
   const photo = { pixelScale: 0, camera: null, hideUI: false };
@@ -59,33 +75,33 @@ async function boot() {
     const h = window.innerHeight;
     // phones always render at 1/2 (small screens need every pixel), tablets at 1/3, desktops by window width
     const auto = device.phone || w < 700 ? 2 : device.tablet ? 3 : w > 1800 ? 4 : 3;
-    const pixelScale = photo.pixelScale || auto;
+    const pixelScale = photo.pixelScale || auto + pace.extra;
     renderHeight = Math.ceil(h / pixelScale);
-    renderer.setSize(Math.ceil(w / pixelScale), renderHeight, false);
+    engine.resize(Math.ceil(w / pixelScale), renderHeight);
     camera.aspect = w / h;
     // portrait screens: wider lens + camera pulled back so the room still fits
     const portrait = camera.aspect < 1;
-    camera.fov = portrait ? 50 : 38;
-    zoom = portrait ? 0.75 / Math.max(0.5, camera.aspect) : 1;
+    camera.fov = portrait ? 50 : 36;
+    farther = portrait ? 0.62 / Math.max(0.5, camera.aspect) : 1;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
+  onDeviceChange(resize);
   resize();
-
-  scene.add(new THREE.AmbientLight('#7a72b8', 1.4));
-  scene.add(new THREE.HemisphereLight('#8a80c8', '#1a1020', 0.6));
+  engine.quality(device.phone ? 'low' : 'high');
 
   // ---------------- World ----------------
   const grid = buildGrid();
-  const world = buildWorld(scene, grid, makeTextures());
+  const cut = createCutaway();
+  const world = buildWorld(scene, grid, kit, cut);
 
-  const player = createPlayer();
+  const player = createPlayer(kit);
   player.root.scale.setScalar(1.12);
   scene.add(player.root);
-  // warm lantern that follows the player so every corner stays readable
-  const lantern = new THREE.PointLight('#ffd9a0', 7, 7, 1.4);
-  lantern.position.set(0, 1.8, 0.4);
-  player.root.add(lantern);
+  // a warm light that follows the hero on the side we see, so every corner stays readable
+  const lantern = new THREE.PointLight('#ffe2b8', 6.5, 5.5);
+  lantern.userData.own = true;
+  scene.add(lantern);
   const pos = new THREE.Vector3(SPAWN.x, 0, SPAWN.z);
   player.root.position.copy(pos);
 
@@ -97,8 +113,8 @@ async function boot() {
     allSocials: UI.showAllSocials,
     fact: (cat) => UI.showFact(cat, undefined, () => sfx[FACT_SOUND[cat]]?.()),
   };
-  const props = buildProps(scene, grid, world, actions);
-  world.placeTorches();
+  const props = buildProps(scene, grid, world, kit, actions);
+  world.finish();
   const items = props.items;
 
   // Click marker
@@ -111,8 +127,7 @@ async function boot() {
   marker.visible = false;
   scene.add(marker);
 
-  // Limited vision around the player (patches every material in the scene)
-  applyVision(scene);
+  engine.settle(scene, (lamp, x, z) => sees(grid, lamp.x, lamp.z, x, z));
 
   UI.initHUD();
   $('#draft-badge').hidden = !IS_DRAFT;
@@ -129,31 +144,42 @@ async function boot() {
     labelLayer.appendChild(d);
     return d;
   });
-  const labelTexts = () =>
-    labels.forEach((o, i) => {
-      const l = o.userData.label;
-      labelEls[i].textContent = l.key ? t(l.key) : l.text;
-    });
+  const labelText = (o, i) => {
+    const l = o.userData.label;
+    const text = l.key ? t(l.key) : l.text;
+    labelEls[i].textContent = l.way === '→' ? `${text} →` : l.way ? `${l.way} ${text}` : text;
+  };
+  const labelTexts = () => labels.forEach(labelText);
   labelTexts();
   onLangChange(labelTexts);
   const lv = new THREE.Vector3();
   function updateLabels() {
     labelLayer.hidden = !started || photo.hideUI;
     if (!started) return;
-    const far = vision.far.value;
+    lv.set(pos.x, 0.8, pos.z).project(camera);
+    const [heroX, heroY] = [lv.x * camera.aspect, lv.y];
     labels.forEach((o, i) => {
       const el = labelEls[i];
       o.getWorldPosition(lv);
       const dist = Math.hypot(lv.x - pos.x, lv.z - pos.z);
       lv.project(camera);
-      // labels follow the same light radius as the world
-      let a = THREE.MathUtils.clamp((far - dist) / 1.5, 0, 1);
+      let a = THREE.MathUtils.clamp((LABEL_FAR - dist) / 1.5, 0, 1);
       // the "press E" prompt replaces the label of the object you are standing at
-      if (nearest && !UI.isPanelOpen() && Math.hypot(lv.x - nearest.x, lv.z - nearest.z) < 1.3) a = 0;
+      if (nearest && !UI.isPanelOpen() && Math.hypot(o.position.x - nearest.x, o.position.z - nearest.z) < 1.3) a = 0;
       // only touch the DOM when something actually changed
       const op = lv.z > 1 || a <= 0 ? '0' : String(Math.round(a * 20) / 20);
       if (el.style.opacity !== op) el.style.opacity = op;
       if (op === '0') return;
+      // signs: the arrow says where the passage is on the screen now
+      const { label } = o.userData;
+      if (label.arrow) {
+        const [dx, dy] = [lv.x * camera.aspect - heroX, lv.y - heroY];
+        const way = Math.abs(dx) > Math.abs(dy) * 1.3 ? (dx > 0 ? '→' : '←') : dy > 0 ? '↑' : '↓';
+        if (way !== label.way) {
+          label.way = way;
+          labelText(o, i);
+        }
+      }
       const tr = `translate(${Math.round((lv.x * 0.5 + 0.5) * window.innerWidth)}px, ${Math.round((-lv.y * 0.5 + 0.5) * window.innerHeight)}px) translate(-50%, -50%)`;
       if (el.style.transform !== tr) el.style.transform = tr;
     });
@@ -193,7 +219,7 @@ async function boot() {
   let path = null;
   let pendingItem = null;
   function showMarker(x, z) {
-    marker.position.set(x, 0.03, z);
+    marker.position.set(x, 0.06, z);
     marker.visible = true;
     marker.userData.t = 0;
   }
@@ -226,7 +252,10 @@ async function boot() {
     haptic(12);
     keys.clear();
     joystick.reset();
+    view.drop();
     stopPath();
+    player.face(it.x - pos.x, it.z - pos.z);
+    player.play('use', 1.4);
     playItemSound(it);
     it.action();
   }
@@ -250,7 +279,7 @@ async function boot() {
       }
       return;
     }
-    if (UI.isPanelOpen()) return;
+    if (UI.isPanelOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     if (k === 'e' || k === ' ' || k === 'enter') {
@@ -268,43 +297,37 @@ async function boot() {
   window.addEventListener('blur', () => keys.clear());
 
   const raycaster = new THREE.Raycaster();
+  raycaster.layers.enableAll();
   const ndc = new THREE.Vector2();
-  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  canvas.addEventListener('pointerdown', (e) => {
-    if (!started) {
-      start();
-      return;
-    }
-    if (UI.isPanelOpen()) return;
-    initAudio();
-    ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  const view = createCamera(canvas, { busy: () => !started || UI.isPanelOpen(), tap });
+  canvas.addEventListener('pointerdown', () => (started ? initAudio() : start()));
+
+  // A tap (or a click) goes there, or to the object under the finger. Turning the view is in camera.js.
+  function tap(x, y) {
+    ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    // clicked an interactable (only if it is inside the lit area)?
-    const hits = raycaster.intersectObjects(items.map((i) => i.hit), true);
-    for (const h of hits) {
+    const { origin, direction } = raycaster.ray;
+    const floor = castFloor(origin, direction, grid, cut.tall);
+    for (const h of raycaster.intersectObjects(items.map((i) => i.hit), true)) {
+      if (floor?.wall && h.distance > floor.t) break; // it is behind a wall that stands
       const it = items.find((i) => {
         for (let o = h.object; o; o = o.parent) if (o === i.hit) return true;
         return false;
       });
-      if (it && Math.hypot(it.x - pos.x, it.z - pos.z) < vision.far.value + 1) {
-        goToItem(it);
-        return;
-      }
+      if (it) return goToItem(it);
     }
-    const p = new THREE.Vector3();
-    if (!raycaster.ray.intersectPlane(floorPlane, p)) return;
-    const cx = Math.round(p.x);
-    const cz = Math.round(p.z);
+    if (!floor) return;
+    const cx = Math.round(floor.x);
+    const cz = Math.round(floor.z);
     if (grid.isBlocked(cx, cz)) return;
     const route = findPath(grid, Math.round(pos.x), Math.round(pos.z), (x, z) => x === cx && z === cz);
     if (route) {
       path = smooth(route);
-      path[path.length - 1] = { x: p.x, z: p.z };
+      path[path.length - 1] = { x: floor.x, z: floor.z };
       pendingItem = null;
-      showMarker(p.x, p.z);
+      showMarker(floor.x, floor.z);
     }
-  });
-  canvas.addEventListener('wheel', (e) => (userZoom = THREE.MathUtils.clamp(userZoom + Math.sign(e.deltaY) * 0.1, 0.7, 1.4)), { passive: true });
+  }
 
   // ---------------- HUD buttons ----------------
   const btnAction = $('#btn-action');
@@ -333,19 +356,7 @@ async function boot() {
     sfx.ui();
   });
 
-  // ---------------- Intro ----------------
-  const introText = () => {
-    $('#intro-sub').textContent = t('introSub');
-    $('#start-text').textContent = '▶ ' + t(device.touch ? 'introStartTouch' : 'introStart');
-    $('#intro-hint').textContent = t(device.touch ? 'introHintTouch' : 'introHint');
-  };
-  introText();
-  onLangChange(introText);
-  onDeviceChange(() => {
-    introText();
-    resize();
-  });
-
+  // ---------------- Start ----------------
   function start() {
     if (started) return;
     started = true;
@@ -375,6 +386,10 @@ async function boot() {
   let currentRoom = 'entrance';
   const camTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let entering = 0; // 0 = the view of the intro, 1 = the one of the game
+  let shown = { x: pos.x, z: pos.z }; // where the hero is drawn
+  let frames = 0;
   const timer = new THREE.Timer();
   let stepAcc = 0;
   let stuckFrames = 0;
@@ -387,9 +402,12 @@ async function boot() {
   }
 
   function frame() {
+    requestAnimationFrame(frame);
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.05);
     const time = timer.getElapsed();
+    clock.value = time;
+    if (started && !photo.pixelScale && pace.watch(timer.getDelta())) resize();
 
     // ---- movement (keyboard has priority over click-to-walk) ----
     let mx = 0;
@@ -405,6 +423,7 @@ async function boot() {
         mz = stick.y;
         if (path) stopPath();
       }
+      if (mx || mz) ({ x: mx, z: mz } = heading(mx, mz, view.view.yaw)); // up is where the camera looks
       if (!mx && !mz && path) {
         const wp = path[0];
         const dx = wp.x - pos.x;
@@ -449,7 +468,7 @@ async function boot() {
         sfx.step(surfaceAt(pos.x, pos.z));
       }
     }
-    player.animate(dt, speed, mx, mz, time);
+    player.animate(dt, speed, mx, mz);
 
     // ---- rooms ----
     const rid = grid.roomAt(Math.round(pos.x), Math.round(pos.z));
@@ -476,30 +495,32 @@ async function boot() {
       if (nearest && started) sfx.near();
     }
     // ---- camera ----
-    // Follows the player directly (no easing) and snaps to the size of one screen pixel,
-    // so the low-res image never "swims" or keeps settling after the player stops.
-    const dist = CAM_OFFSET.length() * zoom * userZoom;
-    const px = (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight;
-    const pz = px / CAM_PITCH_SIN;
-    // the player is drawn on the same pixel grid, so it never jitters against the world
-    const qx = Math.round(pos.x / px) * px;
-    const qz = Math.round(pos.z / pz) * pz;
-    player.root.position.set(qx, 0, qz);
-    if (started) {
-      camTarget.set(qx, 0.6, qz - 0.6);
-      camera.position.copy(camTarget).addScaledVector(CAM_OFFSET, zoom * userZoom);
-    } else {
-      // slow cinematic drift during the intro
-      camTarget.set(SPAWN.x + Math.sin(time * 0.15) * 2, 0.6, SPAWN.z - 4 + Math.cos(time * 0.12) * 1.5);
-      camera.position.copy(camTarget).add(tmp.set(Math.sin(time * 0.1) * 4, 12, 10));
+    view.update(dt, started && !UI.isPanelOpen() ? keys.has('q') - keys.has('r') : 0);
+    entering = started ? (calm.matches ? 1 : Math.min(1, entering + dt / 1.1)) : 0;
+    const e = 1 - (1 - entering) ** 3;
+    // the intro looks at the hall from a bit higher, and drifts
+    const sway = calm.matches ? 0 : Math.sin(time * 0.13) * 0.35;
+    const v = { yaw: view.view.yaw + (sway + 0.1) * (1 - e), pitch: view.view.pitch + 0.1 * (1 - e), zoom: view.view.zoom * (1 + 0.16 * (1 - e)) };
+    const { eye, target, distance } = place(v, shown.x, shown.z, farther);
+    // While he walks the hero moves by whole pixels, and the camera with him: what is near him does not shimmer.
+    if (speed || Math.hypot(shown.x - pos.x, shown.z - pos.z) > 0.2) {
+      const pixel = (2 * (distance - 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight;
+      const s = snap(pos.x, pos.z, v, pixel);
+      for (const p of [eye, target]) (p.x += s.x - shown.x), (p.z += s.z - shown.z);
+      shown = s;
     }
+    player.root.position.set(shown.x, 0, shown.z);
+    camera.position.copy(eye);
+    camTarget.copy(target);
     if (photo.camera) {
       camera.position.set(...photo.camera.pos);
       camTarget.set(...photo.camera.target);
     }
     camera.lookAt(camTarget);
     camera.updateMatrixWorld();
-    updateVision(camera, started ? pos : camTarget);
+    tmp.subVectors(camera.position, player.root.position).setY(0).setLength(1.7);
+    lantern.position.set(shown.x + tmp.x, 2.6, shown.z + tmp.z);
+    cut.update(dt, pos, camera.position, calm.matches || !!photo.camera || !frames);
 
     // prompt is placed after the camera moved, so it never lags one frame behind
     if (started && nearest && !UI.isPanelOpen()) {
@@ -511,7 +532,6 @@ async function boot() {
       UI.setPrompt(null);
       btnAction.hidden = true;
     }
-
 
     if (marker.visible) {
       marker.userData.t += dt;
@@ -527,26 +547,30 @@ async function boot() {
 
     world.update(time, dt);
     props.update(time, dt);
-    if (started) minimap.draw(pos.x, pos.z, time);
+    if (started) minimap.draw(pos.x, pos.z, time, view.view.yaw);
     updateLabels();
-    renderer.render(scene, camera);
-    requestAnimationFrame(frame);
+    // behind an open panel one frame in three is enough
+    if (frames++ % 3 === 0 || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position);
   }
+  // everything is drawn once now, also what is not in sight: nothing will have to stop later to prepare it
+  engine.warm(scene, camera, player.root.position);
+  state = 'ready';
+  introText();
   frame();
 
   // Debug / automated screenshot hooks
   window.__dungeon = {
     world,
-    // photo({ pixelScale, camera: { pos: [x,y,z], target: [x,y,z] }, vision: [near, far], hideUI })
+    // photo({ pixelScale, camera: { pos: [x,y,z], target: [x,y,z] }, view: { yaw, pitch, zoom }, fov, facing, hideUI })
     photo(opts = {}) {
       if (opts.pixelScale !== undefined) photo.pixelScale = opts.pixelScale;
       if (opts.camera !== undefined) photo.camera = opts.camera;
-      if (opts.vision) [vision.near.value, vision.far.value] = opts.vision;
       if (opts.hideUI !== undefined) {
         photo.hideUI = opts.hideUI;
         document.body.classList.toggle('photo', !!opts.hideUI);
       }
-      if (opts.facing !== undefined) player.root.rotation.y = opts.facing;
+      if (opts.facing !== undefined) player.facing = opts.facing;
+      if (opts.view) Object.assign(view.view, opts.view);
       resize();
       if (opts.fov) {
         camera.fov = opts.fov;
@@ -558,6 +582,9 @@ async function boot() {
     joystick,
     scene,
     renderer,
+    engine,
+    view: view.view,
+    player,
     goTo,
     start,
     items,

@@ -47,6 +47,9 @@ body {
   image-rendering: crisp-edges;
   cursor: pointer;
 }
+body.turning #game {
+  cursor: grabbing;
+}
 
 button {
   font-family: var(--pixel);
@@ -94,7 +97,7 @@ kbd {
   position: absolute;
   top: max(16px, env(safe-area-inset-top, 0px));
   left: max(16px, env(safe-area-inset-left, 0px));
-  text-shadow: 2px 2px 0 #000;
+  text-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000, 2px 2px 0 #000; /* the rooms behind are bright */
 }
 #hud-name {
   font-family: var(--pixel);
@@ -104,7 +107,7 @@ kbd {
   letter-spacing: 2px;
 }
 #hud-tag {
-  color: var(--muted);
+  color: #d8cdf2;
   margin-top: 8px;
 }
 .hud-room {

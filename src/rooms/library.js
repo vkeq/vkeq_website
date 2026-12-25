@@ -9,6 +9,7 @@ const BOOK_COLS = ['#8c2f39', '#2f5d8c', '#3f7d4a', '#c9a24a', '#6a3f8c', '#b565
 
 export function buildLibrary(ctx) {
   const { scene, world, actions, vb, lit } = ctx;
+  const north = world.cut.side('bio', 'north');
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -57,14 +58,15 @@ export function buildLibrary(ctx) {
       }
     }
     ctx.solid(cx, 14.76, width / 2, 0.26);
-    for (let x = Math.round(cx - width / 2 + 0.5); x <= Math.round(cx + width / 2 - 0.5); x++) world.reserve(x, 14);
   };
   // big shelf on the left (4 tiles wide, 5 levels), small one on the right (1.5 tiles, 3 levels)
-  shelf(3.5, 3.9, 2.0, 5);
-  shelf(10.4, 1.5, 1.25, 3);
-  // clutter on top of the small shelf
-  bookStack(ctx, 10.1, 14.8, 3, 1.3);
-  candle(ctx, 10.85, 14.8, 1.33, 0.18);
+  ctx.on(north.slot, () => {
+    shelf(3.5, 3.9, 2.0, 5);
+    shelf(10.4, 1.5, 1.25, 3);
+    // clutter on top of the small shelf
+    bookStack(ctx, 10.1, 14.8, 3, 1.3);
+    candle(ctx, 10.85, 14.8, 1.33, 0.18);
+  });
   ctx.item({ id: 'shelf-l', x: 3.5, z: 15.8, radius: 1.9, prompt: () => T('prompts.books'), hitBox: [3.5, 1, 14.8, 3.9, 2, 0.5], sound: 'shelf', action: () => actions.fact('books') });
   ctx.item({ id: 'shelf-r', x: 10.4, z: 15.8, radius: 1.5, prompt: () => T('prompts.books'), hitBox: [10.4, 0.7, 14.8, 1.5, 1.4, 0.5], sound: 'shelf', action: () => actions.fact('books') });
 
@@ -200,7 +202,7 @@ export function buildLibrary(ctx) {
   }
 
   // ---------- Rug, book stacks, candles ----------
-  rug(ctx, 4, 17, 9, 21, '#b8902c', '#25305a', '#7a5c26');
+  rug(ctx, 4, 17, 9, 21, { cloth: '#2f56c4', dark: '#1b2a72' });
   bookStack(ctx, 11, 24, 6);
   bookStack(ctx, 2.3, 19.4, 4);
   bookStack(ctx, 8.6, 16.1, 3);

@@ -1,266 +1,243 @@
 import * as THREE from 'three';
-import { W, H, ROOMS, FLOOR, WALL } from './map.js';
+import { ROOMS, CORRIDORS, FLOOR, W, H } from './map.js';
 import { rng } from './textures.js';
-import { box, glow, VoxBatch } from './voxel.js';
+import { KitBatch, madeOf, palette } from './kit.js';
+import { LAYER, solid } from './render.js';
+import { Glows, motes } from './fx.js';
+import { GONE, onWall } from './cutaway.js';
 
-const TALL = 2.0;
-const LOW = 0.35;
+// The building: floors, walls, passages and torches made of KayKit pieces, on a rock in the night sky.
 
-function wallGeometry(height) {
-  const g = new THREE.BoxGeometry(1, height, 1);
-  g.translate(0, height / 2, 0);
-  // Side faces: repeat texture vertically by wall height. Faces 2,3 = top/bottom.
-  const uv = g.attributes.uv;
-  for (let f = 0; f < 6; f++) {
-    if (f === 2 || f === 3) continue;
-    for (let i = f * 4; i < f * 4 + 4; i++) uv.setY(i, uv.getY(i) * height);
+// What stands along each wall, from the west or from the north. Two tiles each: . plain, w window, s shelf, c cracked,
+// b broken, a passage under an arch. Three tiles each: A wide passage, G the closed gate, _ plain.
+const WALLS = {
+  entrance: { north: '..A.w', south: '..G..', west: 'w.a..', east: 'w.a.c' },
+  treasury: { north: '.w._.w.', south: '...A...', west: '.w.w.', east: '.w.w.' },
+  bio: { north: '.....', south: '.w.w.', west: '.w.w.', east: '..a..' },
+  social: { north: '.....', south: '.w.w.', west: '..a..', east: '.w.w.' },
+};
+const PIECE = { '.': 'wall', w: 'wall_archedwindow_gated', s: 'wall_shelves', c: 'wall_cracked', b: 'wall_broken', _: 'wall', G: 'wall_doorway' };
+
+// Each room paints the same stones its own way (strips of the table in kit.js).
+const PAINT = { entrance: {}, treasury: { 5: 28, 0: 30, 1: 31 }, bio: { 4: 29 }, social: { 5: 32, 0: 33, 1: 34 } };
+// Torches: wall, then how far along it.
+const TORCHES = {
+  entrance: [['north', 17.75], ['north', 22.25], ['west', 17.5], ['west', 21.5], ['east', 17.5], ['east', 21.5], ['south', 17.5], ['south', 22.5]],
+  treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 6.5], ['south', 15.5], ['south', 24.5]],
+  bio: [['north', 7.5], ['west', 19.5], ['east', 16.5], ['east', 22.5], ['south', 6.5]],
+  social: [['west', 16.5], ['west', 22.5], ['east', 19.5], ['south', 33.5]],
+};
+
+const QUARTER = Math.PI / 2;
+
+// ---------- pieces of ours, made like KayKit's so that they mix
+/** Wedge stones over a passage, `half` wide on each side, standing on two pillars. */
+function arch(half, rise, stones = 11) {
+  const faces = [];
+  for (let i = 0; i < stones; i++) {
+    const key = i === (stones - 1) / 2;
+    const [a0, a1] = [i, i + 1].map((k, q) => Math.PI * (k / stones) + (q ? -0.012 : 0.012));
+    const [r, R] = [0, key ? 0.95 : i % 2 ? 0.68 : 0.76];
+    const d = key ? 0.72 : i % 2 ? 0.5 : 0.56;
+    const at = (a, k, z) => [Math.cos(a) * (half + k), Math.sin(a) * (rise + k), z];
+    const [A, B, C, D] = [at(a0, r, d), at(a0, R, d), at(a1, R, d), at(a1, r, d)];
+    const [E, F, G, I] = [A, B, C, D].map(([x, y]) => [x, y, -d]);
+    const s = key ? 23 : 0;
+    for (const [points, shade] of [[[A, B, C, D], 90 + (i % 3) * 25], [[I, G, F, E], 90 + (i % 3) * 25], [[B, F, G, C], 20], [[D, I, E, A], 220], [[A, E, F, B], 150], [[C, G, I, D], 150]]) faces.push({ points, strip: s, shade });
   }
-  return g;
+  return madeOf(faces);
+}
+/** A rough stone, half in the ground. */
+function rock(random) {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const push = new Map();
+  const faces = [];
+  for (let i = 0; i < p.count; i += 3)
+    faces.push({
+      points: [0, 1, 2].map((k) => {
+        const v = [p.getX(i + k), p.getY(i + k), p.getZ(i + k)];
+        const key = v.map((n) => n.toFixed(2)).join();
+        if (!push.has(key)) push.set(key, 0.72 + random() * 0.5);
+        return v.map((n) => n * push.get(key));
+      }),
+      strip: 27,
+      shade: Math.floor(30 + random() * 190),
+    });
+  return madeOf(faces);
 }
 
-export function buildWorld(scene, grid, tex) {
-  const r = rng(42);
-  const m4 = new THREE.Matrix4();
-
-  // ---------- Floors (one instanced mesh per floor style) ----------
-  const floorGeo = new THREE.PlaneGeometry(1, 1);
-  floorGeo.rotateX(-Math.PI / 2);
-  const floorCells = {};
-  for (let z = 0; z < H; z++)
-    for (let x = 0; x < W; x++) {
-      if (grid.cells[z][x] !== FLOOR) continue;
-      const rid = grid.room[z][x];
-      const style = rid ? ROOMS.find((q) => q.id === rid).floor : 'floorStone';
-      (floorCells[style] ||= []).push([x, z]);
-    }
-  for (const [style, list] of Object.entries(floorCells)) {
-    const inst = new THREE.InstancedMesh(floorGeo, new THREE.MeshLambertMaterial({ map: tex[style] }), list.length);
-    const color = new THREE.Color();
-    list.forEach(([x, z], i) => {
-      // random 90° rotation + slight brightness variation for a hand-made look
-      m4.makeRotationY(Math.floor(r() * 4) * (Math.PI / 2));
-      m4.setPosition(x, 0, z);
-      inst.setMatrixAt(i, m4);
-      const v = 0.85 + r() * 0.2;
-      inst.setColorAt(i, color.setRGB(v, v, v));
-    });
-    scene.add(inst);
-  }
-
-  // ---------- Walls ----------
-  // Walls with floor directly north of them face away from the camera: keep them low
-  // (cut-away view) so they never hide the player.
-  const tall = [];
-  const low = [];
-  for (let z = 0; z < H; z++)
-    for (let x = 0; x < W; x++) {
-      if (grid.cells[z][x] !== WALL) continue;
-      if (grid.cells[z - 1]?.[x] === FLOOR) low.push([x, z]);
-      else tall.push([x, z]);
-    }
-  const wallMats = (h) => {
-    const side = new THREE.MeshLambertMaterial({ map: tex.wall });
-    const top = new THREE.MeshLambertMaterial({ map: tex.wallTop });
-    return [side, side, top, top, side, side];
-  };
-  for (const [list, h] of [[tall, TALL], [low, LOW]]) {
-    const inst = new THREE.InstancedMesh(wallGeometry(h), wallMats(h), list.length);
-    const color = new THREE.Color();
-    list.forEach(([x, z], i) => {
-      m4.makeTranslation(x, 0, z);
-      inst.setMatrixAt(i, m4);
-      const v = 0.85 + r() * 0.25;
-      inst.setColorAt(i, color.setRGB(v, v, v));
-    });
-    scene.add(inst);
-  }
-
-  // Dark void plane under everything
-  const voidPlane = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: 0x07050c }));
-  voidPlane.rotation.x = -Math.PI / 2;
-  voidPlane.position.set(W / 2, -0.02, H / 2);
-  scene.add(voidPlane);
-
-  // ---------- Torches ----------
+export function buildWorld(scene, grid, kit, cut) {
+  const random = rng(42);
+  const paint = palette();
+  const stone = solid({ map: paint, palette: true, grain: 0.16 });
+  const glows = new Glows();
   const torches = [];
-  const reserved = new Set(); // wall cells used by mounted props
-  const addTorch = (x, z, dir = 'south', lit = true) => {
-    const g = new THREE.Group();
-    const off = { south: [0, 0.56], east: [0.56, 0], west: [-0.56, 0] }[dir];
-    g.position.set(x + off[0], 1.15, z + off[1]);
-    box(g, 0.08, 0.32, 0.08, '#5a3a22', 0, 0, 0);
-    box(g, 0.16, 0.06, 0.16, '#2c2a30', 0, 0.16, 0);
-    box(g, 0.18, 0.04, 0.04, '#2c2a30', 0, -0.05, 0);
-    // iron bracket fixed to the wall
-    const back = { south: [0, -0.12], east: [-0.12, 0], west: [0.12, 0] }[dir];
-    box(g, 0.04, 0.04, 0.04, '#2c2a30', back[0] * 0.5, -0.05, back[1] * 0.5);
-    box(g, 0.14, 0.2, 0.14, '#2c2a30', back[0], -0.08, back[1]).scale.set(back[0] ? 0.3 : 1, 1, back[1] ? 0.3 : 1);
-    const flame = box(g, 0.12, 0.16, 0.12, '#ffb43a', 0, 0.27, 0, { emissive: '#ff8a1e', emissiveIntensity: 1 });
-    const core = box(g, 0.06, 0.08, 0.06, '#fff2a8', 0, 0.3, 0, { emissive: '#fff2a8', emissiveIntensity: 1 });
-    const halo = glow('#ff9a3a', 1.6, 0.5);
-    halo.position.y = 0.28;
-    g.add(halo);
-    scene.add(g);
-    let light = null;
-    if (lit) {
-      light = new THREE.PointLight('#ff9a45', 9, 9, 1.6);
-      light.position.set(x + off[0] * 1.8, 1.5, z + off[1] * 1.8);
-      scene.add(light);
-    }
-    torches.push({ g, flame, core, halo, light, phase: r() * 10, base: 9, pos: new THREE.Vector3(g.position.x, 1.45, g.position.z) });
+  // Puts the models of a batch in the scene as one mesh. With LAYER.mover it may move, and its shadow with it.
+  const put = (batch, layer = LAYER.solid) => {
+    const m = new THREE.Mesh(batch.build(), stone);
+    m.layers.set(layer);
+    scene.add(m);
+    return m;
   };
+  kit.pieces.arch_wide ??= arch(3, 1.5, 13);
+  kit.pieces.arch ??= arch(2, 1.2);
+  for (let i = 0; i < 4; i++) kit.pieces['rock' + i] ??= rock(random);
 
-  // ---------- Dust motes ----------
-  const dustCount = 260;
-  const dustPos = new Float32Array(dustCount * 3);
-  const dustSeed = new Float32Array(dustCount);
-  const floorList = [];
-  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (grid.cells[z][x] === FLOOR) floorList.push([x, z]);
-  for (let i = 0; i < dustCount; i++) {
-    const [x, z] = floorList[Math.floor(r() * floorList.length)];
-    dustPos[i * 3] = x + r() - 0.5;
-    dustPos[i * 3 + 1] = 0.2 + r() * 2.2;
-    dustPos[i * 3 + 2] = z + r() - 0.5;
-    dustSeed[i] = r() * 100;
+  // ---------- floors
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const small = (b, x, z, strips, worn = 0.2) => b.add(random() >= worn ? 'floor_tile_small' : pick(['floor_tile_small_broken_A', 'floor_tile_small_broken_B', 'floor_tile_small_weeds_A', 'floor_tile_small_weeds_B']), x, -0.025, z, { turn: Math.floor(random() * 4) * QUARTER, strips });
+  for (const r of ROOMS) {
+    const b = new KitBatch(kit);
+    const strips = PAINT[r.id];
+    const wide = r.x1 - r.x0 + 1;
+    for (let x = r.x0; x <= r.x1; ) {
+      // slabs of two tiles; a room of an odd width has three lines of small ones in the middle
+      const middle = wide % 2 && x === (r.x0 + r.x1) / 2 - 1;
+      for (let z = r.z0; z < r.z1; z += 2)
+        if (r.floor === 'floorWood') b.add('floor_wood_large', x + 0.5, -0.025, z + 0.5, { turn: 0, strips });
+        else if (middle) for (let i = 0; i < 6; i++) small(b, x + (i % 3), z + Math.floor(i / 3), strips, 0); // the carpets lie here
+        else if (random() < 0.13) for (let i = 0; i < 4; i++) small(b, x + (i % 2), z + (i >> 1), strips);
+        else b.add('floor_tile_large', x + 0.5, -0.025, z + 0.5, { turn: Math.floor(random() * 4) * QUARTER, strips });
+      x += middle ? 3 : 2;
+    }
+    put(b, LAYER.flat);
   }
-  const dustGeo = new THREE.BufferGeometry();
-  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#c8b8ff', size: 0.05, transparent: true, opacity: 0.55, depthWrite: false }));
-  scene.add(dust);
-
-  // ---------- Torch embers ----------
-  const emberCount = 120;
-  const emberPos = new Float32Array(emberCount * 3);
-  const embers = [];
-  const emberGeo = new THREE.BufferGeometry();
-  emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
-  const emberPts = new THREE.Points(
-    emberGeo,
-    new THREE.PointsMaterial({ color: '#ffb347', size: 0.06, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }),
-  );
-  scene.add(emberPts);
-
-  function update(t, dt) {
-    for (const tc of torches) {
-      const f = Math.sin(t * 11 + tc.phase) * 0.5 + Math.sin(t * 23 + tc.phase * 2) * 0.3 + Math.sin(t * 5.3 + tc.phase) * 0.2;
-      if (tc.light) tc.light.intensity = tc.base * (0.85 + f * 0.15);
-      tc.flame.scale.y = 1 + f * 0.25;
-      tc.core.position.y = 0.3 + f * 0.02;
-      tc.halo.material.opacity = 0.42 + f * 0.08;
-    }
-    const p = dustGeo.attributes.position.array;
-    for (let i = 0; i < dustCount; i++) {
-      const s = dustSeed[i];
-      p[i * 3] += Math.sin(t * 0.3 + s) * 0.002;
-      p[i * 3 + 1] += Math.sin(t * 0.5 + s * 2) * 0.0015;
-      p[i * 3 + 2] += Math.cos(t * 0.27 + s) * 0.002;
-    }
-    dustGeo.attributes.position.needsUpdate = true;
-
-    if (torches.length) {
-      while (embers.length < emberCount) {
-        const tc = torches[Math.floor(Math.random() * torches.length)];
-        embers.push({ x: tc.pos.x, y: tc.pos.y, z: tc.pos.z, vx: (Math.random() - 0.5) * 0.3, vy: 0.4 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.3 + 0.1, life: Math.random() * 1.5 });
-      }
-      const ep = emberGeo.attributes.position.array;
-      embers.forEach((e, i) => {
-        e.life -= dt;
-        e.x += e.vx * dt;
-        e.y += e.vy * dt;
-        e.z += e.vz * dt;
-        if (e.life <= 0) {
-          const tc = torches[Math.floor(Math.random() * torches.length)];
-          Object.assign(e, { x: tc.pos.x, y: tc.pos.y, z: tc.pos.z, life: 0.6 + Math.random() * 1.2 });
-        }
-        ep[i * 3] = e.x;
-        ep[i * 3 + 1] = e.y;
-        ep[i * 3 + 2] = e.z;
-      });
-      emberGeo.attributes.position.needsUpdate = true;
-    }
+  {
+    const b = new KitBatch(kit);
+    for (const c of CORRIDORS) for (let x = c.x0; x <= c.x1; x++) for (let z = c.z0; z <= c.z1; z++) small(b, x, z);
+    put(b, LAYER.flat);
   }
 
-  // Auto-place torches on north walls (facing camera) and side walls of rooms.
-  function placeTorches() {
-    for (const room of ROOMS) {
-      const zN = room.z0 - 1;
-      for (let x = room.x0 + 1; x <= room.x1 - 1; x += 3) {
-        if (grid.cells[zN][x] === WALL && !reserved.has(`${x},${zN}`) && grid.cells[zN + 1][x] === FLOOR) addTorch(x, zN, 'south');
-      }
-      const zm = Math.round((room.z0 + room.z1) / 2) - 2;
-      if (grid.cells[zm][room.x0 - 1] === WALL && !reserved.has(`${room.x0 - 1},${zm}`)) addTorch(room.x0 - 1, zm, 'east', false);
-      if (grid.cells[zm][room.x1 + 1] === WALL && !reserved.has(`${room.x1 + 1},${zm}`)) addTorch(room.x1 + 1, zm, 'west', false);
-    }
-  }
-
-  // Extra voxel detail: bricks sticking out of walls, uneven wall tops, rubble, moss, cracks.
-  function decorate(rugCells = new Set()) {
-    const vb = new VoxBatch(77);
-    const rr = rng(99);
-    const wallCol = ['#4e4664', '#57506f', '#433c58'];
-    const pick = (a) => a[Math.floor(rr() * a.length)];
-    for (let z = 0; z < H; z++)
-      for (let x = 0; x < W; x++) {
-        if (grid.cells[z][x] !== WALL) continue;
-        const low = grid.cells[z - 1]?.[x] === FLOOR;
-        const hgt = low ? LOW : TALL;
-        // faces that look into a room
-        const faces = [];
-        if (grid.cells[z + 1]?.[x] === FLOOR) faces.push([0, 1]);
-        if (grid.cells[z]?.[x + 1] === FLOOR) faces.push([1, 0]);
-        if (grid.cells[z]?.[x - 1] === FLOOR) faces.push([-1, 0]);
-        if (!low) {
-          for (const [fx, fz] of faces) {
-            // bricks that stick out of the wall by different amounts
-            const n = 4 + Math.floor(rr() * 4);
-            for (let i = 0; i < n; i++) {
-              const along = (rr() - 0.5) * 0.72;
-              const y = 0.13 + Math.floor(rr() * 8) * 0.25;
-              const w = 0.22 + rr() * 0.26;
-              const out = 0.05 + rr() * 0.11;
-              const px = x + fx * (0.5 + out / 2) + (fz ? along : 0);
-              const pz = z + fz * (0.5 + out / 2) + (fx ? along : 0);
-              vb.add(px, y, pz, fz ? w : out, 0.13 + rr() * 0.06, fx ? w : out, pick(wallCol), 0.2);
-              // lighter top edge so each stone reads as a 3D block
-              vb.add(px, y + 0.075, pz, fz ? w - 0.02 : out + 0.005, 0.02, fx ? w - 0.02 : out + 0.005, '#6a6288', 0.15);
-            }
-            // a big cracked boulder every now and then
-            if (rr() < 0.3) {
-              const along = (rr() - 0.5) * 0.5;
-              const y = 0.4 + rr() * 1.1;
-              vb.add(x + fx * 0.58 + (fz ? along : 0), y, z + fz * 0.58 + (fx ? along : 0), fz ? 0.38 : 0.16, 0.3, fx ? 0.38 : 0.16, '#3f3954', 0.2);
-            }
-            // moss / dark cracks
-            if (rr() < 0.35) vb.add(x + fx * 0.505 + (fz ? (rr() - 0.5) * 0.6 : 0), 0.2 + rr() * 0.5, z + fz * 0.505 + (fx ? (rr() - 0.5) * 0.6 : 0), fz ? 0.2 : 0.02, 0.3, fx ? 0.2 : 0.02, '#2f5a36', 0.3);
-            // skirting stones along the bottom
-            vb.add(x + fx * 0.53, 0.07, z + fz * 0.53, fz ? 1 : 0.1, 0.14, fx ? 1 : 0.1, '#3a3450', 0.2);
+  // ---------- walls
+  const skies = [];
+  for (const r of [...ROOMS, ...CORRIDORS.map((c, i) => ({ ...c, id: 'passage' + i }))]) {
+    const b = new KitBatch(kit);
+    const strips = PAINT[r.id];
+    for (const side of cut.sides.filter((s) => s.room === r.id)) {
+      const { slot, turn } = side;
+      let from = side.from;
+      for (const c of WALLS[r.id]?.[side.name] ?? '.') {
+        const long = 'AG_'.includes(c) ? 3 : 2;
+        const [x, z] = onWall(side, from + long / 2, -0.25);
+        if (c === 'a' || c === 'A') {
+          for (const end of [from - 0.12, from + long + 0.12]) {
+            const [px, pz] = onWall(side, end, -0.25);
+            b.add('pillar', px, 0, pz, { scale: [0.8, 1, 0.8], turn, slot, strips });
           }
-          // uneven, crenellated top
-          if (rr() < 0.55) {
-            const w = 0.3 + rr() * 0.3;
-            vb.add(x + (rr() - 0.5) * 0.4, hgt + 0.08, z + (rr() - 0.5) * 0.4, w, 0.16, w, '#47405e');
+          side.over = cut.like([side], GONE);
+          b.add(c === 'A' ? 'arch_wide' : 'arch', x, 2, z, { turn, slot: side.over, strips });
+        } else {
+          b.add(PIECE[c], x, 0, z, { turn, scale: [long / 2, 1, 1], slot, strips });
+          if (c === 'G') b.add('wall_doorway_door', ...hinge(x, z, turn, kit.pieces.wall_doorway_door.at, long / 2), { turn, scale: [long / 2, 1, 1], slot, strips });
+          if (c === 'w') {
+            skies.push([x, z, turn, slot]);
+            const [dx, dz] = [Math.sin(turn), Math.cos(turn)];
+            const [px, pz] = onWall(side, from + 1, 0.02);
+            glows.shaft(px, 1.18, pz, 0.42, 0.46, side.axis === 'z' ? 'x' : 'z', [dx * 3.4 + (dz ? 0.9 : 0), -1.3, dz * 3.4 + (dx ? 0.9 : 0)], '#8fb0ff', 1.1, slot);
           }
-          if (rr() < 0.25) vb.add(x + (rr() - 0.5) * 0.5, hgt + 0.05, z + (rr() - 0.5) * 0.5, 0.2, 0.1, 0.2, '#3f6b45');
-        } else if (rr() < 0.5) {
-          vb.add(x + (rr() - 0.5) * 0.4, hgt + 0.06, z + (rr() - 0.5) * 0.3, 0.3, 0.12, 0.3, '#47405e');
         }
+        from += long;
       }
-    // floor rubble, raised stones and moss
-    for (let z = 0; z < H; z++)
-      for (let x = 0; x < W; x++) {
-        if (grid.cells[z][x] !== FLOOR || grid.isBlocked(x, z) || rugCells.has(`${x},${z}`)) continue;
-        const rid = grid.room[z][x];
-        const style = rid ? ROOMS.find((q) => q.id === rid).floor : 'floorStone';
-        const tone = { floorStone: '#4a4560', floorGold: '#6a5236', floorWood: '#7a4c2c', floorCrystal: '#3a2a62' }[style];
-        if (rr() < 0.18) {
-          const w = 0.25 + rr() * 0.25;
-          vb.add(x + (rr() - 0.5) * 0.5, 0.02, z + (rr() - 0.5) * 0.5, w, 0.04, w * (0.6 + rr() * 0.5), tone, 0.25);
+    }
+    // a post closes each corner: it stays while one of its two walls does
+    if (WALLS[r.id])
+      for (const v of ['north', 'south'])
+        for (const h of ['west', 'east']) {
+          const [z, x] = [cut.side(r.id, v), cut.side(r.id, h)];
+          b.add('pillar', x.at - x.inside * 0.25, 0, z.at - z.inside * 0.25, { slot: cut.like([z, x]), strips });
         }
-        if (rr() < 0.12) for (let i = 0; i < 3; i++) vb.add(x + (rr() - 0.5) * 0.8, 0.04, z + (rr() - 0.5) * 0.8, 0.08, 0.08, 0.08, '#5a5470', 0.3);
-        if (style !== 'floorWood' && style !== 'floorCrystal' && rr() < 0.06) vb.add(x + (rr() - 0.5) * 0.5, 0.012, z + (rr() - 0.5) * 0.5, 0.35, 0.02, 0.25, '#2f5a36', 0.3);
+    put(b);
+  }
+  // the night behind the windows
+  {
+    const g = new THREE.BufferGeometry();
+    const P = [];
+    const slots = [];
+    const v = new THREE.Vector3();
+    for (const [x, z, turn, slot] of skies)
+      for (const [a, b] of [[-0.65, 0.45], [0.65, 0.45], [0.65, 1.85], [-0.65, 0.45], [0.65, 1.85], [-0.65, 1.85]]) {
+        v.set(a, b, -0.1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+        P.push(x + v.x, v.y, z + v.z);
+        slots.push(0, 0, slot, 0);
       }
-    vb.build(scene);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute('pal', new THREE.Uint8BufferAttribute(slots, 4, true));
+    const m = new THREE.Mesh(g, solid({ paint: new THREE.Color('#5f8dff').multiplyScalar(1.4), shine: 1, side: THREE.DoubleSide }));
+    m.layers.set(LAYER.flat);
+    scene.add(m);
   }
 
-  return { torches, update, reserve: (x, z) => reserved.add(`${x},${z}`), placeTorches, decorate, TALL };
+  // ---------- torches
+  /** On a wall of a room: its flame, its halo, its light and its sparks. */
+  function torch(room, wall, along, y = 0.92) {
+    const side = cut.side(room, wall);
+    const { slot, turn } = side;
+    const [wx, wz] = onWall(side, along);
+    const [x, z] = onWall(side, along, 0.27);
+    const [lx, lz] = onWall(side, along, 0.55);
+    fixed.add('torch_mounted', wx, y, wz, { turn, slot });
+    glows.flame(x, y + 0.45, z, 0.32, slot);
+    glows.halo(x, y + 0.6, z, 1.8, '#ff8a30', 0.34, slot);
+    const light = new THREE.PointLight('#ff8a35', 10, 7.5);
+    light.position.set(lx, y + 0.65, lz);
+    scene.add(light);
+    torches.push({ pos: new THREE.Vector3(x, y + 0.6, z), light, power: 10, phase: random() * 10, slot });
+  }
+  const fixed = new KitBatch(kit);
+  for (const [room, list] of Object.entries(TORCHES)) for (const [wall, along] of list) torch(room, wall, along);
+
+  // ---------- the rock it all stands on
+  {
+    const [x0, x1, z0, z1, round] = [-3, W + 2, -3, H + 2, 7];
+    // how far outside the island a point is (negative = inside)
+    const outside = (x, z) => {
+      const dx = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + round;
+      const dz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + round;
+      return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - round + Math.sin(x * 0.9) * 0.5 + Math.cos(z * 1.1 + x * 0.3) * 0.5;
+    };
+    const chunks = new Map();
+    const chunk = (x, z) => {
+      const key = Math.floor(x / 15) + ',' + Math.floor(z / 15);
+      if (!chunks.has(key)) chunks.set(key, new KitBatch(kit));
+      return chunks.get(key);
+    };
+    const covered = (x, z) => [0, 1].every((i) => [0, 1].every((j) => grid.cells[z + j]?.[x + i] === FLOOR));
+    for (let x = x0 - 1; x <= x1; x += 2)
+      for (let z = z0 - 1; z <= z1; z += 2) {
+        const far = outside(x + 0.5, z + 0.5);
+        if (far > 0.6 || covered(x, z)) continue;
+        const turn = Math.floor(random() * 4) * QUARTER;
+        chunk(x, z).add(random() < 0.25 ? 'floor_dirt_large_rocky' : 'floor_dirt_large', x + 0.5, -0.09, z + 0.5, { turn, strips: { 0: 26, 1: 26, 2: 26, 5: 26, 7: 26, 3: 27, 4: 26, 9: 26, 10: 26 } });
+        const s = far > -1.6 ? 0.9 + random() * 1.5 : random() < 0.2 ? 0.25 + random() * 0.45 : 0;
+        const free = [-1, 0, 1, 2].every((i) => [-1, 0, 1, 2].every((j) => !grid.cells[z + j]?.[x + i])) || s < 0.8;
+        if (s && free && !grid.cells[z]?.[x] && !grid.cells[z + 1]?.[x + 1]) chunk(x, z).add('rock' + Math.floor(random() * 4), x + random(), -0.25, z + random(), { turn: random() * 6, scale: [s * 2, s * (1 + random()), s * 2], strips: {} });
+      }
+    for (const b of chunks.values()) put(b);
+  }
+
+  const places = [];
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (grid.cells[z][x] === FLOOR) places.push([x, z]);
+
+  return {
+    torches,
+    glows,
+    cut,
+    put,
+    /** Call after the rooms have added their things. */
+    finish() {
+      put(fixed);
+      glows.build(scene);
+      motes(scene, places, torches.map((t) => ({ ...t.pos, slot: t.slot })), random);
+    },
+    update(t) {
+      for (const c of torches) c.light.intensity = c.power * (0.87 + 0.13 * (Math.sin(t * 11 + c.phase) * 0.5 + Math.sin(t * 23 + c.phase * 2) * 0.3 + Math.sin(t * 5.3 + c.phase) * 0.2));
+    },
+  };
+}
+
+function hinge(x, z, turn, [hx, hy, hz], wide) {
+  const v = new THREE.Vector3(hx * wide, hy, hz).multiplyScalar(0.5).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+  return [x + v.x, v.y, z + v.z];
 }

@@ -1,0 +1,124 @@
+// The camera: low and close to the hero, the visitor turns it with a finger, the mouse or Q and R.
+// The first half is plain maths (scripts/check.mjs tests it), the second half listens to fingers and wheel.
+
+export const PITCH = [0.3, 1.05]; // 17 to 60 degrees above the ground
+export const ZOOM = [0.7, 1.4];
+const START = { yaw: -0.6, pitch: 0.36, zoom: 1 };
+const DISTANCE = 10.1;
+const AHEAD = 2; // it looks a bit past the hero, who stays in the lower part of the picture
+const TAP = 10; // pixels a finger may move and still be a tap
+
+const clamp = (v, [a, b]) => Math.min(b, Math.max(a, v));
+
+/** What the visitor calls right and down, in the world. yaw 0 looks north, and grows as the camera goes east. */
+export const heading = (right, down, yaw) => ({ x: right * Math.cos(yaw) + down * Math.sin(yaw), z: down * Math.cos(yaw) - right * Math.sin(yaw) });
+
+/** Where the camera is and where it looks, for a hero at (x, z). `far` pulls it back on narrow screens. */
+export function place(view, x, z, far = 1) {
+  const f = heading(0, -1, view.yaw);
+  const d = DISTANCE * far * view.zoom;
+  const flat = d * Math.cos(view.pitch);
+  const target = { x: x + f.x * AHEAD, y: 0.5, z: z + f.z * AHEAD };
+  return { eye: { x: target.x - f.x * flat, y: target.y + d * Math.sin(view.pitch), z: target.z - f.z * flat }, target, distance: d };
+}
+
+/** Turns the view. Nothing here can leave the limits or grow without end. */
+export function turn(view, yaw, pitch) {
+  view.yaw = Math.atan2(Math.sin(view.yaw + yaw), Math.cos(view.yaw + yaw));
+  view.pitch = clamp(view.pitch + pitch, PITCH);
+}
+
+/** Speed left after dt seconds of gliding. */
+export const glide = (speed, dt) => (Math.abs(speed) < 0.03 ? 0 : speed * Math.exp(-dt / 0.26));
+
+/** Moves a point so that it falls on whole pixels, as the camera sees them: the ground does not swim while you walk. */
+export function snap(x, z, view, pixel) {
+  const r = heading(1, 0, view.yaw);
+  const f = heading(0, 1, view.yaw);
+  const deep = pixel / Math.sin(view.pitch);
+  const a = Math.round((x * r.x + z * r.z) / pixel) * pixel;
+  const b = Math.round((x * f.x + z * f.z) / deep) * deep;
+  return { x: r.x * a + f.x * b, z: r.z * a + f.z * b };
+}
+
+/**
+ * Fingers and mouse on the canvas: one turns, two zoom, a quick touch is a tap.
+ * `busy()` true = leave everything alone (a panel is open, the game has not started).
+ */
+export function createCamera(el, { busy, tap }) {
+  const view = { ...START };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const fingers = new Map();
+  const speed = { yaw: 0, pitch: 0 };
+  let moves = []; // last tenth of a second, to know how fast the finger was when it left
+  // a full turn is about two widths of a phone, or 1400 pixels of mouse
+  const perPixel = () => Math.PI / Math.min(innerWidth, innerHeight * 1.2, 700);
+
+  el.addEventListener('pointerdown', (e) => {
+    if (busy() || e.button > 0) return;
+    el.setPointerCapture?.(e.pointerId);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, turning: fingers.size > 0 });
+    if (fingers.size > 1) for (const f of fingers.values()) f.turning = true; // two fingers are never a tap
+    speed.yaw = speed.pitch = 0; // touching stops the glide
+    moves = [];
+  });
+  el.addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f || busy()) return;
+    const [dx, dy] = [e.clientX - f.x, e.clientY - f.y];
+    if (!f.turning) {
+      if (Math.hypot(e.clientX - f.x0, e.clientY - f.y0) < (e.pointerType === 'mouse' ? 5 : TAP)) return;
+      f.turning = true;
+      document.body.classList.add('turning');
+    }
+    if (fingers.size === 2) {
+      const [a, b] = [...fingers.values()];
+      const before = Math.hypot(a.x - b.x, a.y - b.y);
+      const other = f === a ? b : a;
+      view.zoom = clamp((view.zoom * before) / Math.max(1, Math.hypot(e.clientX - other.x, e.clientY - other.y)), ZOOM);
+    }
+    f.x = e.clientX;
+    f.y = e.clientY;
+    const k = perPixel() / fingers.size; // with two fingers each one gives half of the turn
+    const [yaw, pitch] = [-dx * k, dy * k * 0.7];
+    turn(view, yaw, pitch);
+    moves.push({ t: e.timeStamp, yaw, pitch });
+    moves = moves.filter((m) => e.timeStamp - m.t < 100);
+  });
+  const release = (e, cancelled) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    fingers.delete(e.pointerId);
+    if (fingers.size) return (moves = []);
+    document.body.classList.remove('turning');
+    if (!f.turning) return cancelled || busy() || tap(e.clientX, e.clientY);
+    moves = moves.filter((m) => e.timeStamp - m.t < 100);
+    if (cancelled || still.matches || moves.length < 2) return;
+    const seconds = Math.max(0.03, (e.timeStamp - moves[0].t) / 1000);
+    for (const axis of ['yaw', 'pitch']) speed[axis] = clamp(moves.reduce((s, m) => s + m[axis], 0) / seconds, [-7, 7]);
+  };
+  el.addEventListener('pointerup', (e) => release(e, false));
+  for (const name of ['pointercancel', 'lostpointercapture']) el.addEventListener(name, (e) => release(e, true));
+  el.addEventListener('wheel', (e) => busy() || (view.zoom = clamp(view.zoom + Math.sign(e.deltaY) * 0.08, ZOOM)), { passive: true });
+  const drop = () => {
+    fingers.clear();
+    document.body.classList.remove('turning');
+    speed.yaw = speed.pitch = 0;
+  };
+  addEventListener('blur', drop);
+
+  return {
+    view,
+    drop,
+    /** Call every frame. `keys`: -1, 0 or 1, the keys that turn. */
+    update(dt, keys = 0) {
+      if (keys) speed.yaw += (keys * 2.1 - speed.yaw) * (still.matches ? 1 : 1 - Math.exp(-dt * 12));
+      else if (still.matches) speed.yaw = speed.pitch = 0;
+      else if (!fingers.size) {
+        speed.yaw = glide(speed.yaw, dt);
+        speed.pitch = glide(speed.pitch, dt);
+      }
+      if (!fingers.size || keys) turn(view, speed.yaw * dt, speed.pitch * dt);
+    },
+  };
+}

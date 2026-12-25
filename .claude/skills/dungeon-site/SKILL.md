@@ -5,7 +5,8 @@ description: How the vkeq 3D pixel dungeon website is built and how to change it
 
 # vkeq dungeon site
 
-Vite + Three.js, no framework. Low-res render (canvas at 1/2-1/4 size, `image-rendering: pixelated`) gives the pixel look.
+Vite + Three.js, no framework. "Pixel art 3D": KayKit models drawn on a small canvas (1/2-1/4 size, `image-rendering: pixelated`)
+with outlines, steps of light, real shadows and glow. The camera turns all around, so nothing may look good from one side only.
 
 ## Files
 - `src/content.json` – ALL user content (bio, stats, equity array, payouts, socials). Text fields are `{ "en": ..., "it": ... }`.
@@ -25,16 +26,28 @@ Vite + Three.js, no framework. Low-res render (canvas at 1/2-1/4 size, `image-re
   by the MENU entry and by the address `/#privacy`). Mailbox and profiles are written there too, not read from content.json.
 - `src/fonts/` – the two typefaces, complete and with their licences; nothing is asked to Google Fonts (the privacy text says so).
 - `src/map.js` – tile grid. `ROOMS` / `CORRIDORS` rectangles (x = column, z = row, cell (x,z) centred at world (x,0,z)). Walls are generated around floor. `findPath` = 8-dir BFS.
-- `src/world.js` – floors/walls (InstancedMesh), torches (auto-placed on north walls, skips `world.reserve(x,z)` cells), dust + embers.
-  Walls with floor directly north are drawn LOW (cut-away) so they never hide the player – keep that rule.
+- `src/render.js` – the engine: 1 shapes (colour, way it faces, distance) → 2 one light pass (moon, lamps, shadows, corner shade, outlines)
+  → 3 effects → 4 glow and final colours. `LAYER` says who draws an object: `solid` (still, shadow drawn once), `flat` (still, no shadow:
+  floors, shining things), `mover` (hero, creatures: shadow every frame, only within 3 tiles of the hero), `effect` (transparent, made of light).
+  `solid({...})` makes a material; Lambert/Basic ones are converted by `adopt(root)`: call it on anything added after the start.
+  `engine.recast(scene)` draws the still shadows again when something still goes away. Bright colours (> 1) glow.
+  A lamp is a normal `PointLight` (at most `LIGHTS`, 8 per tile, placed once at the start: it cannot move, its intensity can change).
+- `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 215 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
+  paints them. `new KitBatch(kit).add('barrel_large', x, y, z, { turn, lean, scale, slot, strips })`, then `world.put(batch)`: one draw call.
+  `madeOf(faces)` makes a piece of ours. New models: add the name in models.mjs and run it on a KayKit download.
+- `src/cutaway.js` – what stands between the camera and the hero sinks: walls by side, pillars when in the way. Whatever hangs on a wall must
+  carry its slot (`ctx.on(side.slot, () => …)`, `{ slot: side.slot }`, `cut.follow(object, slot)`), or it stays in the air when the wall goes.
+  `cut.add(x, z, r, h)` for tall things inside a room, `cut.like([side], depth)` for what goes with a wall. `castFloor` = where a tap falls.
+- `src/camera.js` – one finger or the mouse turns, two fingers or the wheel zoom, Q and R; `heading()` makes joystick and WASD follow it.
+- `src/fx.js` – `world.glows.halo / flame / shaft`: light you can see, one draw call per kind.
+- `src/world.js` – floors, walls (`WALLS` says what stands along each wall), torches (`TORCHES`), the island in the night sky.
 - `src/props.js` – builds the shared `ctx` and calls one module per room in `src/rooms/` (entrance, library, treasury, portals).
-  `src/rooms/decor.js` has reusable voxel props (barrel, crate, rug, coin pile, gold bars, crystal cluster, candles, sparkles).
+  `ctx.kit` = models, `ctx.vb` = lit boxes, `ctx.lit` = shining boxes, each drawn with one call per room.
+  `src/rooms/decor.js` has reusable props (rug, banner, candles, coin pile, gold bars, crystal cluster, sparkles).
   Register interactables with `ctx.item({ id, x, z, radius, prompt: () => T('prompts.x'), hitBox: [x,y,z,w,h,d], sound: 'sfxName', action })`.
-  Call `ctx.solid(x,z)` for cells a prop occupies (half coordinates block both neighbours); `world.reserve(x,z)` for wall cells it covers.
+  Call `ctx.solid(x, z, halfWidth, halfDepth)` for what a prop occupies.
 - `src/facts.js` – market anecdotes (EN/IT) by category; objects open them with `actions.fact('gold' | 'oil' | 'futures' | 'books' | 'trading')`.
 - `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social).
-- `src/vision.js` – limited view radius around the player: patches the fog chunk of every material (`applyVision(scene)` after building,
-  `visionMaterial(m)` for materials created later, `visionGLSL` for custom ShaderMaterials). Radius: `vision.near/far`.
 - `src/audio.js` – everything synthesised: cave ambience (pads, drone, drips, wind), per-room / per-object sfx with stone reverb + echo,
   footsteps by surface, torch crackle and portal hum by distance. Add a sound by adding a function to `sfx`.
   `radius` must be reachable: some free cell centre must be closer than `radius - 0.15`, or click-to-walk fails.
@@ -46,21 +59,25 @@ Vite + Three.js, no framework. Low-res render (canvas at 1/2-1/4 size, `image-re
 - `src/joystick.js` – on-screen joystick (`#stick`, touch input only), read in the main loop; full push = run.
   The floating `#prompt` is clickable (interacts with the nearest object); it shows `A` on touch, `E` with a keyboard.
   Phone portrait panels are bottom sheets (drag the header down to close, `initSheetSwipe` in ui.js).
-- Camera: follows the player directly and snaps to one render pixel (no easing) so the low-res image never swims.
-- `src/player.js` – voxel trader built with `VoxelPart` (per-voxel shading) + walk animation.
-- Decor: `VoxBatch` (voxel.js) merges many boxes into one InstancedMesh; rugs/barrels/crystals in props.js, wall/floor detail in `world.decorate()`. `src/audio.js` – WebAudio chiptune sfx.
+- While the hero walks, he and the camera move by whole pixels (`snap()` in camera.js) so the low-res image never swims.
+- `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `play('use' | 'cheer' | 'stroke' | 'stroke2')`, `hold(true)` puts
+  the katana in his hand, `gild(true)` makes it golden. Where something hides him, his shape shows through.
 
 ## Adding a room
-1. Add a rect to `ROOMS` (with `floor` texture key from `textures.js` and minimap `color`) and a `CORRIDORS` rect joining it; enlarge `W`/`H` if needed.
+1. Add a rect to `ROOMS` (with minimap `color`) and a `CORRIDORS` rect joining it; enlarge `W`/`H` if needed. Then its walls, colours and torches
+   in the tables at the top of `world.js`.
 2. Add props + interactables in `props.js`, a panel function in `ui.js`, wire it through `actions` in `main.js`, optionally a `showMenu` button.
 
-## Lighting budget
-Each PointLight costs every fragment. Keep total lit lights around 15 (side torches are unlit on purpose).
+## Budget
+Whole dungeon: under 70 draw calls and 250k triangles in a frame, under 36 lamps, under 80 slots (`engine.stats`, `drops`).
+No NaN in shaders: no `pow` of a negative, no division without `max(d, 1e-4)`, `normalize(v + 1e-5)`, `smoothstep` with growing edges, peaks clamped.
+Everything is drawn once during the intro (`engine.warm`), so nothing is compiled later: build things at the start, hide them, show them when needed.
 
 ## Verify visually
 Start `npm run dev -- --port 5173`, then use Playwright (pre-installed) with
 `chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] })`.
-Press Enter to leave the intro; `window.__dungeon.teleport(x, z)` jumps the player, `window.__dungeon.goTo(id)` walks to an interactable.
+Press Enter to leave the intro; `window.__dungeon.teleport(x, z)` jumps the player, `window.__dungeon.goTo(id)` walks to an interactable,
+`window.__dungeon.photo({ pixelScale: 3, view: { yaw, pitch, zoom }, hideUI: true })` chooses the view. Look at a room from four sides.
 Check desktop 1280x800, a phone in portrait AND landscape, and a tablet: use Playwright `devices['iPhone 13']`,
 `devices['iPhone 13 landscape']`, `devices['iPad (gen 7)']` so `isMobile`/`hasTouch`/UA are emulated and device.js
 picks the right layout (portrait uses a different camera). Touch drags on the joystick need CDP `Input.dispatchTouchEvent`.
@@ -91,4 +108,5 @@ The admin page is not part of that build (it needs the dev server or GitHub).
 Regenerate with the dev server running: `npm run readme:images` (or `node scripts/readme/map.cjs`, `node scripts/readme/shots.cjs docs/readme <prefix>`).
 The map is drawn by `scripts/readme/map-draw.js` from the real grid + torch positions; prop positions there are copied
 from `src/rooms/*.js`, so update both when moving props. Shots use `window.__dungeon.photo({...})` (fixed camera, no UI).
+The page needs `public/models/kaykit.bin`; the single page has it inside (`window.__models`).
 Development / admin / hosting notes moved to `docs/DEVELOPMENT.md`. README text must not assume vkeq's pronouns.

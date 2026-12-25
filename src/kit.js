@@ -1,0 +1,241 @@
+import * as THREE from 'three';
+import { inflateSync } from 'three/addons/libs/fflate.module.js';
+
+// The free 3D models by Kay Lousberg (KayKit, CC0), packed by scripts/models.mjs into one small file.
+// A piece has no picture of its own: every vertex says which colour strip it takes and where along it,
+// and the strips are the table below. Changing a colour here repaints every model that uses it.
+
+export const UNIT = 0.5; // one unit of the models is half a tile
+
+// Each strip goes from light to dark. 0..31 are the ones the models know, the others are ours: a piece placed
+// with `strips: { 0: 32 }` takes strip 32 where it would take 0, so each room can have its own stone.
+const COLOURS = [
+  ['#a59dc4', '#766e9c', '#4a4270'], // 0 stone trim
+  ['#e3ecff', '#a9b4dc', '#66699f', '#4d4a7d'], // 1 stone and metal
+  ['#e79a55', '#c9713c', '#9b4a31'],
+  ['#3a3566', '#1c1838', '#0d0a1e'], // 3 iron
+  ['#d58446', '#a9552f', '#6e2f26'], // 4 wood
+  ['#bdaedb', '#9080ba', '#5d508a'], // 5 paving
+  ['#ffa24a', '#e06a2b', '#8c2c2a'],
+  ['#8a7a94', '#665876', '#473c59'], // 7 dark wood, rubble
+  ['#ffffff', '#e4e9f7', '#b2bddb'],
+  ['#f7d9a4', '#e6b06c', '#c98a4c'],
+  ['#a9b1e0', '#7f82c0', '#54528f'],
+  ['#c79aff', '#8848dc', '#41139a'],
+  ['#ff4fa3', '#c4206f', '#71184f'],
+  ['#8df5e6', '#3cc4c0', '#1a7f98'],
+  ['#d8f25a', '#4fc46c', '#1a7f98'],
+  ['#ffeeb0', '#ff9a7a', '#f04a52'],
+  ['#5ee0a0', '#33ac92', '#267f92'], // 16 leaves
+  ['#b4e83a', '#4cb24a', '#0a8a55'],
+  ['#ffb0ac', '#ff7d8c', '#ee4a6c'],
+  ['#ff7a68', '#e0263a', '#8a1238'], // 19 red cloth
+  ['#ffe26a', '#ffb04e', '#ff8436'],
+  ['#fff6a8', '#f5c542', '#d97f1c'],
+  ['#8fe0ff', '#4aa0f0', '#3156c8'], // 22 blue cloth
+  ['#fff7a0', '#ffcc3c', '#f04a22'], // 23 gold
+  ['#fffaf0', '#ecd8c4', '#c6a488'], // 24 wax
+  ['#fff3b0', '#ffb32e', '#ff5a1a'], // 25 flame, shines by itself
+  ['#6d5f9a', '#4b3f78', '#2f2757'], // 26 ground outside
+  ['#6f6aa6', '#4a4682', '#2d2a5c'], // 27 rocks outside
+  ['#d9b88a', '#a9835f', '#6b4a48'], // 28 treasury: paving, 30 trim, 31 stone
+  ['#c98350', '#98563a', '#5e3030'], // 29 library: boards
+  ['#cbb0a0', '#947684', '#574468'],
+  ['#fff0d8', '#d0b0a8', '#84688c', '#54427a'],
+  ['#a99be8', '#7a68c0', '#463a86'], // 32 portals: paving, 33 trim, 34 stone
+  ['#9a92d8', '#625aa4', '#383074'],
+  ['#d8dcff', '#9a9ae0', '#5c58a4', '#403a7c'],
+];
+const STRIPS = 64;
+const STEPS = 9;
+const SHINING = [25];
+
+/** The colour table as a tiny picture: one column per strip. `changes` = { strip: [light .. dark] }. */
+export function palette(changes = {}) {
+  const data = new Uint8Array(STRIPS * STEPS * 4);
+  const c = new THREE.Color();
+  const next = new THREE.Color();
+  for (let s = 0; s < STRIPS; s++) {
+    const stops = changes[s] ?? COLOURS[s] ?? COLOURS[0];
+    for (let k = 0; k < STEPS; k++) {
+      const f = (k / (STEPS - 1)) * (stops.length - 1);
+      const i = Math.min(Math.floor(f), stops.length - 2);
+      // mixed as they are written (sRGB), like a painter would
+      c.setStyle(stops[i], THREE.LinearSRGBColorSpace).lerp(next.setStyle(stops[i + 1], THREE.LinearSRGBColorSpace), f - i);
+      data.set([c.r * 255, c.g * 255, c.b * 255, SHINING.includes(s) ? 0 : 255], (k * STRIPS + s) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, STRIPS, STEPS);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+const stripAt = (s) => Math.round(((s + 0.5) / STRIPS) * 255);
+
+function octToNormal(u, v, out, at) {
+  const z = 1 - Math.abs(u) - Math.abs(v);
+  const x = z < 0 ? (1 - Math.abs(v)) * (u < 0 ? -1 : 1) : u;
+  const y = z < 0 ? (1 - Math.abs(u)) * (v < 0 ? -1 : 1) : v;
+  const l = Math.hypot(x, y, z) || 1;
+  out[at] = x / l;
+  out[at + 1] = y / l;
+  out[at + 2] = z / l;
+}
+
+// Reads the file written by scripts/models.mjs: see there for what each plane holds.
+export function unpackKit(bytes) {
+  const raw = inflateSync(bytes);
+  const size = new DataView(raw.buffer, raw.byteOffset, 4).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + size)));
+  let start = 4 + size;
+  const plane = head.planes.map((n) => raw.subarray(start, (start += n)));
+  const [xl, xh, yl, yh, zl, zh, nu, nv, strip, shade, index, joint, weight, movesLow, movesHigh] = plane;
+  const int16 = (lo, hi, i) => ((lo[i] | (hi[i] << 8)) << 16) >> 16;
+  let V = 0;
+  let I = 0;
+  const read = ([vertices, indices]) => {
+    const p = { position: new Float32Array(vertices * 3), normal: new Float32Array(vertices * 3), strip: strip.subarray(V, V + vertices), shade: shade.subarray(V, V + vertices), index: new Uint16Array(indices) };
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    for (let i = 0; i < vertices; i++, V++) {
+      p.position[i * 3] = (x += int16(xl, xh, V)) / head.grid;
+      p.position[i * 3 + 1] = (y += int16(yl, yh, V)) / head.grid;
+      p.position[i * 3 + 2] = (z += int16(zl, zh, V)) / head.grid;
+      octToNormal(((nu[V] << 24) >> 24) / 127, ((nv[V] << 24) >> 24) / 127, p.normal, i * 3);
+    }
+    let used = 0;
+    for (let i = 0; i < indices; i++) {
+      let back = 0;
+      for (let shift = 0, more = true; more; shift += 7) {
+        const b = index[I++];
+        back |= (b & 127) << shift;
+        more = b > 127;
+      }
+      p.index[i] = back ? used - back : used++;
+    }
+    return p;
+  };
+  const pieces = {};
+  for (const [name, def] of Object.entries(head.pieces)) pieces[name] = Object.assign(read(def), { at: def.slice(2) });
+
+  const { hero } = head;
+  const body = read(hero.size);
+  const bones = hero.bones.length;
+  let m = 0;
+  const clips = Object.entries(hero.clips).map(([name, clip]) => {
+    const tracks = [];
+    for (let i = 0; i < clip.tracks.length; i += 3) {
+      const [bone, kind, still] = clip.tracks.slice(i, i + 3);
+      const k = kind ? 3 : 4;
+      const frames = still ? 1 : clip.frames;
+      const values = new Float32Array(frames * k);
+      for (let c = 0; c < k; c++) for (let f = 0, v = 0; f < frames; f++) values[f * k + c] = (v += int16(movesLow, movesHigh, m++)) / (kind ? 4096 : 32767);
+      const times = Float32Array.from({ length: frames }, (_, f) => (f * clip.length) / Math.max(1, clip.frames - 1));
+      const at = `${THREE.PropertyBinding.sanitizeNodeName(hero.bones[bone].name)}.${['quaternion', 'position', 'scale'][kind]}`;
+      tracks.push(kind ? new THREE.VectorKeyframeTrack(at, times, values) : new THREE.QuaternionKeyframeTrack(at, times, values));
+    }
+    return new THREE.AnimationClip(name, clip.length, tracks);
+  });
+  return { pieces, hero: { body, joint: joint.slice(0, body.strip.length * 4), weight: weight.slice(0, body.strip.length * 4), bones: hero.bones, clips, count: bones } };
+}
+
+/** Downloads the models. The one-file build (npm run build:single) carries them inside the page instead. */
+export async function loadKit() {
+  if (window.__models) return unpackKit(Uint8Array.from(atob(window.__models), (c) => c.charCodeAt(0)));
+  const r = await fetch(import.meta.env.BASE_URL + 'models/kaykit.bin');
+  if (!r.ok) throw new Error('models: ' + r.status);
+  return unpackKit(new Uint8Array(await r.arrayBuffer()));
+}
+
+/** What the drawing needs from a piece: strip, place along it and slot (the wall it sinks with, see cutaway.js). */
+export function paint(piece, { strips, slot = 0 } = {}) {
+  const n = piece.strip.length;
+  const out = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const s = piece.strip[i];
+    out[i * 4] = stripAt(strips?.[s] ?? s);
+    out[i * 4 + 1] = piece.shade[i];
+    out[i * 4 + 2] = slot;
+  }
+  return out;
+}
+
+// Collects many pieces and renders them as ONE mesh (one draw call), like VoxBatch does with boxes.
+export class KitBatch {
+  constructor(kit) {
+    this.kit = kit;
+    this.items = [];
+  }
+
+  /** x, y, z in tiles. `turn` around the vertical, `lean` around x and z, `scale` a number or [x, y, z]. */
+  add(name, x, y, z, { turn = 0, lean = [0, 0], scale = 1, slot = 0, strips } = {}) {
+    const piece = this.kit.pieces[name];
+    if (!piece) throw new Error(`no model called ${name}: add it to scripts/models.mjs`);
+    this.items.push({ piece, x, y, z, turn, lean, scale, slot, strips });
+    return this;
+  }
+
+  build() {
+    const vertices = this.items.reduce((n, i) => n + i.piece.strip.length, 0);
+    const position = new Float32Array(vertices * 3);
+    const normal = new Int8Array(vertices * 4);
+    const pal = new Uint8Array(vertices * 4);
+    const index = new Uint32Array(this.items.reduce((n, i) => n + i.piece.index.length, 0));
+    const m = new THREE.Matrix4();
+    const v = new THREE.Vector3();
+    const n3 = new THREE.Matrix3();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const s = new THREE.Vector3();
+    let V = 0;
+    let I = 0;
+    for (const it of this.items) {
+      const { piece } = it;
+      if (Array.isArray(it.scale)) s.fromArray(it.scale);
+      else s.setScalar(it.scale);
+      m.compose(v.set(it.x, it.y, it.z), q.setFromEuler(e.set(it.lean[0], it.turn, it.lean[1], 'YXZ')), s.multiplyScalar(UNIT));
+      n3.getNormalMatrix(m);
+      const mirrored = m.determinant() < 0;
+      pal.set(paint(piece, it), V * 4);
+      for (let i = 0; i < piece.strip.length; i++) {
+        v.fromArray(piece.position, i * 3).applyMatrix4(m).toArray(position, (V + i) * 3);
+        v.fromArray(piece.normal, i * 3).applyMatrix3(n3).normalize().multiplyScalar(127);
+        normal.set([v.x, v.y, v.z], (V + i) * 4);
+      }
+      for (let i = 0; i < piece.index.length; i += 3) {
+        index[I++] = piece.index[i] + V;
+        index[I++] = piece.index[i + (mirrored ? 2 : 1)] + V;
+        index[I++] = piece.index[i + (mirrored ? 1 : 2)] + V;
+      }
+      V += piece.strip.length;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
+    g.setAttribute('pal', new THREE.BufferAttribute(pal, 4, true));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    return g;
+  }
+}
+
+/**
+ * A piece of ours, to put among KayKit's: `kit.pieces.vase = madeOf(faces)`, then add it to a KitBatch like the others.
+ * A face is { points: [[x, y, z], ...] counterclockwise seen from outside, in units of the models, strip, shade: 0 light .. 255 dark }.
+ */
+export function madeOf(faces) {
+  const p = { position: [], normal: [], strip: [], shade: [], index: [] };
+  const [a, b, n] = [0, 0, 0].map(() => new THREE.Vector3());
+  for (const { points, strip, shade } of faces) {
+    n.crossVectors(a.fromArray(points[1]).sub(b.fromArray(points[0])), b.fromArray(points[2]).sub(new THREE.Vector3(...points[0]))).normalize();
+    const start = p.strip.length;
+    for (const q of points) {
+      p.position.push(...q);
+      p.normal.push(n.x, n.y, n.z);
+      p.strip.push(strip);
+      p.shade.push(shade);
+    }
+    for (let i = 2; i < points.length; i++) p.index.push(start, start + i - 1, start + i);
+  }
+  return p;
+}

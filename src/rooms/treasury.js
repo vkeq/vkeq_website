@@ -3,11 +3,12 @@ import { mat, label, glow, VoxelPart } from '../voxel.js';
 import { t as T } from '../i18n.js';
 import { rug, goldBars, coinPile, sparkles } from './decor.js';
 import { chartScreen } from './screens.js';
-import { visionMaterial } from '../vision.js';
+import { LAYER, solid } from '../render.js';
 
 // Treasure room: x 13..27, z 2..11.
 export function buildTreasury(ctx) {
   const { scene, world, actions, vb } = ctx;
+  const north = world.cut.side('treasury', 'north');
 
   // ---------- Wall screen with a live chart (decorative, not interactive) ----------
   {
@@ -21,9 +22,11 @@ export function buildTreasury(ctx) {
     screen.position.set(0, 1.12, 0.06);
     g.add(screen);
     scene.add(g);
-    vb.add(20, 0.08, 1.62, 4.6, 0.06, 0.06, '#2a2a34', 0.05);
-    vb.add(21.9, 0.14, 1.62, 0.3, 0.06, 0.04, '#3ddc84', 0.05);
-    for (let x = 18; x <= 22; x++) world.reserve(x, 1);
+    world.cut.follow(g, north.slot);
+    ctx.on(north.slot, () => {
+      vb.add(20, 0.08, 1.62, 4.6, 0.06, 0.06, '#2a2a34', 0.05);
+      vb.add(21.9, 0.14, 1.62, 0.3, 0.06, 0.04, '#3ddc84', 0.05);
+    });
     const sl = new THREE.PointLight('#5ad1ff', 6, 6, 1.6);
     sl.position.set(20, 1.3, 2.6);
     scene.add(sl);
@@ -102,7 +105,7 @@ export function buildTreasury(ctx) {
     // coin burst particles on open
     const coins = [];
     const coinGeo = new THREE.BoxGeometry(0.09, 0.09, 0.02);
-    const coinMat = visionMaterial(new THREE.MeshBasicMaterial({ color: '#ffd84a' }));
+    const coinMat = solid({ paint: new THREE.Color('#ffd84a'), shine: 1 });
     let open = 0;
     let target = 0;
     ctx.updaters.push((t, dt) => {
@@ -134,6 +137,7 @@ export function buildTreasury(ctx) {
       for (let i = 0; i < 28; i++) {
         const m = new THREE.Mesh(coinGeo, coinMat);
         m.position.set(cx, 0.8, cz);
+        m.layers.set(LAYER.flat);
         scene.add(m);
         const a = Math.random() * Math.PI * 2;
         const sp = 1 + Math.random() * 2;
@@ -171,7 +175,7 @@ export function buildTreasury(ctx) {
   goldSpot('gold-bars-e', 25.7, 4.9, 'bars', 0.45);
   goldSpot('gold-coins-s', 17.4, 10.1, 'coins');
 
-  rug(ctx, 18, 4, 22, 9, '#c9a24a', '#4e1a28', '#9a7424');
+  rug(ctx, 18, 4, 22, 9, { cloth: '#8e2aa8', dark: '#4a1468' });
 }
 
 // Small golden voxel statue on a stone plinth.

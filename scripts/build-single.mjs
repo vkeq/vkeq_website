@@ -19,6 +19,7 @@ const page = `<title>vkeq's Dungeon</title>
 ${css}
 </style>
 ${body}
+<script>window.__models = '${readFileSync(root + '/public/models/kaykit.bin', 'base64')}'</script>
 <script type="module">
 ${js[0].replace(/<\/script/g, '<\\/script')}
 </script>

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { glow } from '../voxel.js';
+import { LAYER, solid } from '../render.js';
+import { onWall } from '../cutaway.js';
 
 // Reusable voxel props. Every builder draws into the shared batches of `ctx`
 // (ctx.vb = lit by the scene, ctx.lit = self-illuminated) and marks solid cells.
@@ -23,82 +25,99 @@ export function disc(batch, x, y, z, r, h, color, jitter = 0.08) {
   batch.add(x, y, z, s, h, s, color, jitter, Math.PI / 4);
 }
 
-export function rug(ctx, x0, z0, x1, z1, edge, fill, motif) {
-  const { vb, rugCells } = ctx;
-  for (let z = z0; z <= z1; z++)
-    for (let x = x0; x <= x1; x++) {
-      rugCells.add(`${x},${z}`);
-      vb.add(x, 0.012, z, 1, 0.024, 1, fill, 0.06);
-      const inner = x > x0 && x < x1 && z > z0 && z < z1;
-      if (inner && motif && (x + z) % 2 === 0) vb.add(x, 0.026, z, 0.3, 0.01, 0.3, motif, 0.05, Math.PI / 4);
+// Carpet drawn pixel by pixel (16 a tile): borders, lozenges and a row of medallions along its length.
+export function rug(ctx, x0, z0, x1, z1, { cloth = '#c4243c', dark = '#7e1236', gold = '#eab040', light = '#fff0a8', inset = 0.15 } = {}) {
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) ctx.rugCells.add(`${x},${z}`);
+  const [w, d] = [x1 - x0 + 1 - inset * 2, z1 - z0 + 1 - inset * 2];
+  const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const across = w > d; // the medallions follow the long side
+  const [W, L] = [Math.min(w, d), Math.max(w, d)].map((n) => Math.round(n * 16));
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = L;
+  const g = c.getContext('2d');
+  [[0, dark], [2, gold], [3, dark], [5, cloth], [6, gold], [7, cloth]].forEach(([k, color]) => {
+    g.fillStyle = color;
+    g.fillRect(k, k, W - 2 * k, L - 2 * k);
+  });
+  g.fillStyle = dark;
+  for (let j = 7; j < L - 7; j++) for (let i = 7; i < W - 7; i++) if ((i + j) % 8 === 0 || (i - j + 8 * L) % 8 === 0) g.fillRect(i, j, 1, 1);
+  const n = Math.max(1, Math.round(L / 26));
+  for (let m = 0; m < n; m++)
+    for (let k = -3; k <= 3; k++) {
+      const s = 4 - Math.abs(k);
+      const y = Math.round(((m + 0.5) / n) * L) + k;
+      g.fillStyle = gold;
+      g.fillRect(Math.round(W / 2) - s, y, s * 2, 1);
+      if (s < 3) continue;
+      g.fillStyle = light;
+      g.fillRect(Math.round(W / 2) - s + 2, y, s * 2 - 4, 1);
     }
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  const wx = x1 - x0 + 1;
-  const wz = z1 - z0 + 1;
-  for (const inset of [0.12, 0.36]) {
-    const t = 0.1;
-    vb.add(cx, 0.03, z0 - 0.5 + inset, wx - inset * 2, 0.012, t, edge, 0.05);
-    vb.add(cx, 0.03, z1 + 0.5 - inset, wx - inset * 2, 0.012, t, edge, 0.05);
-    vb.add(x0 - 0.5 + inset, 0.03, cz, t, 0.012, wz - inset * 2, edge, 0.05);
-    vb.add(x1 + 0.5 - inset, 0.03, cz, t, 0.012, wz - inset * 2, edge, 0.05);
-  }
-  for (let x = x0; x <= x1; x++)
-    for (const z of [z0 - 0.55, z1 + 0.55]) for (let i = -2; i <= 2; i++) vb.add(x + i * 0.18, 0.01, z, 0.06, 0.02, 0.12, edge);
+  const map = new THREE.CanvasTexture(c);
+  map.magFilter = map.minFilter = THREE.NearestFilter;
+  map.generateMipmaps = false;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(W / 16, L / 16), solid({ map }));
+  top.rotation.set(-Math.PI / 2, 0, across ? Math.PI / 2 : 0);
+  top.position.set(cx, 0.045, cz);
+  top.layers.set(LAYER.flat);
+  ctx.scene.add(top);
+  ctx.vb.add(cx, 0.02, cz, w, 0.04, d, gold, 0);
+  // fringe at the two short ends
+  for (const end of [-1, 1])
+    for (let i = 0.07; i < Math.min(w, d); i += 0.125) {
+      const k = i - Math.min(w, d) / 2;
+      const e = end * (Math.max(w, d) / 2 + 0.06);
+      if (across) ctx.vb.add(cx + e, 0.012, cz + k, 0.15, 0.024, 0.06, gold);
+      else ctx.vb.add(cx + k, 0.012, cz + e, 0.06, 0.024, 0.15, gold);
+    }
 }
 
-// Wooden barrel with staves, iron hoops and a lid
-export function barrel(ctx, x, z, { tap = false, rot = 0 } = {}) {
-  const { vb } = ctx;
-  const wood = ['#7a4a28', '#6a3f22', '#845232', '#70452a'];
-  ring(vb, x, 0.14, z, 0.23, 0.28, 10, wood, 0.06);
-  ring(vb, x, 0.42, z, 0.27, 0.3, 10, wood, 0.06);
-  ring(vb, x, 0.7, z, 0.23, 0.28, 10, wood, 0.06);
-  for (const [y, r] of [[0.1, 0.235], [0.3, 0.265], [0.56, 0.265], [0.76, 0.235]]) ring(vb, x, y, z, r + 0.02, 0.05, 10, '#2c2a30', 0.03, 0.04);
-  disc(vb, x, 0.82, z, 0.22, 0.03, '#5a3720');
-  vb.add(x + 0.08, 0.84, z - 0.05, 0.08, 0.02, 0.08, '#2c2a30', 0.05); // bung
-  if (tap) {
-    const dx = Math.cos(rot) * 0.3;
-    const dz = Math.sin(rot) * 0.3;
-    vb.add(x + dx, 0.3, z + dz, 0.06, 0.06, 0.12, '#9a9aa6', 0.1, -rot);
-    vb.add(x + dx * 1.3, 0.24, z + dz * 1.3, 0.05, 0.08, 0.05, '#9a9aa6', 0.1);
-    vb.add(x + dx * 1.45, 0.006, z + dz * 1.45, 0.42, 0.012, 0.3, '#121016', 0.05, 0.4); // oil puddle
+// Banner of the house on a wall: three candles of a chart, on blue
+export function banner(ctx, side, along) {
+  const c = document.createElement('canvas');
+  c.width = 24;
+  c.height = 44;
+  const g = c.getContext('2d');
+  const f = (color, x, y, w, h) => ((g.fillStyle = color), g.fillRect(x, y, w, h));
+  f('#f5b93c', 0, 0, 24, 44);
+  f('#1f3aa8', 1, 2, 22, 40);
+  f('#2c50d0', 2, 3, 20, 36);
+  f('#1f3aa8', 2, 3, 20, 2);
+  // swallow tail
+  for (let i = 0; i < 12; i++) for (const x of [i, 23 - i]) g.clearRect(x, 44 - Math.max(0, i - 3), 1, 12);
+  for (const [x, y, h, color, edge] of [[4, 19, 10, '#35d07a', '#a6ffc4'], [10, 11, 14, '#35d07a', '#a6ffc4'], [16, 15, 9, '#ff4a62', '#ffb0b8']]) {
+    f(color, x + 1, y - 3, 2, h + 6);
+    f(color, x, y, 4, h);
+    f(edge, x, y, 1, h);
   }
-  ctx.solid(x, z, 0.3);
+  const map = new THREE.CanvasTexture(c);
+  map.magFilter = map.minFilter = THREE.NearestFilter;
+  map.generateMipmaps = false;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const cloth = new THREE.PlaneGeometry(0.8, 1.47, 1, 8);
+  const p = cloth.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 4.4 + 1) * 0.025);
+  cloth.computeVertexNormals();
+  const m = new THREE.Mesh(cloth, solid({ map, side: THREE.DoubleSide }));
+  const [x, z] = onWall(side, along, 0.08);
+  m.position.set(x, 1.06, z);
+  m.rotation.y = side.turn;
+  ctx.scene.add(m);
+  ctx.world.cut.follow(m, side.slot);
+  const [rx, rz] = onWall(side, along, 0.09);
+  ctx.on(side.slot, () => {
+    const flat = side.axis === 'z';
+    ctx.vb.add(rx, 1.81, rz, flat ? 0.98 : 0.07, 0.06, flat ? 0.07 : 0.98, '#f5b93c', 0);
+  });
 }
 
-// Wooden crate with planks, frame and a stencil
-export function crate(ctx, x, z, { size = 0.66, y = 0, rot = 0, straw = false } = {}) {
-  const { vb } = ctx;
-  const s = size;
-  const yc = y + s / 2;
-  vb.add(x, yc, z, s, s, s, '#a0703e', 0.06, rot);
-  // plank seams (front/back/sides)
-  for (let i = 1; i < 3; i++) {
-    const yy = y + (s * i) / 3;
-    vb.add(x, yy, z, s + 0.01, 0.02, s + 0.01, '#6a4624', 0.05, rot);
-  }
-  // frame edges
-  const h = s / 2;
-  const cr = Math.cos(rot);
-  const sr = Math.sin(rot);
-  const P = (lx, lz) => [x + lx * cr + lz * sr, z - lx * sr + lz * cr];
-  for (const [lx, lz] of [[h, h], [h, -h], [-h, h], [-h, -h]]) {
-    const [px, pz] = P(lx, lz);
-    vb.add(px, yc, pz, 0.09, s + 0.02, 0.09, '#5a3a1e', 0.05, rot);
-  }
-  for (const ly of [y + 0.04, y + s - 0.04]) {
-    for (const [lx, lz, w, d] of [[0, h, s, 0.09], [0, -h, s, 0.09], [h, 0, 0.09, s], [-h, 0, 0.09, s]]) {
-      const [px, pz] = P(lx, lz);
-      vb.add(px, ly, pz, w, 0.08, d, '#5a3a1e', 0.05, rot);
-    }
-  }
-  // stencil mark on the front
-  const [fx, fz] = P(0, h + 0.005);
-  vb.add(fx, yc, fz, s * 0.4, 0.05, 0.01, '#3a2614', 0.02, rot);
-  vb.add(fx, yc, fz, 0.05, s * 0.4, 0.01, '#3a2614', 0.02, rot);
-  if (straw) for (let i = 0; i < 9; i++) vb.add(x + (Math.random() - 0.5) * s * 0.7, y + s + 0.02, z + (Math.random() - 0.5) * s * 0.7, 0.02, 0.05, 0.22, '#e0c060', 0.2, Math.random() * TAU, 0, 0.6);
-  if (y === 0) ctx.solid(x, z, s / 2 + 0.03);
+// Three candles of different heights, lit. Small: the hero can pass by.
+export function candles(ctx, x, z, turn = 0) {
+  const { kit, world } = ctx;
+  const at = (r, a) => [x + Math.cos(a + turn) * r, z + Math.sin(a + turn) * r];
+  for (const [name, r, a, scale] of [['candle_lit', 0.1, 0, 0.8], ['candle_thin_lit', 0.1, 2.3, 0.72], ['candle_melted', 0.12, 4.1, 0.8]]) kit.add(name, at(r, a)[0], 0, at(r, a)[1], { turn: a, scale });
+  world.glows.halo(x, 0.5, z, 1, '#ffae4a', 0.3);
 }
 
 export function crystalCluster(ctx, x, z, color) {

@@ -26,10 +26,10 @@ export function box(parent, w, h, d, color, x = 0, y = 0, z = 0, opts) {
 
 // Floating label rendered as crisp HTML text, anchored to this Object3D.
 export const labels = [];
-// `text` is a literal string or { key } for a translated UI string.
+// `text` is a literal string or { key } for a translated UI string. With `arrow` it is a sign: an arrow points where it is.
 export function label(text, { color = '#ffe9a8', size = 'sm' } = {}) {
   const o = new THREE.Object3D();
-  o.userData.label = { text: typeof text === 'string' ? text : null, key: text?.key ?? null, color, size };
+  o.userData.label = { text: typeof text === 'string' ? text : null, key: text?.key ?? null, arrow: !!text?.arrow, color, size };
   labels.push(o);
   return o;
 }
@@ -86,11 +86,12 @@ export class VoxBatch {
   constructor(seed = 1, { glow = false } = {}) {
     this.items = [];
     this.glow = glow;
+    this.slot = 0; // what is added from now on sinks with this wall (see cutaway.js)
     let s = seed >>> 0;
     this.rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   }
   add(x, y, z, w, h, d, color, jitter = 0.12, rotY = 0, rotZ = 0, rotX = 0) {
-    this.items.push({ x, y, z, w, h, d, color, jitter, rotY, rotZ, rotX });
+    this.items.push({ x, y, z, w, h, d, color, jitter, rotY, rotZ, rotX, slot: this.slot });
   }
   build(parent) {
     if (!this.items.length) return null;
@@ -110,6 +111,7 @@ export class VoxBatch {
       c.set(it.color).multiplyScalar(1 - it.jitter / 2 + this.rand() * it.jitter);
       inst.setColorAt(i, c);
     });
+    if (this.items.some((it) => it.slot)) geo.setAttribute('pal', new THREE.InstancedBufferAttribute(Uint8Array.from(this.items.flatMap((it) => [0, 0, it.slot, 0])), 4, true));
     parent.add(inst);
     return inst;
   }

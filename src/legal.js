@@ -6,6 +6,8 @@ const discord = out('https://discord.com/users/692789059323560017', 'Discord');
 const tiktok = out('https://tiktok.com/@vkeq.nq', 'TikTok');
 const three = out('https://github.com/mrdoob/three.js/blob/dev/LICENSE', 'three.js');
 const ofl = (text) => out('https://openfontlicense.org', text);
+const kaykit = out('https://kaylousberg.com', 'KayKit');
+const cc0 = out('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0');
 const answer = (yes, no) => `<p id="answer" role="status"></p><p class="pair"><button type="button" data-answer="yes">${yes}</button><button type="button" data-answer="no">${no}</button></p>`;
 
 export const PAGES = ['privacy', 'terms', 'cookies', 'contacts'];
@@ -37,11 +39,12 @@ export const LEGAL = {
       <p>The dungeon tells how vkeq trades and shows personal results. It is a personal story, not financial advice and not an invitation to invest. Past results say nothing about future ones. Trading can cost you all the money you put in, and sometimes more: decide for yourself, or ask a qualified adviser.</p>
       <p>The market stories hidden in the objects are there for fun and can contain mistakes.</p>
       <h3>What you find here</h3>
-      <p>The rooms, the characters, the sounds, the texts and the code are by vkeq. You can play, share the link and take screenshots. To use them in something of yours, ask first.</p>
+      <p>The rooms, the sounds, the texts and the code are by vkeq. You can play, share the link and take screenshots. To use them in something of yours, ask first.</p>
       <p>These parts were made by others:</p>
       <ul>
         <li>Typefaces: Press Start 2P by CodeMan38 and Pixelify Sans by Stefie Justprince, ${ofl('Open Font License')}.</li>
         <li>3D library: ${three}, by the three.js authors, MIT licence.</li>
+        <li>3D models of walls, furniture and hero, with the way the hero moves: ${kaykit} by Kay Lousberg, ${cc0} licence, recoloured.</li>
         <li>The names and the logos of Discord, TikTok, Spotify and Last.fm belong to their owners.</li>
       </ul>
       <h3>Use of the game</h3>
@@ -88,11 +91,12 @@ export const LEGAL = {
       <p>Il dungeon racconta come vkeq fa trading e mostra risultati personali. È un racconto personale: non è consulenza finanziaria e non è un invito a investire. I risultati passati non dicono niente su quelli futuri. Con il trading puoi perdere tutto il denaro che metti, a volte anche di più: decidi con la tua testa o chiedi a un consulente abilitato.</p>
       <p>Le storie sui mercati nascoste negli oggetti sono lì per divertire e possono contenere errori.</p>
       <h3>Quello che trovi qui</h3>
-      <p>Le stanze, i personaggi, i suoni, i testi e il codice sono di vkeq. Puoi giocare, condividere il link e fare screenshot. Per usarli in qualcosa di tuo, chiedi prima.</p>
+      <p>Le stanze, i suoni, i testi e il codice sono di vkeq. Puoi giocare, condividere il link e fare screenshot. Per usarli in qualcosa di tuo, chiedi prima.</p>
       <p>Queste parti sono di altri:</p>
       <ul>
         <li>Caratteri: Press Start 2P di CodeMan38 e Pixelify Sans di Stefie Justprince, ${ofl('Open Font License')}.</li>
         <li>Libreria 3D: ${three}, dei three.js authors, licenza MIT.</li>
+        <li>Modelli 3D di muri, mobili ed eroe, con i suoi movimenti: ${kaykit} di Kay Lousberg, licenza ${cc0}, ricolorati.</li>
         <li>I nomi e i loghi di Discord, TikTok, Spotify e Last.fm sono dei loro proprietari.</li>
       </ul>
       <h3>Uso del gioco</h3>

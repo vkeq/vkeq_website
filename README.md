@@ -5,7 +5,7 @@
 # vkeq's dungeon
 
 **vkeq's dungeon** is the personal website of vkeq, a futures & options trader, built as a small
-dungeon crawler. There are no pages to scroll: you walk a little voxel trader, in a suit and shades, through
+dungeon crawler. There are no pages to scroll: you walk a little hooded hero, a katana on the back, through
 torch-lit stone rooms. Every room keeps a piece of the keeper's world: who vkeq is, the trading style, the
 numbers and the socials. Along the way, barrels, gold and old books hide short stories from market history.
 
@@ -50,13 +50,14 @@ the dungeon.
 | --- | --- | --- |
 | Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys, or click the floor | Drag the joystick (bottom left), or tap the floor |
 | Run | Hold <kbd>Shift</kbd> | Push the joystick all the way |
+| Look around | Drag with the mouse, or <kbd>Q</kbd> <kbd>R</kbd>; the wheel zooms | Drag with a finger anywhere else; two fingers zoom |
 | Interact | Walk up to an object and press <kbd>E</kbd> / <kbd>Space</kbd>, or click it or its prompt | Tap the object, its prompt or the **A** button |
 | Jump to a room | **MENU** (or <kbd>M</kbd>) | **MENU** |
 | Close a panel | <kbd>Esc</kbd> or ✕ | ✕ |
 
 - **The notice board** opens as soon as you enter and explains everything.
-- **Your torch** only lights the area around you, so walk into a room to discover what is inside.
-- **The minimap** (top right) fills in as you explore. Your own pixel face shows where you are.
+- **Turn the view** as you like: walls and pillars that would hide you sink into the ground.
+- **The minimap** (top right) fills in as you explore. Your own pixel face shows where you are, and a beam where you are looking.
 - **Glowing objects** open panels: the book (about me), the chest (performance), the portal and altars (socials).
   Barrels, crates, gold, shelves and the PC tell a different market anecdote every time.
 - **Pixel flags** (top right) switch between English and Italian. Two small buttons toggle music and sound effects.
