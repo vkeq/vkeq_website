@@ -43,15 +43,17 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - `src/world.js` – floors, walls (`WALLS` says what stands along each wall), torches (`TORCHES`), the island in the night sky.
 - `src/props.js` – builds the shared `ctx` and calls one module per room in `src/rooms/` (entrance, library, treasury, portals).
   `ctx.kit` = models, `ctx.vb` = lit boxes, `ctx.lit` = shining boxes, each drawn with one call per room.
-  `src/rooms/decor.js` has reusable props (rug, banner, candles, coin pile, gold bars, crystal cluster, sparkles).
+  `src/rooms/decor.js` has reusable props (rug, banner, candles). Pieces of ours go in `kit.pieces.name ??= …` before `add`, made with `block`,
+  `turned`, `tube`, `clump` (shapes.js), `sculpt` (sculpt.js) or `frozen` (the hero as a statue); a name is used once in the whole dungeon.
   Register interactables with `ctx.item({ id, x, z, radius, prompt: () => T('prompts.x'), hitBox: [x,y,z,w,h,d], sound: 'sfxName', action })`.
   Call `ctx.solid(x, z, halfWidth, halfDepth)` for what a prop occupies.
 - `src/facts.js` – market anecdotes (EN/IT) by category; objects open them with `actions.fact('gold' | 'oil' | 'futures' | 'books' | 'trading')`.
-- `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social).
+- `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars they are
+  found by name, `logo-<id>`, and `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
 - `src/audio.js` – everything synthesised: cave ambience (pads, drone, drips, wind), per-room / per-object sfx with stone reverb + echo,
   footsteps by surface, torch crackle and portal hum by distance. Add a sound by adding a function to `sfx`.
   `radius` must be reachable: some free cell centre must be closer than `radius - 0.15`, or click-to-walk fails.
-- `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. `src/voxel.js` – `box()`, `glow()`, `voxelText()`, `label()` (HTML labels anchored to 3D objects).
+- `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. `src/voxel.js` – `VoxBatch` (many boxes, one draw call), `voxelText()`, `label()` (HTML labels anchored to 3D objects).
 - `src/device.js` – device detection: sets `<html data-device="phone|tablet|desktop" data-input="touch|mouse" data-orient>`
   (UA + pointer/hover media + screen short side; `?device=phone` forces one). Input switches live on hybrids.
   All device layouts are CSS rules on those attributes at the end of `style.css`; JS reads `device.touch/phone/tablet`.
@@ -79,9 +81,19 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 2. Add props + interactables in `props.js`, a panel function in `ui.js`, wire it through `actions` in `main.js`, optionally a `showMenu` button.
 
 ## Budget
-Whole dungeon: under 70 draw calls and 250k triangles in a frame, under 36 lamps, under 80 slots (`engine.stats`, `drops`).
+Whole dungeon: about 70 draw calls and 250k triangles in a frame (`engine.stats`). Used now: 36 of 40 lamps (`LIGHTS`: one too many stays dark
+and warns), 74 of 96 slots (`SLOTS`: one too many throws). A tile keeps its eight strongest lamps: a ninth nearby does nothing.
 No NaN in shaders: no `pow` of a negative, no division without `max(d, 1e-4)`, `normalize(v + 1e-5)`, `smoothstep` with growing edges, peaks clamped.
+Shaders are template strings: no backticks in their comments.
 Everything is drawn once during the intro (`engine.warm`), so nothing is compiled later: build things at the start, hide them, show them when needed.
+
+## What keeps it readable
+- Light must not cover the hero: paint light on a floor (brightness in alpha, peaks about 1.08) instead of adding it, and multiply light in the
+  air by `clear(w)` (`CLEAR` and `make()` in fx.js). Glow starts at 0.85; `shown(color)` in render.js gives a shining thing the exact colour of a brand.
+- What can hide the hero needs its own `cut.add`; things in front sink only if taller than 1.3.
+- Text or a mark on a floor turns with the camera (`viewMatrix`, like the V of the Portal Room), or it is read upside down.
+- No real symbols as decoration: no stars, crosses, runes, sun with rays. A flat round top has one shade for the same reason (`turned`).
+- A breakable can close a path: after moving one run `npm run qa:game`, `goTo` says "out of reach".
 
 ## Verify visually
 Start `npm run dev -- --port 5173`, then use Playwright (pre-installed) with
