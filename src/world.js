@@ -27,9 +27,10 @@ const MOSSY = { 46: ['#c4e29a', '#6fa07c', '#3a5a6c'], 47: ['#e4ecdc', '#a4b2bc'
 const TORCHES = {
   entrance: [['north', 17.75], ['north', 22.25], ['west', 17.5], ['west', 21.5], ['east', 17.5], ['east', 21.5], ['south', 17.5], ['south', 22.5]],
   treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 10.5], ['south', 15.5], ['south', 24.5]],
-  bio: [['north', 7.5], ['west', 19.5], ['east', 16.5], ['east', 22.5], ['south', 6.5]],
+  bio: [['east', 16.5], ['east', 22.5], ['south', 6.5]],
   social: [['west', 16.5], ['west', 22.5], ['east', 19.5], ['south', 33.5]],
 };
+const FIRE = { social: '#a878ff' }; // the others burn orange
 
 const QUARTER = Math.PI / 2;
 
@@ -186,9 +187,10 @@ export function buildWorld(scene, grid, kit, cut) {
     const [x, z] = onWall(side, along, 0.27);
     const [lx, lz] = onWall(side, along, 0.55);
     fixed.add('torch_mounted', wx, y, wz, { turn, slot });
-    glows.flame(x, y + 0.45, z, 0.32, slot);
-    glows.halo(x, y + 0.6, z, 1.8, '#ff8a30', 0.34, slot);
-    const light = new THREE.PointLight('#ff8a35', 10, 7.5);
+    const fire = FIRE[room];
+    glows.flame(x, y + 0.45, z, 0.32, slot, !!fire);
+    glows.halo(x, y + 0.6, z, 1.8, fire ?? '#ff8a30', 0.34, slot);
+    const light = new THREE.PointLight(fire ?? '#ff8a35', 10, 7.5);
     light.position.set(lx, y + 0.65, lz);
     scene.add(light);
     torches.push({ pos: new THREE.Vector3(x, y + 0.6, z), light, power: 10, phase: random() * 10, slot });
