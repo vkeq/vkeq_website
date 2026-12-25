@@ -2,8 +2,9 @@
 // (very long names, handles, links and firm names, 40 payouts, 4 stats) and with empty content
 // (no payouts, no equity curve, no socials), opens every panel on desktop, phone and a 320px screen,
 // and reports anything that overflows. Needs the dev server (npm run dev).
-// Usage: node scripts/qa/worst-case.cjs [outDir]
+// Usage: node scripts/qa/worst-case.cjs [outDir] [desk,phone,narrow]
 const { chromium, devices } = require('playwright');
+const start = require('../start.cjs');
 const base = require('../../src/content.json');
 const fs = require('fs');
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -27,21 +28,21 @@ empty.performance.equity = [];
 empty.socials = [];
 empty.contactEmail = '';
 const OUT = (process.argv[2] || 'qa-shots') + '/';
+const ONLY = (process.argv[3] || '').split(',').filter(Boolean);
+const URL = process.env.SITE_URL || 'http://localhost:5173/';
 fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   for (const [dname, dev] of [['desk', { viewport: { width: 1280, height: 800 } }], ['phone', devices['iPhone 13']], ['narrow', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }]]) {
+    if (ONLY.length && !ONLY.includes(dname)) continue;
     for (const [fname, data] of [['worst', worst], ['empty', empty]]) {
       const ctx = await b.newContext({ ...dev, deviceScaleFactor: 1 });
       await ctx.addInitScript((d) => localStorage.setItem('vkeq-admin-draft', JSON.stringify({ data: d })), data);
       const p = await ctx.newPage();
       const errs = [];
       p.on('pageerror', (e) => errs.push(e.message));
-      await p.goto('http://localhost:5173/?draft=1');
-      await p.waitForTimeout(2500);
-      await p.evaluate(() => window.__dungeon.start());
-      await p.waitForTimeout(1500);
-      await p.keyboard.press('Escape');
+      await p.goto(URL + '?draft=1');
+      await start(p, { touch: dev.hasTouch });
       await p.waitForTimeout(500);
       await p.screenshot({ path: `${OUT}${dname}-${fname}-hud.png` });
       const over = {};

@@ -9,6 +9,7 @@ const SCALE = 6; // final upscale (nearest neighbour) → ~4K
 
 export function drawMap(torches = []) {
   const grid = buildGrid();
+  grid.seal(); // the secret stays a secret
   const BW = W * T + M.l + M.r;
   const BH = H * T + M.t + M.b;
   const c = document.createElement('canvas');

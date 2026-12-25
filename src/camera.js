@@ -3,7 +3,12 @@
 
 export const PITCH = [0.3, 1.05]; // 17 to 60 degrees above the ground
 export const ZOOM = [0.7, 1.4];
-const START = { yaw: -0.6, pitch: 0.36, zoom: 1 };
+const START = { yaw: -0.35, pitch: 0.36, zoom: 1 };
+// The first screen: low and close, the hero looks at the visitor. On wide screens he stands left of the words.
+export const TITLE = {
+  wide: { yaw: 1.15, pitch: 0.12, zoom: 0.46, ahead: 0, aside: 1.35, high: 0.95 },
+  tall: { yaw: 1.15, pitch: 0.14, zoom: 0.56, ahead: 0, aside: 0, high: 0.72 },
+};
 const DISTANCE = 10.1;
 const AHEAD = 2; // it looks a bit past the hero, who stays in the lower part of the picture
 const TAP = 10; // pixels a finger may move and still be a tap
@@ -14,12 +19,19 @@ const clamp = (v, [a, b]) => Math.min(b, Math.max(a, v));
 export const heading = (right, down, yaw) => ({ x: right * Math.cos(yaw) + down * Math.sin(yaw), z: down * Math.cos(yaw) - right * Math.sin(yaw) });
 
 /** Where the camera is and where it looks, for a hero at (x, z). `far` pulls it back on narrow screens. */
-export function place(view, x, z, far = 1) {
-  const f = heading(0, -1, view.yaw);
-  const d = DISTANCE * far * view.zoom;
-  const flat = d * Math.cos(view.pitch);
-  const target = { x: x + f.x * AHEAD, y: 0.5, z: z + f.z * AHEAD };
-  return { eye: { x: target.x - f.x * flat, y: target.y + d * Math.sin(view.pitch), z: target.z - f.z * flat }, target, distance: d };
+export function place({ yaw, pitch, zoom, ahead = AHEAD, aside = 0, high = 0.5 }, x, z, far = 1) {
+  const f = heading(0, -1, yaw);
+  const to = heading(aside, -ahead, yaw);
+  const d = DISTANCE * far * zoom;
+  const flat = d * Math.cos(pitch);
+  const target = { x: x + to.x, y: high, z: z + to.z };
+  return { eye: { x: target.x - f.x * flat, y: target.y + d * Math.sin(pitch), z: target.z - f.z * flat }, target, distance: d };
+}
+
+/** The way from the first screen (k = 0) to the game (k = 1). */
+export function enter(title, view, k) {
+  const game = { ahead: AHEAD, aside: 0, high: 0.5, ...view };
+  return Object.fromEntries(Object.keys(title).map((name) => [name, title[name] + (game[name] - title[name]) * k]));
 }
 
 /** Turns the view. Nothing here can leave the limits or grow without end. */

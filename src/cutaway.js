@@ -94,6 +94,8 @@ export function createCutaway() {
     like: (walls, depth = TALL - STUB) => slot({ like: walls, depth }),
     /** Anything tall inside a room: it sinks when it is in the way. Returns its slot. */
     add: (x, z, r, h, stub = 0.14) => slot({ x, z, r, h, depth: h - stub }),
+    /** The tops of the tall things, where bats sit. */
+    tops: () => things.filter((t) => t.h >= 1.5).map(({ x, z, h, slot }) => ({ x, y: h, z, slot })),
     /** An object that is not in a batch, but sinks like one that has this slot. */
     follow: (object, slot) => followers.push({ object, slot, y: object.position.y }),
     /** How high the wall on this tile is now (0 where there is none). */

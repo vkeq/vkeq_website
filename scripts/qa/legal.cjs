@@ -2,6 +2,7 @@
 // nothing saved before the answer, yes / no / change of mind, keyboard, small screens, no requests to other hosts.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/legal.cjs [outDir] [desk,keys,phone,phoneL,narrow,tablet]
 const { chromium, devices } = require('playwright');
+const start = require('../start.cjs');
 const OUT = process.argv[2] || 'qa-shots';
 const ONLY = (process.argv[3] || '').split(',').filter(Boolean);
 const URL = process.env.SITE_URL || 'http://localhost:5173/';
@@ -40,12 +41,12 @@ let bad = 0;
     await shot(p, '1-ask');
     const layout = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const parts = ['.intro-box', '#ask', '#legal', '#lang'].map((s) => [s, box(s)]);
+      const parts = ['.intro-name', '.intro-go', '#ask', '#legal', '#lang'].map((s) => [s, box(s)]);
       const wrong = [];
       for (const [s, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) wrong.push(`${s} out of the screen`);
       for (const [s, r] of parts) for (const [z, q] of parts) if (s < z && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) wrong.push(`${s} over ${z}`);
-      for (const e of document.querySelectorAll('#ask *, #legal *, .intro-box *')) {
-        const r = e.getBoundingClientRect(), q = e.closest('#ask, #legal, .intro-box').getBoundingClientRect();
+      for (const e of document.querySelectorAll('#ask *, #legal *, .intro-go *')) {
+        const r = e.getBoundingClientRect(), q = e.closest('#ask, #legal, .intro-go').getBoundingClientRect();
         if (r.width && (r.left < q.left - 1 || r.right > q.right + 1)) wrong.push(`${e.id || e.className || e.tagName} out of its box`);
       }
       const small = [...document.querySelectorAll('#ask button, #ask a, #legal a')].filter((e) => e.getBoundingClientRect().height < (document.documentElement.dataset.input === 'touch' ? 32 : 24)).length;
@@ -109,9 +110,7 @@ let bad = 0;
 
     // a change of mind, from the menu of the game
     await press(p, '#lang [data-lang="it"]');
-    await (dev.hasTouch ? p.tap('#start') : p.keyboard.press('Enter'));
-    await p.waitForTimeout(1300);
-    await p.keyboard.press('Escape'); // the notice board
+    await start(p, { touch: dev.hasTouch });
     await press(p, '#btn-music');
     await press(p, '#btn-menu');
     await p.waitForTimeout(400);

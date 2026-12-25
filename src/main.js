@@ -4,10 +4,15 @@ import { buildGrid, findPath, sees, SPAWN } from './map.js';
 import { createEngine, createPace, time as clock } from './render.js';
 import { loadKit } from './kit.js';
 import { createCutaway, castFloor } from './cutaway.js';
-import { createCamera, heading, place, snap } from './camera.js';
+import { createCamera, heading, place, snap, enter, TITLE } from './camera.js';
 import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
 import { createPlayer } from './player.js';
+import { iconHTML } from './icons.js';
+import { buildShrine } from './rooms/shrine.js';
+import { createBursts } from './burst.js';
+import { createAction } from './action.js';
+import { createDeck } from './verses.js';
 import { initAudio, sfx, ambient, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
 import * as UI from './ui.js';
 import { labels } from './voxel.js';
@@ -20,11 +25,13 @@ const $ = (s) => document.querySelector(s);
 
 const WALK_SPEED = 4.2;
 const RUN_SPEED = 5.6;
+const ENTER = 1.6; // seconds from the first screen to the game
+const LUNGE = 1.6; // tiles a second, until the blade passes: a small step into each stroke
 const LABEL_FAR = 7.5; // tiles: farther than this a label is not shown
 const PORTAL_POS = { x: 33.5, z: 15.5 };
 // which sound a category of anecdotes makes when you ask for "another one"
 const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shelf', trading: 'pc' };
-const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal' };
+const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' };
 
 async function boot() {
   // none of this needs the 3D world: the legal sections open even where the game cannot start
@@ -36,7 +43,8 @@ async function boot() {
   let state = 'loading'; // then 'ready', or 'broken' if the models did not arrive
   const introText = () => {
     $('#intro-sub').textContent = t('introSub');
-    $('#start-text').textContent = state === 'ready' ? '▶ ' + t(device.touch ? 'introStartTouch' : 'introStart') : t(state === 'broken' ? 'introBroken' : 'introLoading');
+    $('#start').className = state;
+    $('#start').innerHTML = state === 'ready' ? iconHTML('katana') + t('introStart') : t(state === 'broken' ? 'introBroken' : 'introLoading');
     $('#intro-hint').textContent = t(device.touch ? 'introHintTouch' : 'introHint');
   };
   introText();
@@ -105,6 +113,7 @@ async function boot() {
   const pos = new THREE.Vector3(SPAWN.x, 0, SPAWN.z);
   player.root.position.copy(pos);
 
+  const verse = createDeck();
   const actions = {
     welcome: UI.showWelcome,
     bio: UI.showBio,
@@ -112,10 +121,31 @@ async function boot() {
     social: UI.showSocial,
     allSocials: UI.showAllSocials,
     fact: (cat) => UI.showFact(cat, undefined, () => sfx[FACT_SOUND[cat]]?.()),
+    verse: () => UI.showVerse(verse(), verse),
+    // the golden katana: taken, or put back
+    gild(on) {
+      action.gild(on);
+      player.play('cheer', 1.3);
+    },
   };
   const props = buildProps(scene, grid, world, kit, actions);
   world.finish();
   const items = props.items;
+  const bursts = createBursts(scene);
+  const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const action = createAction({
+    scene, kit, grid, cut, player, hero: pos, props, shrine, bursts, calm,
+    changed: () => engine.recast(scene),
+    coins: UI.setCoins,
+    opened() {
+      grid.open();
+      items.push(...shrine.items);
+      engine.recast(scene);
+      minimap.refresh();
+      UI.toast(t('secretFound'));
+    },
+  });
 
   // Click marker
   const marker = new THREE.Mesh(
@@ -128,6 +158,7 @@ async function boot() {
   scene.add(marker);
 
   engine.settle(scene, (lamp, x, z) => sees(grid, lamp.x, lamp.z, x, z));
+  grid.seal();
 
   UI.initHUD();
   $('#draft-badge').hidden = !IS_DRAFT;
@@ -247,7 +278,13 @@ async function boot() {
     const s = typeof it.sound === 'function' ? it.sound() : [it.sound];
     if (s && s[0]) sfx[s[0]]?.(s[1]);
   }
+  function swing(at) {
+    initAudio();
+    stopPath();
+    action.swing(at);
+  }
   function interact(it) {
+    if (it.breaks) return swing(it);
     initAudio();
     haptic(12);
     keys.clear();
@@ -282,12 +319,13 @@ async function boot() {
     if (UI.isPanelOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-    if (k === 'e' || k === ' ' || k === 'enter') {
+    if (k === ' ') return swing();
+    if (k === 'e' || k === 'enter') {
       if (nearest) interact(nearest);
       return;
     }
     if (k === 'm') {
-      UI.showMenu(goTo);
+      UI.showMenu(goTo, shrine.open);
       return;
     }
     keys.add(k);
@@ -302,6 +340,14 @@ async function boot() {
   const view = createCamera(canvas, { busy: () => !started || UI.isPanelOpen(), tap });
   canvas.addEventListener('pointerdown', () => (started ? initAudio() : start()));
 
+  // Does a ray from the camera touch a barrel, a crate or a vase? A bit more is allowed around it: fingers are wide.
+  function hits({ x, z, r }, o, d) {
+    for (let y = 0; y <= 0.6; y += 0.1) {
+      const k = (y - o.y) / d.y;
+      if (k > 0 && Math.hypot(o.x + d.x * k - x, o.z + d.z * k - z) < r + 0.08) return true;
+    }
+    return false;
+  }
   // A tap (or a click) goes there, or to the object under the finger. Turning the view is in camera.js.
   function tap(x, y) {
     ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
@@ -315,6 +361,11 @@ async function boot() {
         return false;
       });
       if (it) return goToItem(it);
+    }
+    const thing = action.things.filter((o) => !o.gone && hits(o, origin, direction)).sort((a, b) => Math.hypot(a.x - origin.x, a.z - origin.z) - Math.hypot(b.x - origin.x, b.z - origin.z))[0];
+    if (thing && !floor?.wall) {
+      const it = { x: thing.x, z: thing.z, radius: 1.4, breaks: true };
+      return Math.hypot(pos.x - it.x, pos.z - it.z) < it.radius ? interact(it) : goToItem(it);
     }
     if (!floor) return;
     const cx = Math.round(floor.x);
@@ -334,9 +385,11 @@ async function boot() {
   btnAction.addEventListener('click', () => nearest && interact(nearest));
   // the floating "press E" prompt is a button too (handy on touch screens)
   $('#prompt').addEventListener('click', () => nearest && !UI.isPanelOpen() && interact(nearest));
+  // the stroke answers when the finger comes down, not when it leaves
+  $('#btn-strike').addEventListener('pointerdown', () => !UI.isPanelOpen() && swing());
   $('#btn-menu').addEventListener('click', () => {
     sfx.ui();
-    UI.showMenu(goTo);
+    UI.showMenu(goTo, shrine.open);
   });
   $('#btn-admin').addEventListener('click', () => {
     sfx.ui();
@@ -372,7 +425,8 @@ async function boot() {
         sfx.board();
         UI.showWelcome();
       }
-    }, 700);
+    }, calm.matches ? 300 : ENTER * 1000 + 200);
+    player.face(-Math.sin(view.view.yaw), -Math.cos(view.view.yaw)); // from the visitor to the dungeon
   }
   $('#start').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -386,7 +440,6 @@ async function boot() {
   let currentRoom = 'entrance';
   const camTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let entering = 0; // 0 = the view of the intro, 1 = the one of the game
   let shown = { x: pos.x, z: pos.z }; // where the hero is drawn
   let frames = 0;
@@ -404,7 +457,8 @@ async function boot() {
   function frame() {
     requestAnimationFrame(frame);
     timer.update();
-    const dt = Math.min(timer.getDelta(), 0.05);
+    const real = Math.min(timer.getDelta(), 0.05);
+    const dt = real * action.pace(); // the game almost stops for the moment of a blow
     const time = timer.getElapsed();
     clock.value = time;
     if (started && !photo.pixelScale && pace.watch(timer.getDelta())) resize();
@@ -412,7 +466,10 @@ async function boot() {
     // ---- movement (keyboard has priority over click-to-walk) ----
     let mx = 0;
     let mz = 0;
-    if (started && !UI.isPanelOpen()) {
+    const striking = action.busy;
+    if (striking) {
+      if (action.rising) [mx, mz] = [Math.sin(player.facing), Math.cos(player.facing)];
+    } else if (started && !UI.isPanelOpen()) {
       if (keys.has('w') || keys.has('arrowup')) mz -= 1;
       if (keys.has('s') || keys.has('arrowdown')) mz += 1;
       if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
@@ -444,7 +501,8 @@ async function boot() {
       mx /= len;
       mz /= len;
       const stickMag = joystick.read().mag;
-      if (stickMag > 0 && !keys.size) {
+      if (striking) speed = LUNGE;
+      else if (stickMag > 0 && !keys.size) {
         // analog stick: gentle push walks slower, pushing all the way runs
         speed = stickMag > 0.92 ? RUN_SPEED : WALK_SPEED * Math.max(0.55, stickMag / 0.92);
       } else speed = keys.has('shift') ? RUN_SPEED : WALK_SPEED;
@@ -463,12 +521,13 @@ async function boot() {
         if (++stuckFrames > 12) stopPath();
       } else stuckFrames = 0;
       stepAcc += dt * speed;
-      if (stepAcc > 1.15) {
+      if (stepAcc > 1.15 && !striking) {
         stepAcc = 0;
         sfx.step(surfaceAt(pos.x, pos.z));
       }
     }
-    player.animate(dt, speed, mx, mz);
+    player.animate(dt, striking ? 0 : speed, mx, mz);
+    const jolt = action.update(dt, real, time);
 
     // ---- rooms ----
     const rid = grid.roomAt(Math.round(pos.x), Math.round(pos.z));
@@ -477,6 +536,7 @@ async function boot() {
       UI.roomToast(rid);
       minimap.revealRoom(rid);
       sfx.room(rid);
+      action.moved(rid);
     }
     minimap.reveal(Math.round(pos.x), Math.round(pos.z), 4);
 
@@ -495,16 +555,19 @@ async function boot() {
       if (nearest && started) sfx.near();
     }
     // ---- camera ----
-    view.update(dt, started && !UI.isPanelOpen() ? keys.has('q') - keys.has('r') : 0);
-    entering = started ? (calm.matches ? 1 : Math.min(1, entering + dt / 1.1)) : 0;
-    const e = 1 - (1 - entering) ** 3;
-    // the intro looks at the hall from a bit higher, and drifts
-    const sway = calm.matches ? 0 : Math.sin(time * 0.13) * 0.35;
-    const v = { yaw: view.view.yaw + (sway + 0.1) * (1 - e), pitch: view.view.pitch + 0.1 * (1 - e), zoom: view.view.zoom * (1 + 0.16 * (1 - e)) };
+    view.update(real, started && !UI.isPanelOpen() ? keys.has('q') - keys.has('r') : 0);
+    entering = started ? (calm.matches ? 1 : Math.min(1, entering + real / ENTER)) : 0;
+    let v = view.view;
+    if (entering < 1) {
+      const title = TITLE[camera.aspect > 1 ? 'wide' : 'tall'];
+      const sway = calm.matches ? 0 : Math.sin(time * 0.3) * 0.09;
+      v = enter({ ...title, yaw: title.yaw + sway }, v, entering * entering * (3 - 2 * entering));
+      if (!started) player.facing = title.yaw - 0.3;
+    }
     const { eye, target, distance } = place(v, shown.x, shown.z, farther);
+    const pixel = (2 * (distance - 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight; // its size where the hero is
     // While he walks the hero moves by whole pixels, and the camera with him: what is near him does not shimmer.
     if (speed || Math.hypot(shown.x - pos.x, shown.z - pos.z) > 0.2) {
-      const pixel = (2 * (distance - 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight;
       const s = snap(pos.x, pos.z, v, pixel);
       for (const p of [eye, target]) (p.x += s.x - shown.x), (p.z += s.z - shown.z);
       shown = s;
@@ -517,10 +580,12 @@ async function boot() {
       camTarget.set(...photo.camera.target);
     }
     camera.lookAt(camTarget);
+    camera.translateX(jolt[0] * pixel);
+    camera.translateY(jolt[1] * pixel);
     camera.updateMatrixWorld();
     tmp.subVectors(camera.position, player.root.position).setY(0).setLength(1.7);
     lantern.position.set(shown.x + tmp.x, 2.6, shown.z + tmp.z);
-    cut.update(dt, pos, camera.position, calm.matches || !!photo.camera || !frames);
+    cut.update(real, pos, camera.position, calm.matches || !!photo.camera || !frames);
 
     // prompt is placed after the camera moved, so it never lags one frame behind
     if (started && nearest && !UI.isPanelOpen()) {
@@ -553,10 +618,13 @@ async function boot() {
     if (frames++ % 3 === 0 || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position);
   }
   // everything is drawn once now, also what is not in sight: nothing will have to stop later to prepare it
+  action.rehearse(true);
   engine.warm(scene, camera, player.root.position);
+  action.rehearse(false);
   state = 'ready';
   introText();
   frame();
+  document.body.classList.add('lit'); // the torches are on: the picture fades in
 
   // Debug / automated screenshot hooks
   window.__dungeon = {
@@ -588,6 +656,10 @@ async function boot() {
     goTo,
     start,
     items,
+    grid,
+    cut,
+    action,
+    shrine,
     teleport(x, z) {
       pos.set(x, 0, z);
       stopPath();

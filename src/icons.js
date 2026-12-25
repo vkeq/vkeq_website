@@ -112,6 +112,42 @@ const ICONS = {
       '............',
     ],
   },
+  // katana: the stroke
+  katana: {
+    pal: { k: K, w: '#f8fbff', s: '#9fb0dc', g: '#f5c542', h: '#343a6b', l: '#f4f8ff' },
+    rows: [
+      '..........kk',
+      '.........kwk',
+      '........kwsk',
+      '.......kwsk.',
+      '......kwsk..',
+      '.....kwsk...',
+      '...kkwsk....',
+      '..kggsk.....',
+      '.khkggk.....',
+      'khlhkk......',
+      'klhk........',
+      '.kk.........',
+    ],
+  },
+  // cherry blossom: the secret garden
+  cherry: {
+    pal: { k: K, p: '#ff9ec4', P: '#ffd6e6', d: '#d45a94', y: '#ffd257' },
+    rows: [
+      '....kkkk....',
+      '...kPPPPk...',
+      '.kkkPppPkkk.',
+      'kPPPkppkPPPk',
+      'kPppdyydppPk',
+      'kPppyyyyppPk',
+      '.kpddyyddpk.',
+      '..kpdkkdpk..',
+      '.kpppkkpppk.',
+      '.kPPpkkpPPk.',
+      '..kkkk.kkk..',
+      '............',
+    ],
+  },
   // gold coin
   coin: {
     pal: { k: K, o: '#a8761c', y: '#f5c542', Y: '#ffe9a8' },

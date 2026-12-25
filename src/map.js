@@ -9,12 +9,14 @@ export const ROOMS = [
   { id: 'treasury', name: 'Sala del Tesoro', x0: 13, z0: 2, x1: 27, z1: 11, floor: 'floorGold', color: '#c9a24a' },
   { id: 'bio', name: 'Biblioteca', x0: 2, z0: 15, x1: 11, z1: 24, floor: 'floorWood', color: '#a8703f' },
   { id: 'social', name: 'Sala dei Portali', x0: 29, z0: 15, x1: 38, z1: 24, floor: 'floorCrystal', color: '#8a5cff' },
+  { id: 'shrine', name: 'Giardino segreto', x0: 31, z0: 2, x1: 38, z1: 11, floor: 'grass', color: '#ff9ec4', secret: true },
 ];
 
 export const CORRIDORS = [
   { x0: 19, z0: 12, x1: 21, z1: 14 }, // ingresso ↔ tesoro
   { x0: 12, z0: 19, x1: 14, z1: 20 }, // ingresso ↔ biblioteca
   { x0: 26, z0: 19, x1: 28, z1: 20 }, // ingresso ↔ portali
+  { x0: 28, z0: 6, x1: 30, z1: 7, secret: true }, // tesoro ↔ giardino, behind a wall that the katana can break
 ];
 
 export const SPAWN = { x: 20, z: 21 };
@@ -23,57 +25,51 @@ export const EMPTY = 0;
 export const FLOOR = 1;
 export const WALL = 2;
 
-export function buildGrid() {
+/** What is on each tile. Without `secret` the garden behind the cracked wall is not there: solid rock. */
+export function layout(secret = true) {
   const cells = Array.from({ length: H }, () => new Array(W).fill(EMPTY));
   const room = Array.from({ length: H }, () => new Array(W).fill(null));
-  const fill = (r, id) => {
-    for (let z = r.z0; z <= r.z1; z++)
+  for (const r of [...ROOMS, ...CORRIDORS])
+    for (let z = r.z0; z <= r.z1 && (secret || !r.secret); z++)
       for (let x = r.x0; x <= r.x1; x++) {
         cells[z][x] = FLOOR;
-        room[z][x] = id;
+        room[z][x] = r.id ?? null;
       }
-  };
-  ROOMS.forEach((r) => fill(r, r.id));
-  CORRIDORS.forEach((c) => fill(c, null));
-
+  const near = [-1, 0, 1];
   for (let z = 0; z < H; z++)
-    for (let x = 0; x < W; x++) {
-      if (cells[z][x] !== EMPTY) continue;
-      let near = false;
-      for (let dz = -1; dz <= 1 && !near; dz++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const v = cells[z + dz]?.[x + dx];
-          if (v === FLOOR) {
-            near = true;
-            break;
-          }
-        }
-      if (near) cells[z][x] = WALL;
-    }
+    for (let x = 0; x < W; x++)
+      if (cells[z][x] === EMPTY && near.some((dz) => near.some((dx) => cells[z + dz]?.[x + dx] === FLOOR))) cells[z][x] = WALL;
+  return { cells, room };
+}
 
-  // `blocked` is the coarse grid used by path finding: walls + cells taken by props.
-  // Props also register exact box colliders, so the player can walk right next to them.
-  const blocked = cells.map((row) => row.map((v) => v !== FLOOR));
-  const colliders = [];
+export function buildGrid() {
+  // Props register exact boxes, so the player can walk right next to them. `taken` counts the ones on each tile:
+  // path finding goes around those tiles.
+  const taken = Array.from({ length: H }, () => new Array(W).fill(0));
+  const colliders = new Set();
+  const count = (c, n) => {
+    for (let z = Math.floor(c.z0 - c.pad); z <= Math.ceil(c.z1 + c.pad); z++)
+      for (let x = Math.floor(c.x0 - c.pad); x <= Math.ceil(c.x1 + c.pad); x++) if (x > c.x0 - c.pad && x < c.x1 + c.pad && z > c.z0 - c.pad && z < c.z1 + c.pad && taken[z]) taken[z][x] += n;
+  };
 
-  return {
-    cells,
-    room,
-    blocked,
-    colliders,
-    isFloor: (x, z) => cells[z]?.[x] === FLOOR,
-    isWall: (x, z) => (cells[z]?.[x] ?? WALL) !== FLOOR,
-    isBlocked: (x, z) => blocked[z]?.[x] ?? true,
-    block: (x, z) => {
-      if (blocked[z]) blocked[z][x] = true;
-    },
-    // Box collider centred on (x, z) with half sizes hw, hd. Cells whose centre the player
-    // could not stand on (box grown by `pad`) are blocked for path finding.
+  const grid = {
+    ...layout(),
+    /** The garden does not exist until the wall in front of it falls. */
+    seal: () => Object.assign(grid, layout(false)),
+    open: () => Object.assign(grid, layout()),
+    isFloor: (x, z) => grid.cells[z]?.[x] === FLOOR,
+    isWall: (x, z) => (grid.cells[z]?.[x] ?? WALL) !== FLOOR,
+    isBlocked: (x, z) => grid.isWall(x, z) || taken[z][x] > 0,
+    // Box collider centred on (x, z) with half sizes hw, hd. Tiles whose centre the player
+    // could not stand on (box grown by `pad`) are blocked for path finding. Returns the box, to take it away later.
     addCollider(x, z, hw, hd = hw, pad = 0.27) {
-      colliders.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd });
-      for (let cz = Math.floor(z - hd - pad); cz <= Math.ceil(z + hd + pad); cz++)
-        for (let cx = Math.floor(x - hw - pad); cx <= Math.ceil(x + hw + pad); cx++)
-          if (Math.abs(cx - x) < hw + pad && Math.abs(cz - z) < hd + pad && blocked[cz]) blocked[cz][cx] = true;
+      const c = { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, pad };
+      colliders.add(c);
+      count(c, 1);
+      return c;
+    },
+    removeCollider(c) {
+      if (colliders.delete(c)) count(c, -1);
     },
     // Does a circle of radius r at (x, z) touch any prop collider?
     hitsProp(x, z, r) {
@@ -84,8 +80,9 @@ export function buildGrid() {
       }
       return false;
     },
-    roomAt: (x, z) => room[z]?.[x] ?? null,
+    roomAt: (x, z) => grid.room[z]?.[x] ?? null,
   };
+  return grid;
 }
 
 // Can light go straight from (ax, az) to the tile (x, z), at least to one of its corners? Walls stop it.

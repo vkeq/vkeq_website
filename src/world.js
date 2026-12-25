@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROOMS, CORRIDORS, FLOOR, W, H } from './map.js';
+import { ROOMS, CORRIDORS, FLOOR, W, H, layout } from './map.js';
 import { rng } from './textures.js';
 import { KitBatch, madeOf, palette } from './kit.js';
 import { LAYER, solid } from './render.js';
@@ -9,21 +9,24 @@ import { GONE, onWall } from './cutaway.js';
 // The building: floors, walls, passages and torches made of KayKit pieces, on a rock in the night sky.
 
 // What stands along each wall, from the west or from the north. Two tiles each: . plain, w window, s shelf, c cracked,
-// b broken, a passage under an arch. Three tiles each: A wide passage, G the closed gate, _ plain.
+// b broken, a passage under an arch, x the hollow wall of the garden (rooms/shrine.js draws it).
+// Three tiles each: A wide passage, G the closed gate, _ plain.
 const WALLS = {
-  entrance: { north: '..A.w', south: '..G..', west: 'w.a..', east: 'w.a.c' },
-  treasury: { north: '.w._.w.', south: '...A...', west: '.w.w.', east: '.w.w.' },
+  entrance: { north: '..A.w', south: '..G..', west: 'w.a..', east: 'w.a..' },
+  treasury: { north: '.w._.w.', south: '...A...', west: '.w.w.', east: '.wxw.' },
   bio: { north: '.....', south: '.w.w.', west: '.w.w.', east: '..a..' },
   social: { north: '.....', south: '.w.w.', west: '..a..', east: '.w.w.' },
+  shrine: { north: 'b.cb', south: '.b.b', west: 'c.a.b', east: 'b.bc.' },
 };
 const PIECE = { '.': 'wall', w: 'wall_archedwindow_gated', s: 'wall_shelves', c: 'wall_cracked', b: 'wall_broken', _: 'wall', G: 'wall_doorway' };
 
 // Each room paints the same stones its own way (strips of the table in kit.js).
-const PAINT = { entrance: {}, treasury: { 5: 28, 0: 30, 1: 31 }, bio: { 4: 29 }, social: { 5: 32, 0: 33, 1: 34 } };
+const PAINT = { entrance: {}, treasury: { 5: 28, 0: 30, 1: 31 }, bio: { 4: 29 }, social: { 5: 32, 0: 33, 1: 34 }, shrine: { 0: 46, 1: 47 } };
+const MOSSY = { 46: ['#c4e29a', '#6fa07c', '#3a5a6c'], 47: ['#e4ecdc', '#a4b2bc', '#646c98', '#403f70'] }; // the garden's stones
 // Torches: wall, then how far along it.
 const TORCHES = {
   entrance: [['north', 17.75], ['north', 22.25], ['west', 17.5], ['west', 21.5], ['east', 17.5], ['east', 21.5], ['south', 17.5], ['south', 22.5]],
-  treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 6.5], ['south', 15.5], ['south', 24.5]],
+  treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 10.5], ['south', 15.5], ['south', 24.5]],
   bio: [['north', 7.5], ['west', 19.5], ['east', 16.5], ['east', 22.5], ['south', 6.5]],
   social: [['west', 16.5], ['west', 22.5], ['east', 19.5], ['south', 33.5]],
 };
@@ -69,17 +72,21 @@ function rock(random) {
 
 export function buildWorld(scene, grid, kit, cut) {
   const random = rng(42);
-  const paint = palette();
+  const paint = palette(MOSSY);
   const stone = solid({ map: paint, palette: true, grain: 0.16 });
   const glows = new Glows();
   const torches = [];
   // Puts the models of a batch in the scene as one mesh. With LAYER.mover it may move, and its shadow with it.
-  const put = (batch, layer = LAYER.solid) => {
+  const put = (batch, layer = LAYER.solid, parent = scene) => {
     const m = new THREE.Mesh(batch.build(), stone);
     m.layers.set(layer);
-    scene.add(m);
+    parent.add(m);
     return m;
   };
+  const garden = new THREE.Group(); // everything behind the hollow wall: nobody sees it until the wall falls
+  garden.visible = false;
+  scene.add(garden);
+  const closed = layout(false).cells;
   kit.pieces.arch_wide ??= arch(3, 1.5, 13);
   kit.pieces.arch ??= arch(2, 1.2);
   for (let i = 0; i < 4; i++) kit.pieces['rock' + i] ??= rock(random);
@@ -88,6 +95,7 @@ export function buildWorld(scene, grid, kit, cut) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const small = (b, x, z, strips, worn = 0.2) => b.add(random() >= worn ? 'floor_tile_small' : pick(['floor_tile_small_broken_A', 'floor_tile_small_broken_B', 'floor_tile_small_weeds_A', 'floor_tile_small_weeds_B']), x, -0.025, z, { turn: Math.floor(random() * 4) * QUARTER, strips });
   for (const r of ROOMS) {
+    if (r.floor === 'grass') continue;
     const b = new KitBatch(kit);
     const strips = PAINT[r.id];
     const wide = r.x1 - r.x0 + 1;
@@ -103,17 +111,17 @@ export function buildWorld(scene, grid, kit, cut) {
     }
     put(b, LAYER.flat);
   }
-  {
+  for (const secret of [false, true]) {
     const b = new KitBatch(kit);
-    for (const c of CORRIDORS) for (let x = c.x0; x <= c.x1; x++) for (let z = c.z0; z <= c.z1; z++) small(b, x, z);
-    put(b, LAYER.flat);
+    for (const c of CORRIDORS) for (let x = c.x0; x <= c.x1 && secret === !!c.secret; x++) for (let z = c.z0; z <= c.z1; z++) small(b, x, z, secret ? { 5: 47 } : undefined, secret ? 0.7 : 0.2);
+    put(b, LAYER.flat, secret ? garden : scene);
   }
 
   // ---------- walls
   const skies = [];
   for (const r of [...ROOMS, ...CORRIDORS.map((c, i) => ({ ...c, id: 'passage' + i }))]) {
     const b = new KitBatch(kit);
-    const strips = PAINT[r.id];
+    const strips = PAINT[r.secret ? 'shrine' : r.id];
     for (const side of cut.sides.filter((s) => s.room === r.id)) {
       const { slot, turn } = side;
       let from = side.from;
@@ -128,7 +136,7 @@ export function buildWorld(scene, grid, kit, cut) {
           side.over = cut.like([side], GONE);
           b.add(c === 'A' ? 'arch_wide' : 'arch', x, 2, z, { turn, slot: side.over, strips });
         } else {
-          b.add(PIECE[c], x, 0, z, { turn, scale: [long / 2, 1, 1], slot, strips });
+          if (c !== 'x') b.add(PIECE[c], x, 0, z, { turn, scale: [long / 2, 1, 1], slot, strips });
           if (c === 'G') b.add('wall_doorway_door', ...hinge(x, z, turn, kit.pieces.wall_doorway_door.at, long / 2), { turn, scale: [long / 2, 1, 1], slot, strips });
           if (c === 'w') {
             skies.push([x, z, turn, slot]);
@@ -147,7 +155,7 @@ export function buildWorld(scene, grid, kit, cut) {
           const [z, x] = [cut.side(r.id, v), cut.side(r.id, h)];
           b.add('pillar', x.at - x.inside * 0.25, 0, z.at - z.inside * 0.25, { slot: cut.like([z, x]), strips });
         }
-    put(b);
+    put(b, LAYER.solid, r.secret ? garden : scene);
   }
   // the night behind the windows
   {
@@ -189,6 +197,9 @@ export function buildWorld(scene, grid, kit, cut) {
   for (const [room, list] of Object.entries(TORCHES)) for (const [wall, along] of list) torch(room, wall, along);
 
   // ---------- the rock it all stands on
+  const cover = new KitBatch(kit); // stones where the garden is, as long as nobody knows about it
+  for (const [x, z, s] of [[30.6, 3.4, 1.1], [32.8, 9.6, 1.4], [34.2, 5.4, 0.9], [36.4, 8.2, 1.2], [35.6, 2.8, 1.5], [30.4, 10.4, 0.8]]) cover.add('rock' + Math.floor(random() * 4), x, -0.25, z, { turn: random() * 6, scale: [s * 2, s * 1.5, s * 2] });
+  const lid = put(cover);
   {
     const [x0, x1, z0, z1, round] = [-3, W + 2, -3, H + 2, 7];
     // how far outside the island a point is (negative = inside)
@@ -203,7 +214,7 @@ export function buildWorld(scene, grid, kit, cut) {
       if (!chunks.has(key)) chunks.set(key, new KitBatch(kit));
       return chunks.get(key);
     };
-    const covered = (x, z) => [0, 1].every((i) => [0, 1].every((j) => grid.cells[z + j]?.[x + i] === FLOOR));
+    const covered = (x, z) => [0, 1].every((i) => [0, 1].every((j) => closed[z + j]?.[x + i] === FLOOR));
     for (let x = x0 - 1; x <= x1; x += 2)
       for (let z = z0 - 1; z <= z1; z += 2) {
         const far = outside(x + 0.5, z + 0.5);
@@ -218,13 +229,19 @@ export function buildWorld(scene, grid, kit, cut) {
   }
 
   const places = [];
-  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (grid.cells[z][x] === FLOOR) places.push([x, z]);
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (closed[z][x] === FLOOR) places.push([x, z]);
 
   return {
     torches,
     glows,
     cut,
     put,
+    garden,
+    /** The wall in front of the garden has fallen. */
+    reveal() {
+      garden.visible = true;
+      lid.visible = false;
+    },
     /** Call after the rooms have added their things. */
     finish() {
       put(fixed);

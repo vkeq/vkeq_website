@@ -2,6 +2,7 @@
 // Usage: npm run dev   (in another terminal)   then   node scripts/readme/shots.cjs [outDir] [only]
 const { chromium } = require('playwright');
 const path = require('path');
+const start = require('../start.cjs');
 const OUT = process.argv[2] || path.join(__dirname, '../../docs/readme');
 const ONLY = process.argv[3] || '';
 const URL = process.env.SITE_URL || 'http://localhost:5173/';
@@ -28,16 +29,13 @@ const SHOTS = [
     await p.goto(URL + (s.query || ''));
     await p.waitForTimeout(2500);
     if (s.intro) {
-      await p.addStyleTag({ content: '.blink { animation: none !important; }' });
       await p.waitForTimeout(1500);
       await p.screenshot({ path: path.join(OUT, s.name + '.png') });
       console.log('saved', s.name);
       await p.close();
       continue;
     }
-    await p.keyboard.press('Enter');
-    await p.waitForTimeout(1500);
-    if (!s.keepWelcome) await p.keyboard.press('Escape');
+    await start(p, { leave: !s.keepWelcome });
     await p.evaluate((s) => {
       const d = window.__dungeon;
       if (s.player) d.teleport(s.player[0], s.player[1]);

@@ -4,6 +4,7 @@
 // Usage: node scripts/qa/devices.cjs <outDir> [desktop,phone,...]
 const { chromium, devices } = require('playwright');
 const path = require('path');
+const start = require('../start.cjs');
 const OUT = process.argv[2] || 'qa-shots';
 require('fs').mkdirSync(OUT, { recursive: true });
 const ONLY = process.argv[3] || '';
@@ -29,12 +30,11 @@ const D = {
     await p.waitForTimeout(2500);
     await p.screenshot({ path: path.join(OUT, name + '-1intro.png') });
     const touch = !!dev.hasTouch;
-    if (touch) await p.tap('#start'); else await p.keyboard.press('Enter');
-    await p.waitForTimeout(2500);
+    await start(p, { touch, leave: false });
+    await p.waitForTimeout(500);
     await p.screenshot({ path: path.join(OUT, name + '-2welcome.png') });
-    const welcomeOpen = await p.isVisible('#panel');
-    if (touch && welcomeOpen) await p.tap('#panel-close'); else await p.keyboard.press('Escape');
-    await p.waitForTimeout(800);
+    await (touch ? p.tap('#panel-close') : p.keyboard.press('Escape'));
+    await p.waitForTimeout(500);
     let stickInfo = '';
     if (touch && process.env.STICK) {
       // drag the joystick up for ~1.5 s and see the player move north

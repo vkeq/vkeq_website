@@ -181,6 +181,8 @@ const ROOM_SOUNDS = {
     noise(0, 1.2, { vol: 0.08, freq: 300, slide: 3500, q: 2, attack: 0.4, wet: 0.5 });
     [523, 784, 1047, 1568].forEach((f, i) => chime(f, 0.5 + i * 0.09, 0.025, 1.4));
   },
+  // small bells moved by the wind
+  shrine: () => [1175, 880, 1047, 698, 784, 587].forEach((f, i) => chime(f, i * 0.16 + Math.random() * 0.05, 0.028, 2.2)),
 };
 
 export const sfx = {
@@ -257,6 +259,78 @@ export const sfx = {
     noise(0, 1.4, { vol: 0.08, freq: 200, slide: 4000, q: 1.5, attack: 0.6, wet: 0.6 });
     [392, 523, 659, 1047].forEach((f, i) => chime(f, 0.7 + i * 0.1, 0.02, 1.5));
   },
+  // ---- the katana
+  slash: () => {
+    if (!ctx) return;
+    noise(0, 0.17, { vol: 0.1, freq: 700, slide: 5200, q: 1.1, attack: 0.05 });
+    tone(3100, 0.04, 0.22, { vol: 0.008, slide: 2500, wet: 0.3 });
+  },
+  smash: (kind) => {
+    if (!ctx) return;
+    if (kind === 'clay') {
+      noise(0, 0.09, { vol: 0.15, type: 'highpass', freq: 1800 });
+      for (let i = 0; i < 7; i++) tone(1500 + Math.random() * 2600, 0.01 + i * 0.022 + Math.random() * 0.03, 0.09, { type: 'triangle', vol: 0.035, wet: 0.2 });
+      return;
+    }
+    tone(160, 0, 0.16, { type: 'triangle', vol: 0.2, slide: 70 });
+    noise(0, 0.11, { vol: 0.17, type: 'lowpass', freq: 2200, slide: 500 });
+    for (let i = 0; i < 5; i++) noise(0.05 + i * 0.045 + Math.random() * 0.03, 0.05, { vol: 0.06, freq: 700 + Math.random() * 1100, q: 3 });
+  },
+  // steel on stone
+  clank: () => {
+    if (!ctx) return;
+    clink(0, 2300, 0.045);
+    noise(0, 0.05, { vol: 0.07, type: 'highpass', freq: 3000 });
+  },
+  // higher and higher when they come one after the other
+  coin: (i = 0) => {
+    if (!ctx) return;
+    const f = 1047 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(i, 9)] / 12);
+    tone(f, 0, 0.07, { type: 'square', vol: 0.02, lp: 5200 });
+    tone(f * 1.335, 0.06, 0.26, { type: 'square', vol: 0.02, lp: 5200, wet: 0.15 });
+  },
+  // the hollow wall: a blow, then the fall and the bells of the garden
+  crack: () => {
+    if (!ctx) return;
+    tone(72, 0, 0.35, { vol: 0.24, slide: 38 });
+    noise(0, 0.24, { vol: 0.2, type: 'lowpass', freq: 900, slide: 180 });
+    for (let i = 0; i < 8; i++) noise(0.08 + i * 0.06 + Math.random() * 0.05, 0.04, { vol: 0.06, freq: 500 + Math.random() * 1200, q: 4 });
+  },
+  collapse: () => {
+    if (!ctx) return;
+    sfx.crack();
+    tone(46, 0, 1.3, { vol: 0.26, slide: 28 });
+    noise(0, 1.5, { vol: 0.2, type: 'lowpass', freq: 1300, slide: 120, wet: 0.3 });
+    for (let i = 0; i < 14; i++) noise(0.1 + i * 0.07 + Math.random() * 0.06, 0.06, { vol: 0.07, freq: 300 + Math.random() * 900, q: 3 });
+    [587, 698, 880, 1175, 1397, 1760].forEach((f, i) => chime(f, 0.9 + i * 0.11, 0.04, 2.4));
+  },
+  // the golden katana: taken, or put back
+  sword: (back) => {
+    if (!ctx) return;
+    noise(0, 0.5, { vol: 0.05, type: 'highpass', freq: 2500, slide: 7000, attack: 0.1, wet: 0.4 });
+    clink(0.05, 2093, 0.06);
+    (back ? [1047, 784, 523] : [523, 659, 784, 1047, 1319]).forEach((f, i) => chime(f, 0.12 + i * 0.09, 0.05, 1.8));
+  },
+  // the book: a page, and a soft chord
+  verse: () => {
+    if (!ctx) return;
+    noise(0, 0.22, { vol: 0.05, type: 'highpass', freq: 1500, slide: 5000, attack: 0.05 });
+    [220, 277, 330, 440].forEach((f, i) => tone(f, 0.1 + i * 0.06, 2.6, { type: 'triangle', vol: 0.03, attack: 0.5, wet: 0.6, lp: 1500 }));
+    chime(1760, 0.35, 0.012, 2);
+  },
+  // ---- creatures. near: 0 far away, 1 right here
+  squeak: (near) => [0, 0.09].forEach((at) => tone(2600 + Math.random() * 500, at, 0.07, { vol: 0.03 * near, slide: 3700 })),
+  flap: (near) => [0, 1, 2, 3, 4].forEach((i) => noise(i * 0.075, 0.05, { vol: 0.05 * near, type: 'lowpass', freq: 900, slide: 300 })),
+  plop: (near) => tone(210, 0, 0.1, { vol: 0.035 * near * near, slide: 110 }),
+  split: () => {
+    tone(480, 0, 0.18, { vol: 0.08, slide: 130 });
+    noise(0, 0.12, { vol: 0.06, type: 'lowpass', freq: 900, slide: 250 });
+    tone(260, 0.12, 0.14, { vol: 0.05, slide: 520 });
+  },
+  join: (near) => {
+    tone(180, 0, 0.16, { vol: 0.05 * near, slide: 420 });
+    tone(420, 0.12, 0.1, { vol: 0.04 * near, slide: 300 });
+  },
   // footsteps by surface
   step: (surface) => {
     if (!ctx) return;
@@ -268,6 +342,9 @@ export const sfx = {
         break;
       case 'rug':
         noise(0, 0.07, { vol: 0.025, type: 'lowpass', freq: 500 });
+        break;
+      case 'grass':
+        noise(0, 0.09, { vol: 0.03, freq: 2600 + r * 900, q: 0.7, attack: 0.02 });
         break;
       case 'crystal':
         noise(0, 0.03, { vol: 0.025, freq: 2500, q: 2 });

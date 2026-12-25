@@ -1,12 +1,16 @@
-// npm run check : what the browser may remember, the two languages of the legal texts, the camera and what it hides (no browser needed)
+// npm run check : what the browser may remember, the two languages of the legal texts, the camera and what it hides,
+// the katana, the creatures, the secret garden, the verses (no browser needed)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
-import { PITCH, glide, heading, place, snap, turn } from '../src/camera.js';
+import { PITCH, TITLE, enter, glide, heading, place, snap, turn } from '../src/camera.js';
+import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
-import { buildGrid, sees } from '../src/map.js';
+import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { createPace } from '../src/render.js';
+import { REACH, aim, createShake, reaches } from '../src/stroke.js';
+import { VERSES, createDeck } from '../src/verses.js';
 
 // nothing is saved without a yes, except the answer
 const box = (saved = {}) => ({ saved, getItem: (k) => saved[k] ?? null, setItem: (k, v) => (saved[k] = v), removeItem: (k) => delete saved[k] });
@@ -70,11 +74,30 @@ const s = snap(20.13, 18.77, view, 0.02);
 assert.ok(Math.hypot(s.x - 20.13, s.z - 18.77) < 0.06, 'snapping moves less than two pixels');
 near(snap(s.x, s.z, view, 0.02).x, s.x, 'and only once');
 
-// no wall that stands is ever between the camera and the hero
+for (const title of Object.values(TITLE)) {
+  assert.deepEqual(place(enter(title, view, 1), 20, 20), place(view, 20, 20), 'from the title screen the camera arrives where the game wants it');
+  assert.deepEqual(enter(title, view, 0), title);
+}
+
+// the garden does not exist until the wall falls: no floor, no way in, no light that shows it
 const grid = buildGrid();
-assert.equal(wallSides().length, 22);
-for (let z = 0; z < 27; z++)
-  for (let x = 0; x < 41; x++)
+grid.seal();
+const toGarden = () => findPath(grid, SPAWN.x, SPAWN.z, (x, z) => x === 34 && z === 6);
+assert.ok(!grid.isFloor(34, 6) && grid.isWall(28, 6) && !grid.roomAt(34, 6) && !toGarden(), 'sealed');
+grid.open();
+assert.ok(grid.isFloor(34, 6) && grid.roomAt(34, 6) === 'shrine' && toGarden(), 'open');
+// a barrel on another one: the tile is free only when both are gone
+const [one, two] = [grid.addCollider(18, 17, 0.3), grid.addCollider(18.2, 17, 0.3)];
+grid.removeCollider(one);
+grid.removeCollider(one);
+assert.ok(grid.isBlocked(18, 17) && grid.hitsProp(18, 17, 0.2), 'one is still there');
+grid.removeCollider(two);
+assert.ok(!grid.isBlocked(18, 17) && !grid.hitsProp(18, 17, 0.2), 'both gone');
+
+// no wall that stands is ever between the camera and the hero
+assert.equal(wallSides().length, 28);
+for (let z = 0; z < H; z++)
+  for (let x = 0; x < W; x++)
     for (let yaw = 0; grid.isFloor(x, z) && yaw < 6.28; yaw += 0.3) {
       const { eye } = place({ yaw, pitch: 0.36, zoom: 1 }, x, z);
       for (const w of wallSides()) {
@@ -102,6 +125,51 @@ assert.deepEqual([[17, 14], [17, 25], [14, 17], [26, 17]].map(([x, z]) => cut.ta
 // lamps do not shine through walls
 assert.ok(sees(grid, 17.75, 15.05, 17, 18) && sees(grid, 17.75, 15.05, 17, 14), 'the floor and the wall it hangs on');
 assert.ok(!sees(grid, 17.75, 15.05, 17, 11) && !sees(grid, 17.75, 15.05, 9, 16), 'not the rooms behind');
+
+// the katana reaches what is in front, turns a little towards it, and the camera comes back to rest
+const o = { x: 0, z: 0 };
+assert.deepEqual([reaches(o, 0, 0, 1.2), reaches(o, 0, 0, -1.2), reaches(o, Math.PI, 0, -1.2), reaches(o, 0, 0, REACH + 0.5)], [true, false, true, false]);
+near(aim(o, 0, [{ x: 1, z: 0.2 }]), Math.atan2(1, 0.2), 'towards the barrel');
+assert.equal(aim(o, 0, [{ x: 0, z: -1.2 }]), 0, 'not towards the one behind');
+const shake = createShake();
+shake.add(1);
+let jolt;
+for (let i = 0; i < 90; i++) jolt = shake.update(1 / 60);
+assert.deepEqual(jolt.map(Math.abs), [0, 0], 'the shake ends');
+
+// the creatures run away from the hero and never into walls or barrels
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+grid.addCollider(18, 20, 0.5);
+const free = (x, z, r) => ![-r, r].some((a) => [-r, r].some((c) => grid.isWall(Math.round(x + a), Math.round(z + c)))) && !grid.hitsProp(x, z, r);
+let [walked, hopped] = [0, 0];
+for (let k = 0; k < 12; k++) {
+  const m = newMouse(17 + random() * 6, 22.5 + random(), random);
+  const slime = newSlime(17 + random() * 6, 16.5 + random(), random);
+  for (let i = 0; i < 1800; i++) {
+    const at = { x: 20 + Math.cos(i / 200) * 4, z: 19.5 + Math.sin(i / 150) * 3.5 };
+    const was = [m.x, slime.x];
+    moveMouse(m, 1 / 60, at, free, random);
+    moveSlime(slime, 1 / 60, at, free, random);
+    walked += Math.abs(m.x - was[0]);
+    hopped += Math.abs(slime.x - was[1]);
+    assert.ok(free(m.x, m.z, m.r - 0.02) && free(slime.x, slime.z, slime.r - 0.02), 'in a wall');
+  }
+}
+assert.ok(walked > 20 && hopped > 5, `they move: ${walked}, ${hopped}`);
+const perches = Array.from({ length: 8 }, (_, i) => ({ x: 16 + i, y: 1.8, z: 15.3 }));
+const bat = newBat(perches, 0, random);
+let flights = 0;
+for (let i = 0; i < 7200; i++) {
+  flights += moveBat(bat, 1 / 60, { x: 20 + Math.sin(i / 300) * 4, z: 17 }, perches, new Set([bat.at]), random) ? 1 : 0;
+  assert.ok(bat.y > 1.2 && Number.isFinite(bat.x + bat.z + bat.facing), 'over the heads');
+}
+assert.ok(flights > 2, 'the bat flies');
+
+// the book: thirty verses, all different before one comes back, in both languages
+const deck = createDeck();
+assert.equal(new Set(Array.from({ length: VERSES.length }, deck)).size, 30);
+for (const [where, ...texts] of VERSES) assert.ok(/^\d+:\d+(-\d+)?$/.test(where) && texts.length === 4 && texts.every((x) => x.trim() === x && x), where);
 
 // slow machines: bigger pixels if they help, else as before
 const run = (seconds) => {

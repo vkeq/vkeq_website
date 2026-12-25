@@ -2,6 +2,7 @@
 // Usage: npm run dev   (in another terminal)   then   npm run banner
 const { chromium } = require('playwright');
 const path = require('path');
+const start = require('./start.cjs');
 const OUT = path.join(__dirname, '../public/banner.png');
 const URL = process.env.SITE_URL || 'http://localhost:5173/';
 
@@ -11,10 +12,7 @@ const URL = process.env.SITE_URL || 'http://localhost:5173/';
   const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
   await p.addInitScript(() => localStorage.setItem('vkeq-cookies', 'no')); // no question in the picture
   await p.goto(URL);
-  await p.waitForTimeout(2500);
-  await p.keyboard.press('Enter');
-  await p.waitForTimeout(1500);
-  await p.keyboard.press('Escape');
+  await start(p);
   await p.evaluate(async ({ LOGO, PAL }) => {
     const d = window.__dungeon;
     d.teleport(31, 17.4); // beside the portal, clear of the name

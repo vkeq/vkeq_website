@@ -183,7 +183,7 @@ export function controlsHTML() {
   return `<div class="controls">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>←</kbd><kbd>→</kbd> ${c[0]}</div>
       <div><kbd>CLICK</kbd> ${c[1]}</div>
-      <div><kbd>E</kbd> <kbd>SPACE</kbd> ${c[2]}</div>
+      <div><kbd>E</kbd> ${c[2]} &nbsp; <kbd>${c[10]}</kbd> ${c[9]}</div>
       <div><kbd>SHIFT</kbd> ${c[3]} &nbsp; <kbd>M</kbd> ${c[4]}</div>
       <div><kbd>${c[7]}</kbd> <kbd>Q</kbd><kbd>R</kbd> ${c[5]} &nbsp; <kbd>${c[8]}</kbd> ${c[6]}</div>
     </div>`;
@@ -197,6 +197,7 @@ export const showWelcome = panel(() => {
      <ul class="rooms">${t('welcomeRooms')
        .map(([c, name, d]) => `<li><span style="color:${c}">${name}</span> ${d}</li>`)
        .join('')}</ul>
+     <p class="muted">${t('welcomeRumour')}</p>
      ${controlsHTML()}`,
   );
 });
@@ -245,6 +246,7 @@ export const showPerformance = panel((onClose) => {
 });
 
 // Random market anecdote from an object in the world
+const FACT_TINT = { gold: '#ffd257', oil: '#ff9a5c', books: '#e8b478' };
 export const showFact = panel((cat, fact = randomFact(cat), onAnother) => {
   const c = FACTS[cat];
   openPanel(
@@ -255,11 +257,32 @@ export const showFact = panel((cat, fact = randomFact(cat), onAnother) => {
      </div>
      <button class="btn-row" id="fact-next">${t('another')} &raquo;</button>`,
     {
-      accent: '#5ad1ff',
+      accent: FACT_TINT[cat] ?? '#5ad1ff',
       after: () =>
         $('#fact-next').addEventListener('click', () => {
           onAnother?.();
           showFact(cat, randomFact(cat), onAnother);
+        }),
+    },
+  );
+});
+
+// The book of the secret garden. `another()` gives the next verse.
+export const showVerse = panel(([where, en, it, textEn, textIt], another) => {
+  const italian = getLang() === 'it';
+  openPanel(
+    t('verseTitle'),
+    `<blockquote class="verse">
+       <p>${esc(italian ? textIt : textEn)}</p>
+       <footer>${esc(italian ? it : en)} ${where} <span>${italian ? 'Riveduta 1927' : 'World English Bible'}</span></footer>
+     </blockquote>
+     <button class="btn-row" id="verse-next">${t('anotherVerse')} &raquo;</button>`,
+    {
+      accent: '#ffd257',
+      after: () =>
+        $('#verse-next').addEventListener('click', () => {
+          sfx.verse();
+          showVerse(another(), another);
         }),
     },
   );
@@ -303,9 +326,10 @@ export const showAllSocials = panel(() => {
   );
 });
 
-export const showMenu = panel((go) => {
+// `garden`: the visitor has found the secret garden
+export const showMenu = panel((go, garden) => {
   const m = t('menuItems');
-  const icons = { bio: 'book', chest: 'chest', portal: 'portal', welcome: 'scroll', legal: 'shield' };
+  const icons = { bio: 'book', chest: 'chest', portal: 'portal', welcome: 'scroll', ...(garden && { sword: 'cherry' }), legal: 'shield' };
   openPanel(
     t('menuTitle'),
     `<p>${t('menuBody')}</p>
@@ -525,38 +549,59 @@ export function initHUD() {
     $('#btn-menu').textContent = t('menu');
     $('#btn-music').title = t('music');
     $('#btn-sfx').title = t('effects');
+    $('#btn-strike').setAttribute('aria-label', t('strike'));
   };
   render();
   onLangChange(render);
+  $('#btn-strike').innerHTML = iconHTML('katana');
 }
 
 let toastTimer = 0;
-export function roomToast(id) {
-  currentRoomId = id;
-  const name = t('rooms.' + id);
+/** A line in large letters that goes away by itself. */
+export function toast(text) {
   const el = $('#room-toast');
-  el.textContent = `~ ${name} ~`;
+  el.textContent = text;
   el.classList.remove('show');
   void el.offsetWidth;
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
-  $('#hud-room').textContent = name;
+}
+export function roomToast(id) {
+  currentRoomId = id;
+  toast(t('rooms.' + id));
+  $('#hud-room').textContent = t('rooms.' + id);
 }
 
+/** How many coins the hero has found. Nothing is shown before the first one. */
+export function setCoins(n) {
+  const el = $('#hud-coins');
+  if (el.hidden) el.innerHTML = `${iconHTML('coin')}<b></b>`;
+  el.hidden = false;
+  el.querySelector('b').textContent = n;
+}
+
+let promptSize = [0, 0];
 export function setPrompt(text, screen, touch) {
   const p = $('#prompt');
   if (!text) {
     p.hidden = true;
     return;
   }
-  p.hidden = false;
   const kbd = p.querySelector('kbd');
   const key = touch ? 'A' : 'E';
   if (kbd.textContent !== key) kbd.textContent = key;
   const span = p.querySelector('span');
-  if (span.textContent !== text) span.textContent = text;
-  const tr = `translate(${Math.round(screen.x)}px, ${Math.round(screen.y)}px) translate(-50%, -100%)`;
+  if (p.hidden || span.textContent !== text) {
+    p.hidden = false;
+    span.textContent = text;
+    promptSize = [p.offsetWidth, p.offsetHeight]; // measured only when it changes
+  }
+  // always whole, also when the object is near the edge of the screen
+  const [w, h] = promptSize;
+  const x = Math.round(Math.max(12, Math.min(window.innerWidth - w - 12, screen.x - w / 2)));
+  const y = Math.round(Math.max(12, Math.min(window.innerHeight - h - 12, screen.y - h)));
+  const tr = `translate(${x}px, ${y}px)`;
   if (p.style.transform !== tr) p.style.transform = tr;
 }
 
@@ -638,5 +683,5 @@ export function createMinimap(grid, items) {
       }),
     );
   }
-  return { reveal, revealRoom, draw };
+  return { reveal, revealRoom, draw, refresh: () => (dirty = true) };
 }
