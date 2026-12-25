@@ -85,6 +85,13 @@
       "skillPath": "skills/find-animation-opportunities/SKILL.md",
       "computedHash": "9ec1c8c622b2c3caf9bda1712440e25dd4f9bc6da1207db4fa80b784aa319186"
     },
+    "game-feel": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "commit": "2edd54a2af7234030770e862b155057df79988be",
+      "sourceType": "github",
+      "skillPath": "skills/disciplines/game-feel/SKILL.md",
+      "computedHash": "46e1d4adef01ae2b63aa69ca6faa41d1830da3088a04f6655eeb1bc29e6c7cb2"
+    },
     "gestures": {
       "source": "emilkowalski/skills",
       "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c",
@@ -147,6 +154,27 @@
       "sourceType": "github",
       "skillPath": "skills/review-animations/SKILL.md",
       "computedHash": "50f1de2394b88bb3433eca1e30da6866a4e310963d872a66af20ca77fd77f07d"
+    },
+    "threejs-aaa-vfx-builder": {
+      "source": "majidmanzarpour/threejs-game-skills",
+      "commit": "def2d5b2525bde4cfc1a4f4be33049f7a09c60c9",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-aaa-vfx-builder/SKILL.md",
+      "computedHash": "89afcf01af98a7803155cede4fe3117aa9549f37b820e5f304f7436910fb6bd7"
+    },
+    "threejs-debug-profiler": {
+      "source": "majidmanzarpour/threejs-game-skills",
+      "commit": "def2d5b2525bde4cfc1a4f4be33049f7a09c60c9",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-debug-profiler/SKILL.md",
+      "computedHash": "d863b17a70b0fe25a314b123439c854d4c6a0e8fdb2bfeb9a8e85dd4175f255a"
+    },
+    "threejs-materials-lighting": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "commit": "2edd54a2af7234030770e862b155057df79988be",
+      "sourceType": "github",
+      "skillPath": "skills/web-engines/threejs-materials-lighting/SKILL.md",
+      "computedHash": "17f96bd58b0d8c872446086c0bfd0fa7994c9d589569acdf0b155204956dae4f"
     },
     "write-swift": {
       "source": "emilkowalski/skills",
