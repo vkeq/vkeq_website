@@ -50,7 +50,7 @@ export function covers(thing, hero, eye) {
   const along = ((thing.x - hero.x) * ex + (thing.z - hero.z) * ez) / far; // how far from the hero, towards the camera
   const aside = Math.abs((thing.x - hero.x) * ez - (thing.z - hero.z) * ex) / far;
   if (along < 0.1) return false;
-  if (along > 2 && aside < (far - along) * 0.5 + thing.r) return true; // in the foreground
+  if (thing.h > 1.3 && along > 2 && aside < (far - along) * 0.5 + thing.r) return true; // tall, in the foreground
   return aside < thing.r + 0.4 && thing.h > 0.15 + (along * eye.y) / far; // the line of sight to the feet passes under its top
 }
 

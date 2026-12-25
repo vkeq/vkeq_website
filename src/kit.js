@@ -51,7 +51,7 @@ const COLOURS = [
   ['#ecb56a', '#b8743a', '#6a3a2e'],
   ['#b478e0', '#7440b0', '#3c2270'],
   ...Array(8), // 40..47 are the garden's, see rooms/shrine.js
-  ['#fffbe8', '#ecdcc0', '#b89a90'], // 48 paper
+  ['#efe2c8', '#d8c3a2', '#a08078'], // 48 paper
   ['#4a4870', '#26243f', '#100e22'], // 49 screens and other machines
   ['#ffffff', '#8af0ff', '#2a9cf0', '#2440b8', '#1c2078'], // 50 crystal: cyan, 51 violet, 52 pink
   ['#ffffff', '#e0b8ff', '#9a58ff', '#5424c0', '#2c1470'],

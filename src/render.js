@@ -24,6 +24,7 @@ const CELLS = [MAP_W + MARGIN * 2, MAP_H + MARGIN * 2];
 // How much each slot is sunk, in tiles. A thing says its slot with the third number of `pal`; slot 0 never moves.
 export const drops = { value: new Float32Array(SLOTS) };
 export const time = { value: 0 };
+export const heroSpot = { value: new THREE.Vector3() }; // the middle of the hero, for the lights that must not cover him
 
 export const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
 
@@ -389,6 +390,7 @@ export function createEngine(canvas) {
     scene.background = null;
     renderer.setClearColor(0, 0);
 
+    heroSpot.value.set(hero.x, hero.y + 0.6, hero.z);
     movingCamera.position.copy(hero).addScaledVector(moonWay, 12);
     movingCamera.lookAt(hero);
     castShadows(scene, moving, movingCamera, u.heroAt.value);

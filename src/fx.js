@@ -1,13 +1,19 @@
 import * as THREE from 'three';
-import { LAYER, drops, time } from './render.js';
+import { LAYER, drops, heroSpot, time } from './render.js';
 
 // Lights you can see. All of them move in the shader, so they cost nothing to the processor,
 // and all of them sink with the wall they hang on (`slot`, see cutaway.js).
 
 const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
 const SINK = `uniform float drops[${drops.value.length}]; uniform float time;\n`;
+// Light in the air gets thinner between the hero and the camera, so he is always the clearest shape
+const CLEAR = `uniform vec3 hero;
+  float clear(vec3 w) {
+    vec3 way = cameraPosition - hero, d = w - hero;
+    return mix(.12, 1., smoothstep(.45, 1.5, length(d - way * clamp(dot(d, way) / max(dot(way, way), 1e-3), 0., 1.))));
+  }\n`;
 const make = (vertexShader, fragmentShader, blending = THREE.AdditiveBlending, extra = {}) =>
-  new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { drops, time }, vertexShader: SINK + vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader, ...extra });
+  new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { drops, time, hero: heroSpot }, vertexShader: SINK + vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader, ...extra });
 
 // Squares that always look at the camera: `at` = place and size, `tint` = colour and slot, `seed` = so they do not move together
 const BOARD = `
@@ -61,19 +67,19 @@ const SPARK_AT = `
 const SPARK = 'in vec3 c; void main(){ o = vec4(c, 1.); }';
 // Light that rises from something: a cone without ends, bright below
 const BEAM_AT = `
-  attribute vec4 at, tint; attribute vec3 size; out vec2 u; out vec3 c; out float s, side;
+  attribute vec4 at, tint; attribute vec3 size; out vec2 u; out vec3 c, w; out float s, side;
   void main() {
     float up = position.y; vec3 p = vec3(at.x, at.y - drops[int(tint.w + .5)], at.z);
     vec3 round = vec3(position.x, 0., position.z);
     p += round * mix(size.x, size.y, up) + vec3(0., up * size.z, 0.);
-    c = tint.rgb * at.w; u = vec2(atan(round.z, round.x), up); s = at.x + at.z;
+    w = p; c = tint.rgb * at.w; u = vec2(atan(round.z, round.x), up); s = at.x + at.z;
     side = abs(dot(round, normalize(vec3(cameraPosition.x - at.x, 0., cameraPosition.z - at.z) + 1e-4)));
     gl_Position = at.w > .01 ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(0., 0., -9., 1.);
   }`;
-const BEAM = `in vec2 u; in vec3 c; in float s, side; uniform float time;
+const BEAM = `${CLEAR}in vec2 u; in vec3 c, w; in float s, side; uniform float time;
   void main() {
     float rays = .55 + .45 * sin(u.x * 9. + s + time * .7) * sin(u.x * 5. - time * .4);
-    float d = (1. - u.y) * (1. - u.y) * smoothstep(0., .5, side) * rays;
+    float d = (1. - u.y) * (1. - u.y) * smoothstep(0., .5, side) * rays * clear(w);
     o = vec4(c * floor(d * 5. + bayer(ivec2(gl_FragCoord.xy)) * .9) / 5., 1.);
   }`;
 
@@ -155,8 +161,8 @@ export class Glows {
         new THREE.Mesh(
           g,
           make(
-            'attribute vec4 tint; out vec2 u; out vec3 c; void main(){ u = uv; float d = drops[int(tint.w + .5)]; c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-            'in vec2 u; in vec3 c; void main(){ float d = (1. - u.x) * (1. - u.x * .4) * smoothstep(0., .2, u.y) * smoothstep(1., .8, u.y); o = vec4(c * floor(d * 6. + bayer(ivec2(gl_FragCoord.xy))) / 6., 1.); }',
+            'attribute vec4 tint; out vec2 u; out vec3 c, w; void main(){ u = uv; w = position; float d = drops[int(tint.w + .5)]; c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+            CLEAR + 'in vec2 u; in vec3 c, w; void main(){ float d = (1. - u.x) * (1. - u.x * .4) * smoothstep(0., .2, u.y) * smoothstep(1., .8, u.y) * clear(w); o = vec4(c * floor(d * 6. + bayer(ivec2(gl_FragCoord.xy))) / 6., 1.); }',
             THREE.AdditiveBlending,
             { side: THREE.DoubleSide },
           ),
