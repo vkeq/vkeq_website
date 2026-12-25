@@ -40,7 +40,14 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # sito statico in dist/
 npm run check    # memoria del browser e testi legali nelle due lingue
+npm run icons    # logo in pixel: favicon.svg, favicon.ico, apple-touch-icon.png e icon-512.png in public/
+npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm run dev acceso)
 ```
+
+Il logo è disegnato in due mappe di pixel, 16x16 e 32x32, in `scripts/icons.mjs`: si cambia lì, poi si rilanciano
+`npm run icons` e `npm run banner`.
+Titolo e descrizione delle anteprime (Discord, Telegram, X...) sono nei tag in cima a `index.html`. L'immagine viene letta
+da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia dominio.
 
 Con `npm run dev` acceso, `npm run qa:legal`, `qa:devices` e `qa:worst` provano il sito vero su computer, telefono e
 tablet e lasciano le foto in `qa-shots/`.

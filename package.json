@@ -9,6 +9,8 @@
     "preview": "vite preview --host",
     "build:single": "node scripts/build-single.mjs",
     "check": "node scripts/check.mjs",
+    "icons": "node scripts/icons.mjs",
+    "banner": "node scripts/banner.cjs",
     "readme:images": "node scripts/readme/map.cjs && node scripts/readme/shots.cjs",
     "qa:legal": "node scripts/qa/legal.cjs qa-shots",
     "qa:devices": "node scripts/qa/devices.cjs qa-shots",
