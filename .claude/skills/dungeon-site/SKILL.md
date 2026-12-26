@@ -53,7 +53,11 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `turned`, `tube`, `clump` (shapes.js), `sculpt` (sculpt.js) or `frozen` (the hero as a statue); a name is used once in the whole dungeon.
   Register interactables with `ctx.item({ id, x, z, radius, prompt: () => T('prompts.x'), hitBox: [x,y,z,w,h,d], sound: 'sfxName', action })`.
   Call `ctx.solid(x, z, halfWidth, halfDepth)` for what a prop occupies.
-- `src/facts.js` – market anecdotes (EN/IT) by category; objects open them with `actions.fact('gold' | 'oil' | 'futures' | 'books' | 'trading')`.
+- `src/facts.js` – market anecdotes (EN/IT) by category; objects open them with `actions.fact('gold' | 'oil' | 'futures' | 'books')`, the PC has its own page for them.
+- `src/pc.js` + `pc.css` + `src/tape.js` – the trading PC: the game "Read the tape", the setup (from `bio.facts`), the anecdotes. Loaded by `actions.pc`
+  when somebody uses it. tape.js has no DOM: `createScene(seed)` gives trades, waiting orders, price, answer and place of the sign; `WORDS` the texts
+  in both languages. Every number is invented: no market, no money, no promise. `npm run check` reads 300 scenes with the definitions only, and fails
+  if a short cut (more volume, last move, their opposite) becomes a good reader. A new kind of scene needs its script, its two lines and its definition there.
 - `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars they are
   found by name, `logo-<id>`, and `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
 - `src/audio.js` + `scripts/sounds.mjs` – real recordings in six packs, `public/sounds/<name>.bin`: one for the hero and the interface, one for

@@ -206,7 +206,7 @@ function desk(ctx) {
   scene.add(light);
   ctx.solid(x, z, 1.05, 0.44);
   ctx.solid(x + 0.08, z + 0.86, 0.27);
-  ctx.item({ id: 'pc', x, z: 22.4, radius: 1.9, prompt: () => T('prompts.pc'), hitBox: [x, 0.8, z, 2.1, 1.1, 1.2], sound: 'pc', action: () => actions.fact('trading') });
+  ctx.item({ id: 'pc', x, z: 22.4, radius: 1.9, prompt: () => T('prompts.pc'), hitBox: [x, 0.8, z, 2.1, 1.1, 1.2], sound: 'wake', action: actions.pc });
 }
 
 // ------------------------------------------------ a globe that turns under the window

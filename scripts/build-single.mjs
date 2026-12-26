@@ -3,7 +3,7 @@ import { build } from 'vite';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const root = process.cwd(), out = process.argv[2] || root + '/dist-single';
 const outDir = out + '/single-dist';
-await build({ root, configFile: false, logLevel: 'error', build: { outDir, emptyOutDir: true, modulePreload: false, assetsInlineLimit: 100000000, rollupOptions: { input: root + '/index.html' } } });
+await build({ root, configFile: false, logLevel: 'error', build: { outDir, emptyOutDir: true, modulePreload: false, assetsInlineLimit: 100000000, rollupOptions: { input: root + '/index.html', output: { codeSplitting: false } } } });
 const html = readFileSync(outDir + '/index.html', 'utf8');
 const assets = readdirSync(outDir + '/assets');
 const sounds = readdirSync(root + '/public/sounds').filter((f) => f.endsWith('.bin')).map((f) => [f.slice(0, -4), readFileSync(root + '/public/sounds/' + f, 'base64')]);

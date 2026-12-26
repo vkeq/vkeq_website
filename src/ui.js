@@ -18,7 +18,7 @@ const logoHTML = (s, cls) => {
 };
 
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // ---------------- Panels ----------------
 let onCloseCb = null;
@@ -30,7 +30,7 @@ export function isPanelOpen() {
 }
 
 /** `skin`: 'paper' for what is written, 'screen' for the PC, 'stone' for the rest. Their colours are at "Panel" in style.css. */
-function openPanel(title, html, { onClose, wide = false, icon, skin = 'stone', accent = '', after } = {}) {
+export function openPanel(title, html, { onClose, wide = false, icon, skin = 'stone', accent = '', after } = {}) {
   const p = $('#panel');
   const box = p.querySelector('.panel-box');
   if (p.hidden) lastFocus = document.activeElement;
@@ -53,7 +53,7 @@ function openPanel(title, html, { onClose, wide = false, icon, skin = 'stone', a
 }
 
 // Wrap a panel renderer so it re-renders itself on language change.
-function panel(render) {
+export function panel(render) {
   return (...args) => {
     rerender = () => render(...args);
     render(...args);
@@ -105,7 +105,7 @@ export function initPanel() {
 // The sheet follows the finger 1:1, the backdrop fades with it, and on release it either
 // leaves (dragged past 30% of its height, at most 140px, or flicked down) or snaps back fast.
 const SHEET_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'; // steep start, gentle settle (iOS sheet curve)
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function initSheetSwipe() {
   const p = $('#panel');
   const box = p.querySelector('.panel-box');

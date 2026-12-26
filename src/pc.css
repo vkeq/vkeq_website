@@ -1,0 +1,301 @@
+/* The trading PC (pc.js). The skin of its panel, 'screen', is in style.css */
+
+#panel:has(.pc-pages) {
+  grid-template-rows: minmax(0, 1fr); /* what is too long scrolls inside, the panel never leaves the screen */
+}
+/* the three pages are as tall: the tabs stay under the finger */
+.panel-box:has(.pc-pages) {
+  height: min(92dvh, 820px);
+  max-height: none;
+}
+#panel-body:has(.pc-pages) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.pc-pages {
+  position: static; /* a round never scrolls */
+  background: none;
+}
+/* small to the eye, a finger has 44px */
+html .pc-pages .btn-row {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 10px;
+  font-size: inherit;
+  color: var(--ink);
+}
+.pc-pages .btn-row::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}
+.tape {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+#panel-body .tape p {
+  margin: 0;
+}
+/* the picture takes the height that is left */
+.glass {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 146px;
+  overflow: hidden;
+  background: #081226;
+  outline: 2px solid var(--edge);
+}
+.glass canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+/* the picture in numbers, for a screen reader */
+#tape-facts {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(9px, 3.4vw, 16px);
+  padding-top: 8px;
+  font-size: clamp(13px, 3.7vw, 15px);
+  line-height: 20px;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend img {
+  height: 18px;
+  margin: 0 1px;
+  image-rendering: pixelated;
+}
+.legend i {
+  width: 16px;
+  height: 8px;
+  background: #456fa6;
+}
+/* as tall for the question as for the longest explanation: nothing moves when it changes */
+.said {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 120px;
+  padding-top: 6px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
+.said .big-line {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  color: var(--accent);
+}
+.keys {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+}
+.keys .btn-row {
+  height: 48px;
+  margin: 0;
+  white-space: nowrap;
+}
+.keys [data-side] {
+  flex: 1 1 auto;
+  padding: 4px;
+  line-height: 18px;
+  white-space: normal;
+  color: var(--ink);
+}
+.keys [data-side='buyers'] {
+  color: #5cf0a0;
+}
+.keys [data-side='sellers'] {
+  color: #ff7a8a;
+}
+.invented {
+  padding-top: 10px;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+/* the setup: one line for each thing */
+.setup {
+  flex: 1;
+  display: grid;
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.setup div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 14px;
+  background: var(--cell);
+  border: 2px solid var(--edge);
+}
+.setup dt {
+  color: var(--muted);
+}
+.setup dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.setup span {
+  padding: 1px 8px;
+  background: var(--panel-2);
+}
+
+/* an anecdote, alone on the screen */
+.glass.fact {
+  display: grid;
+  place-content: center;
+  padding: 24px;
+}
+#panel-body .glass.fact p {
+  max-width: 44ch;
+  font-size: 22px;
+  text-wrap: pretty;
+}
+#fact-next {
+  height: 48px;
+  flex: none;
+}
+
+html[data-device='phone'][data-orient='portrait'] .panel-box:has(.pc-pages) {
+  height: min(100%, 660px);
+  max-height: none;
+}
+html[data-device='phone'][data-orient='portrait'] #panel-body:has(.pc-pages) {
+  padding-top: 8px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+html[data-device='phone'] .said {
+  min-height: 118px;
+  font-size: 16px;
+  line-height: 20px;
+}
+html[data-device='phone'] .said .big-line {
+  font-size: 19px;
+}
+/* a small phone: all of a round in sight */
+@media (max-height: 600px) {
+  html[data-device='phone'][data-orient='portrait'] .panel-box:has(.pc-pages) .panel-head {
+    padding: 14px 14px 8px;
+  }
+  html[data-device='phone'] .said {
+    min-height: 108px;
+    font-size: 15px;
+    line-height: 19px;
+  }
+  .keys {
+    padding-top: 6px;
+  }
+  .invented {
+    padding-top: 6px;
+  }
+}
+
+/* a phone held sideways: the picture on the left, the words and the keys beside it, the pages in the head */
+html[data-device='phone'][data-orient='landscape'] .panel-box:has(.pc-pages) {
+  position: relative;
+  width: min(780px, 100%);
+  height: calc(100dvh - 16px);
+  max-height: none;
+}
+html[data-device='phone'][data-orient='landscape'] .panel-box:has(.pc-pages) .panel-head {
+  padding: 2px 14px 8px;
+}
+html[data-device='phone'][data-orient='landscape'] #panel-body:has(.pc-pages) {
+  padding: 8px 16px;
+}
+html[data-device='phone'][data-orient='landscape'] .panel-box:has(.pc-pages) h2 {
+  padding-right: 290px;
+}
+html[data-device='phone'][data-orient='landscape'] .pc-pages {
+  position: absolute;
+  top: 3px;
+  right: 60px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  font-size: 15px;
+}
+html[data-device='phone'][data-orient='landscape'] .tape {
+  display: grid;
+  grid-template: 1fr auto auto / minmax(0, 1fr) minmax(0, 290px);
+  gap: 0 16px;
+}
+html[data-device='phone'][data-orient='landscape'] .legend {
+  gap: 0 12px;
+  padding-top: 4px;
+  font-size: 14px;
+}
+html[data-device='phone'][data-orient='landscape'] .invented {
+  grid-area: 3 / 1;
+  padding: 0;
+}
+html[data-device='phone'][data-orient='landscape'] .said {
+  grid-area: 1 / 2;
+  min-height: 0;
+  font-size: 15px;
+  line-height: 19px;
+}
+html[data-device='phone'][data-orient='landscape'] .keys {
+  grid-area: 2 / 2 / 4;
+  padding: 0;
+  font-size: 15px;
+}
+
+/* a wide screen: the picture has all the height and larger pixels, the words and the keys stand beside it */
+@media (min-width: 900px) and (min-height: 500px) {
+  #panel .panel-box:has(.pc-pages) {
+    width: min(940px, 100%);
+    height: min(92dvh, 640px);
+  }
+  .tape {
+    display: grid;
+    grid-template: auto 1fr auto auto / minmax(0, 1fr) 280px;
+    column-gap: 20px;
+  }
+  .tape .glass {
+    grid-row: 1 / 5;
+  }
+  .legend {
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+  .said {
+    min-height: 0; /* here the words take nothing from the picture */
+  }
+  .keys {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .keys [data-side] {
+    flex: none;
+  }
+}

@@ -156,6 +156,14 @@ async function boot() {
     allSocials: after(250, UI.showAllSocials),
     fact: (cat) => UI.showFact(cat, () => sfx[FACT_SOUND[cat]]?.()),
     verse: after(250, () => UI.showVerse(verse(), verse)),
+    // the game on the PC is loaded when somebody uses it; without a connection the PC tells an anecdote, like the shelves
+    pc() {
+      const load = import('./pc.js').then(({ showPC }) => () => showPC(sfx), () => () => actions.fact('trading'));
+      after(250, async () => {
+        const show = await load;
+        if (nearest?.id === 'pc' && !UI.isPanelOpen()) show(); // not if it took long and the visitor went elsewhere
+      })();
+    },
     // the golden katana: taken, or put back
     gild(on) {
       action.gild(on);

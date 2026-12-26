@@ -67,7 +67,9 @@ each one a gateway to the keeper's world beyond the dungeon.
 - **The minimap** (top right) fills in as you explore: a dotted room with a question mark is still to be found. Your own pixel face
   (an arrow on a phone) shows where you are, and a beam where you are looking.
 - **Glowing objects** open panels: the book (about me), the chest (performance), the portal and altars (socials).
-  The big barrels, the stacked crates, the gold, the shelves and the PC tell a different market anecdote every time.
+  The big barrels, the stacked crates, the gold and the shelves tell a different market anecdote every time.
+- **Read the tape** on the PC of the library: twenty seconds of invented trades scroll by, and you say who is in control, the buyers,
+  the sellers, or that it is not clear. Then the tape goes back and shows where the sign was. Invented data, not advice.
 - **Pixel flags** (top right) switch between English and Italian. Two small buttons toggle music and sound effects.
 - **Every screen gets its own layout.** The dungeon detects a phone, a tablet or a computer: phones get a joystick that
   comes under the thumb, small keys and panels that slide up from the bottom (drag them down to close); tablets get roomier controls; computers keep

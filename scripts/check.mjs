@@ -1,5 +1,5 @@
 // npm run check : what the browser may remember, the two languages of the legal texts, the camera and what it hides,
-// the hero and the katana, the creatures, the secret garden, the verses, the panels, the sounds (no browser needed)
+// the hero and the katana, the creatures, the secret garden, the verses, the panels, the sounds, the tape on the PC (no browser needed)
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Matrix4, Vector3 } from 'three';
@@ -18,6 +18,7 @@ import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { createPlayer } from '../src/player.js';
 import { createTrial, pixelSize } from '../src/render.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
+import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
 import { VERSES, createDeck } from '../src/verses.js';
 import { WICKS } from '../src/world.js';
 
@@ -337,5 +338,85 @@ for (const [x, y, z] of WICKS) {
 // the marks on the ring of the portal: a row with a letter too many would bend them
 const marks = readFileSync('src/rooms/portals.js', 'utf8').match(/MARKS = `\n([^`]+)`/)[1].split('\n');
 assert.ok(marks.length === 9 && marks.every((row) => /^([.\-+#]{8} ){4}[.\-+#]{8}$/.test(row)), 'five marks of 8 x 9');
+
+// "Read the tape". A reader who knows only what the words mean, and not how the scenes are made, finds the answer of every scene.
+const scenes = Array.from({ length: 300 }, (_, seed) => createScene(seed));
+const size = (trades) => trades.reduce((sum, x) => sum + x.size, 0);
+/** Do the buyers win? With d = -1 the scene is upside down, and the question is: do the sellers win? */
+function wins({ trades, path, orders }, d) {
+  const up = (row, top) => (d > 0 ? row : top - row);
+  const seen = trades.filter((x) => x.t < STOP).map((x) => ({ ...x, row: up(x.row, ROWS - 1), buyer: x.side * d > 0 }));
+  const price = path.filter((x) => x.t < STOP).map((x) => ({ t: x.t, row: up(x.row, ROWS - 2) })); // the highest row where buyers wait
+  const waited = (row) => Math.max(...orders.filter((x) => x.t < STOP && up(x.row, ROWS - 1) === row).map((x) => x.size));
+  const at = (row, buyer, from = 0, to = STOP) => seen.filter((x) => x.row === row && x.buyer === buyer && x.t > from && x.t <= to);
+  const holds = (row, from) => price.every((x) => x.t <= from || x.row >= row);
+  const rows = [...Array(ROWS).keys()];
+
+  // absorption: sellers hit a row again and again, for far more than ever waited there, and the price does not go below it
+  const absorbed = rows.some((row) => {
+    const hits = at(row, false);
+    return hits.length > 6 && size(hits) > 3 * waited(row) && holds(row, hits[0].t);
+  });
+
+  // exhaustion: from its top the price goes down, each step with fewer and smaller sellers; then they stop, and buyers arrive
+  const top = price.findLast((x) => x.row === Math.max(...price.map((y) => y.row)));
+  const lows = price.filter((x, i) => x.t > top.t && price.slice(0, i).every((y) => y.t < top.t || y.row > x.row));
+  const [a, b, c] = lows.map((x, i) => at(x.row + 1, false, lows[i - 1]?.t ?? top.t, x.t)).slice(-3);
+  const after = seen.filter((x) => x.t > lows.at(-1)?.t);
+  const tired = !!c && a.length > b.length && b.length > c.length && size(a) > size(b) && size(b) > size(c) && size(c) * 3 <= size(a)
+    && size(after.filter((x) => !x.buyer)) < 2 && size(after.filter((x) => x.buyer)) > 3;
+
+  // a real break: a row holds twice, then buyers take all that waits there and pay two rows more; the price comes back on it, and stays up
+  const broken = rows.some((row) => {
+    const held = price.filter((x, i) => price[i - 1]?.row === row - 1 && x.row === row - 2 && at(row, true, price[i - 1].t, x.t).length);
+    const through = price.find((x, i) => x.row === row && price[i - 1]?.row === row - 1);
+    const back = through && price.find((x) => x.t > through.t && x.row === row);
+    return !!back && held.length > 1 && held[1].t < through.t && size(at(row, true, held.at(-1).t, through.t)) > 12
+      && [1, 2].every((n) => at(row + n, true, through.t).length) && at(row, false, back.t).length > 0 && holds(row, through.t);
+  });
+  return [absorbed && 'absorption', tired && 'exhaustion', broken && 'breakout'].filter(Boolean);
+}
+scenes.forEach((s, seed) => {
+  const read = { buyers: wins(s, 1), sellers: wins(s, -1) };
+  assert.deepEqual(read, { buyers: [], sellers: [], ...(s.winner !== 'none' && { [s.winner]: [s.kind] }) }, `the scene ${seed} is not what it says`);
+  assert.ok(s.trades.every((x, i) => x.row > 0 && x.row < ROWS - 1 && x.size > 0 && x.size < 6 && x.t > (s.trades[i - 1]?.t ?? 0) && x.t < END), `trades out of the picture: ${seed}`);
+  assert.ok(s.path.every((x) => x.row > 0 && x.row < ROWS - 2) && s.orders.every((x) => x.size >= 0 && x.size < 16), `price or orders out of the picture: ${seed}`);
+  const { from, to, low, high, level } = s.sign;
+  assert.ok(from > 2 && from < to && to < STOP && low > 0 && high < ROWS - 1 && [low, high].includes(level), `the sign of ${seed}`);
+  assert.equal(size(s.trades), tell(s, END).reduce((sum, x) => sum + x.bought + x.sold, 0), 'the picture in numbers tells every trade');
+  for (const w of Object.values(WORDS)) {
+    const lines = w.why[s.kind][s.winner](signOf(s));
+    assert.ok(lines.length === 2 && lines.every((x) => x.length < 95 && !/undefined|NaN|·/.test(x)), lines.join());
+  }
+});
+assert.notDeepEqual(scenes[0], scenes[1]);
+assert.deepEqual(createScene(7), scenes[7], 'the same seed, the same scene');
+// all of them come up, and no short cut is a good reader: neither who trades more, nor where the price goes, nor their opposite
+const share = (test) => scenes.filter(test).length / scenes.length;
+for (const kind of KINDS) assert.ok(Math.abs(share((s) => s.kind === kind) - 0.25) < 0.08, kind);
+assert.ok(Math.abs(share((s) => s.winner === 'buyers') - share((s) => s.winner === 'sellers')) < 0.12, 'as many for each side');
+const [seen, line] = [(s, from = 0) => s.trades.filter((x) => x.t > from && x.t < STOP), (s) => s.path.filter((x) => x.t < STOP).map((x) => x.row)];
+const more = (trades) => trades.reduce((sum, x) => sum + x.size * x.side, 0);
+const shortCuts = {
+  'who trades more': (s) => more(seen(s)),
+  'who trades more in the last seconds': (s) => more(seen(s, STOP - 6)),
+  'who trades more often': (s) => seen(s).reduce((sum, x) => sum + x.side, 0),
+  'the largest trades': (s) => more(seen(s).filter((x) => x.size === Math.max(...seen(s).map((y) => y.size)))),
+  'the last trade': (s) => seen(s).at(-1).side,
+  'the last move': (s) => line(s).at(-1) - line(s).at(-2),
+  'where the price went': (s) => line(s).at(-1) - line(s)[0],
+  'where the price is': (s) => line(s).at(-1) - (ROWS - 2) / 2,
+};
+for (const [name, rule] of Object.entries(shortCuts))
+  for (const d of [1, -1]) assert.ok(share((s) => s.winner === ({ 1: 'buyers', '-1': 'sellers' }[Math.sign(rule(s) * d)] ?? 'none')) < 0.6, `${name} ${d}`);
+// after the answer the tape goes back to the sign, and then only forward, to the end
+for (const left of [1, STOP]) {
+  const times = Array.from({ length: 80 }, (_, i) => replay(left, scenes[0].sign, i / 10));
+  assert.ok(times[0] === left && times.at(-1) === END && times.slice(5).every((x, i, all) => !i || x >= all[i - 1]));
+  near(times[5], scenes[0].sign.from, 'half a second to go back');
+}
+// both languages have the same words
+const shape = (w) => JSON.stringify(w, (_, v) => (typeof v === 'function' ? 'f' : typeof v === 'string' ? 's' : v));
+assert.equal(shape(WORDS.en), shape(WORDS.it));
 
 console.log('check ok');

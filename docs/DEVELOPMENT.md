@@ -6,7 +6,7 @@ muove un piccolo eroe incappucciato tra le stanze. Ogni stanza mostra un pezzo d
 | Stanza | Oggetto | Contenuto |
 | --- | --- | --- |
 | Sala d'Ingresso | Bacheca, barili, casse | Benvenuto + comandi, aneddoti su petrolio e futures |
-| Biblioteca | Leggio, scaffali, PC | Chi sono, citazioni di trading, aneddoti sui mercati |
+| Biblioteca | Leggio, scaffali, PC | Chi sono, citazioni di trading; sul PC il gioco "Leggi il nastro", il setup e aneddoti sui mercati |
 | Sala del Tesoro | Forziere, oro | Statistiche, equity curve, payout, aneddoti sull'oro |
 | Sala dei Portali | Portale, loghi 3D | Link ai social |
 | Giardino segreto | Katana d'oro, libro | Dietro un muro della Sala del Tesoro: tre colpi di katana per aprirlo. Il libro mostra ogni volta un'altra frase della Bibbia |
@@ -40,7 +40,7 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # sito statico in dist/
-npm run check    # mappa, telecamera, katana, frasi, pannelli, suoni, memoria del browser e testi legali nelle due lingue
+npm run check    # mappa, telecamera, katana, frasi, pannelli, suoni, nastro del PC, memoria del browser e testi legali nelle due lingue
 npm run icons    # logo in pixel: favicon.svg, favicon.ico, apple-touch-icon.png e icon-512.png in public/
 npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm run dev acceso)
 ```
@@ -57,6 +57,10 @@ I suoni sono registrazioni vere, in sei pacchetti in `public/sounds/`: `scripts/
 scrive in `LICENSE.txt` autore, pagina e licenza di ognuna. Volume, eco e distanza si cambiano nelle tabelle di `src/audio.js`.
 
 Le frasi della Bibbia sono in `src/verses.js`, nelle due lingue: per aggiungerne una basta una riga in più.
+
+Il gioco del PC, "Leggi il nastro", inventa ogni volta una scena: le quattro situazioni (assorbimento, esaurimento, rottura vera, niente da leggere)
+e tutti i testi, spiegazioni comprese, sono in `src/tape.js`; il disegno e i pulsanti in `src/pc.js`. I mercati, la sessione e la regola della pagina
+Setup arrivano da `src/content.json`: si cambiano dal pannello admin.
 
 ## Pubblicazione (GitHub Pages)
 
