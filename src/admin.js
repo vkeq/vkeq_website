@@ -246,7 +246,7 @@ function summaries() {
   if (em) em.textContent = `${p.payouts.length} · ${money(total)}`;
 }
 const money = (n) =>
-  (Number(n) || 0).toLocaleString('it-IT', { style: 'currency', currency: state.currency || 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+  (Number(n) || 0).toLocaleString('it-IT', { style: 'currency', currency: state.currency || 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0, useGrouping: true });
 $('#a-main').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
