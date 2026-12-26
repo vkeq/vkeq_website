@@ -24,7 +24,7 @@ const CELLS = [MAP_W + MARGIN * 2, MAP_H + MARGIN * 2];
 // How much each slot is sunk, in tiles. A thing says its slot with the third number of `pal`; slot 0 never moves.
 export const drops = { value: new Float32Array(SLOTS) };
 export const time = { value: 0 };
-export const heroSpot = { value: new THREE.Vector3() }; // the middle of the hero, for the lights that must not cover him
+export const heroSpot = { value: new THREE.Vector3() }; // the middle of the hero, for his shadow and for the lights that must not cover him
 
 export const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
 
@@ -69,9 +69,9 @@ const SOLID_VERTEX = `
     gl_Position = projectionMatrix * v;
   }`;
 const SOLID_FRAGMENT = `
-  layout(location = 0) out highp vec4 gColour; // colour, then how much the thing is sunk (8 more if it is metal) or -1 if it shines by itself
+  layout(location = 0) out highp vec4 gColour; // colour, then how much the thing is sunk (8 more if it is metal, 16 more if it is the hero) or -1 if it shines by itself
   layout(location = 1) out highp vec4 gShape; // the way it faces (2 numbers), then the distance split in two so that half floats are enough
-  uniform vec3 paint; uniform sampler2D map; uniform float shine, grain;
+  uniform vec3 paint; uniform sampler2D map; uniform float shine, grain, hero;
   varying vec3 vFace, vAt, vTint; varying vec2 vUv; varying float vDeep, vDrop;
   float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   void main() {
@@ -88,19 +88,19 @@ const SOLID_FRAGMENT = `
       float g = hash(cell) * .6 + hash(floor(cell / 3.) + 7.) * .4;
       c *= 1. + (floor(g * 4.) / 3. - .5) * grain;
     }
-    gColour = vec4(min(c, 6.), own > 0. ? -1. : vDrop + metal);
+    gColour = vec4(min(c, 6.), own > 0. ? -1. : vDrop + metal + hero * 16.);
     n /= abs(n.x) + abs(n.y) + abs(n.z);
     vec2 o = n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
     float near = floor(vDeep * 32.) / 32.;
     gShape = vec4(o, near, vDeep - near);
   }`;
 
-/** A material for solid things. `paint` is a THREE.Color kept by reference: change it and the thing changes. */
-export function solid({ paint = new THREE.Color(1, 1, 1), map = null, palette = false, shine = 0, grain = 0, side = THREE.FrontSide, vertexColors = false } = {}) {
+/** A material for solid things. `paint` is a THREE.Color kept by reference: change it and the thing changes. `hero: 1` gives the line of moonlight. */
+export function solid({ paint = new THREE.Color(1, 1, 1), map = null, palette = false, shine = 0, grain = 0, hero = 0, side = THREE.FrontSide, vertexColors = false } = {}) {
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: palette ? { PALETTE: 1 } : map ? { PICTURE: 1 } : {},
-    uniforms: { drops, paint: { value: paint }, map: { value: map }, shine: { value: shine }, grain: { value: grain } },
+    uniforms: { drops, paint: { value: paint }, map: { value: map }, shine: { value: shine }, grain: { value: grain }, hero: { value: hero } },
     vertexShader: SOLID_VERTEX,
     fragmentShader: SOLID_FRAGMENT,
     side,
@@ -152,7 +152,7 @@ const pass = (fragmentShader, uniforms) =>
 const LIGHT = `
   uniform sampler2D tColour, tShape, tCells; uniform highp sampler2DShadow tMoon, tHero;
   uniform vec2 size, lens; uniform mat4 back, moonAt, heroAt; uniform vec3 moonWay, moon, above, below, haze; uniform int samples;
-  uniform vec4 lampAt[${LIGHTS}]; uniform vec3 lamp[${LIGHTS}]; uniform vec4 ownAt; uniform vec3 own;
+  uniform vec4 lampAt[${LIGHTS}]; uniform vec3 lamp[${LIGHTS}]; uniform vec4 ownAt; uniform vec3 own, heroSpot;
   const float BANDS = 4.34, DITHER = .16;
 
   vec3 faceOf(vec2 o) { vec3 n = vec3(o, 1. - abs(o.x) - abs(o.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); return normalize(n); }
@@ -191,6 +191,7 @@ const LIGHT = `
     vec4 a = texelFetch(tColour, p, 0), s = texelFetch(tShape, p, 0);
     float deep = s.z + s.w;
     if (deep <= 0.) { o = vec4(night(p), 1.); return; }
+    bool hero = a.a > 12.; if (hero) a.a -= 16.;
     vec3 n = faceOf(s.xy), P = placeOf(p, deep), c = a.rgb;
     float px = deep * lens.y * 2. / size.y; // size of a pixel at that distance
 
@@ -228,6 +229,7 @@ const LIGHT = `
         vec4 ids = texelFetch(tCells, ivec2(cell.x, cell.y + k * ${CELLS[1]}), 0) * 255. + .5;
         for (int j = 0; j < 4; j++) { int i = int(ids[j]); if (i > 0) L += shine(lampAt[i - 1], lamp[i - 1], W, N); }
       }
+      if (!hero && W.y < .2) { vec2 v = W.xz - heroSpot.xz; L *= 1. - .3 * max(0., 1. - dot(v, v) * 5.); } // the soft shadow under his feet
       L = min(L, 8.);
       float m = max(L.r, max(L.g, L.b));
       L *= mix(ao, 1., clamp(m - 1.2, 0., .5)); // bright places keep their light in the corners
@@ -236,6 +238,11 @@ const LIGHT = `
       c *= L * b * b / m;
       c *= 1. + .45 * crease * smoothstep(.12, .6, m); c *= 1. - .38 * dent * (1. - crease);
       if (metal > 0.) { float k = max(glint.r, max(glint.g, glint.b)); c += (c + vec3(.1, .075, .03)) * floor(min(k * 1.2, 1.2) * 4. + bayer(p) * .7) / 4.; }
+      if (hero && edge < .5) { // the hero has a line of moonlight inside his outline, on the side of the moon
+        vec2 m = normalize((moonWay * mat3(back)).xy); float line = 0.;
+        for (int i = 0; i < 2; i++) { ivec2 q = p; q[i] += m[i] > 0. ? 2 : -2; vec4 t = texelFetch(tShape, clamp(q, ivec2(0), last), 0); float d = t.z + t.w; if (d <= 0. || d > deep + .25) line = 1.; }
+        c += vec3(.26, .32, .5) * line * clamp(dot(n.xy, m) * 1.4, 0., 1.);
+      }
     } else c *= 1. + .3 * crease;
     // what is cut away is "not here": the dark of the night lies on it, and of its outline only a thin light is left
     c = mix(c, c * .22 + haze * vec3(.1, .08, .16), gone);
@@ -306,7 +313,7 @@ export function createEngine(canvas) {
     tColour: null, tShape: null, tCells: cells, tMoon: null, tHero: null,
     size: new THREE.Vector2(), lens: new THREE.Vector2(), back: new THREE.Matrix4(), moonAt: new THREE.Matrix4(), heroAt: new THREE.Matrix4(),
     moonWay, moon: new THREE.Color('#b4c0ff').multiplyScalar(0.46), above: new THREE.Color('#7f8cff').multiplyScalar(0.16), below: new THREE.Color('#4a2f78').multiplyScalar(0.16), haze: new THREE.Color(),
-    samples: 16, lampAt: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 0, 0, 1)), lamp: Array.from({ length: LIGHTS }, () => new THREE.Color(0, 0, 0)), ownAt: new THREE.Vector4(0, 0, 0, 1), own: new THREE.Color(0, 0, 0),
+    samples: 16, lampAt: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 0, 0, 1)), lamp: Array.from({ length: LIGHTS }, () => new THREE.Color(0, 0, 0)), ownAt: new THREE.Vector4(0, 0, 0, 1), own: new THREE.Color(0, 0, 0), heroSpot: heroSpot.value,
   });
   const u = light.uniforms;
   const bright = pass(BRIGHT, { t: null });

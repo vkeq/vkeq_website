@@ -31,6 +31,8 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   floors, shining things), `mover` (hero, creatures: shadow every frame, only within 3 tiles of the hero), `effect` (transparent, made of light).
   `solid({...})` makes a material; Lambert/Basic ones are converted by `adopt(root)`: call it on anything added after the start.
   `engine.recast(scene)` draws the still shadows again when something still goes away. Bright colours (> 1) glow.
+  `solid({ hero: 1 })` is only for the hero and what he holds: a line of moonlight inside his outline, on the side of the moon. His soft
+  shadow is in the same pass (`heroSpot`).
   A lamp is a normal `PointLight` (at most `LIGHTS`, 8 per tile, placed once at the start: it cannot move, its intensity can change).
 - `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 205 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
   paints them. `new KitBatch(kit).add('barrel_large', x, y, z, { turn, lean, scale, slot, strips })`, then `world.put(batch)`: one draw call.
