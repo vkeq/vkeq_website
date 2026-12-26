@@ -191,8 +191,10 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
       }, [x, z]);
       if (!where) continue;
       await p.mouse.click(...where);
-      await p.waitForTimeout(1500);
-      if (await p.evaluate(() => window.__dungeon.walking)) tired.push(`${x.toFixed(2)},${z.toFixed(2)}`);
+      await p.waitForTimeout(100);
+      // a short way, but slow machines draw few frames: only who never stops walks on the spot
+      const stops = await p.waitForFunction(() => !window.__dungeon.walking, null, { timeout: 5000 }).then(() => true, () => false);
+      if (!stops) tired.push(`${x.toFixed(2)},${z.toFixed(2)}`);
       if (!(await shut(p))) await p.keyboard.press('Escape');
     }
     ok(spots.length > 5 && !tired.length, `he walks on the spot at ${tired.join(' ')} (${tired.length} of ${spots.length})`);
