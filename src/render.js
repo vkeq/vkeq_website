@@ -223,7 +223,7 @@ const LIGHT = `
       vec3 L = mix(below, above, N.y * .5 + .5);
       float sun = dot(N, moonWay);
       if (sun > 0.) { vec3 at = W + N * .03; float lit = min(shade(tMoon, moonAt, at), shade(tHero, heroAt, at)); L += moon * sun * lit; if (metal > 0.) glint += moon * lit * pow(max(dot(N, normalize(moonWay + eye + 1e-4)), 1e-3), 16.); }
-      L += shine(ownAt, own, W, N) * (1. - gone); // the lantern of the hero hangs on our side: near it a wall that is cut away would be the lightest thing
+      L += shine(ownAt, own, W, N) * (1. - gone) * (1. - smoothstep(2., 2.6, W.y)); // the lantern of the hero hangs on our side: near it a wall that is cut away, or the name over an arch, would be the lightest thing
       ivec2 cell = ivec2(floor(W.xz + .5)) + ${MARGIN};
       if (cell.x >= 0 && cell.y >= 0 && cell.x < ${CELLS[0]} && cell.y < ${CELLS[1]}) for (int k = 0; k < 2; k++) {
         vec4 ids = texelFetch(tCells, ivec2(cell.x, cell.y + k * ${CELLS[1]}), 0) * 255. + .5;

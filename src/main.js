@@ -227,6 +227,8 @@ async function boot() {
   onLangChange(labelTexts);
   const lv = new THREE.Vector3();
   let taken = []; // where buttons and minimap are: no label and no prompt goes there
+  const sign = $('#hint');
+  const onBoard = () => !sign.hidden && sign.dataset.hint === 'board';
   function updateLabels() {
     labelLayer.hidden = !started || photo.hideUI;
     if (!started) return;
@@ -245,6 +247,7 @@ async function boot() {
       let shown = lv.z < 1 && dist < LABEL_FAR;
       // the "press E" prompt replaces the label of the object you are standing at
       if (nearest && !UI.isPanelOpen() && Math.hypot(o.position.x - nearest.x, o.position.z - nearest.z) < 1.3) shown = false;
+      if (o.userData.label.key === 'labels.welcome' && onBoard()) shown = false; // the gold sign is over the board, in place of its name
       const [w, h] = labelSizes[i];
       const y = Math.round((-lv.y * 0.5 + 0.5) * window.innerHeight);
       const there = (lv.x * 0.5 + 0.5) * window.innerWidth;
@@ -393,8 +396,11 @@ async function boot() {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
-  // a button used with the mouse does not keep the space bar for itself
-  document.addEventListener('click', (e) => started && e.detail && e.target.closest('#hud button, #lang button')?.blur(), true);
+  document.addEventListener('click', (e) => {
+    if (!started) return;
+    initAudio(); // also after a call that has stopped the sound
+    if (e.detail) e.target.closest('#hud button, #lang button')?.blur(); // used with the mouse, a button does not keep the space bar for itself
+  }, true);
 
   const raycaster = new THREE.Raycaster();
   raycaster.layers.enableAll();
@@ -412,6 +418,11 @@ async function boot() {
   }
   // A tap (or a click) goes there, or to the object under the finger. Turning the view is in camera.js.
   function tap(x, y) {
+    // a word leads to its own thing, not to what is behind it: the gold sign over the board, and the names in the air
+    const on = (el) => ((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)(el.getBoundingClientRect());
+    const word = onBoard() && on(sign) ? board : labels.find((_, i) => labelEls[i].style.opacity === '1' && on(labelEls[i]))?.position;
+    const named = word && items.find((i) => Math.hypot(i.x - word.x, i.z - word.z) < 1.5);
+    if (named) return goTo(named.id);
     ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const { origin, direction } = raycaster.ray;
@@ -439,8 +450,7 @@ async function boot() {
     if (grid.isBlocked(cx, cz)) return;
     const route = findPath(grid, Math.round(pos.x), Math.round(pos.z), (x, z) => x === cx && z === cz);
     if (route) {
-      path = smooth(route);
-      path[path.length - 1] = { x: floor.x, z: floor.z };
+      path = smooth([...route, { x: floor.x, z: floor.z }]); // with the exact point: smooth() looks if the way to it is clear
       pendingItem = null;
       showMarker(floor.x, floor.z);
     }
@@ -452,6 +462,12 @@ async function boot() {
   // the floating "press E" prompt is a button too (handy on touch screens)
   const prompt = $('#prompt');
   prompt.addEventListener('click', () => nearest && !UI.isPanelOpen() && interact(nearest));
+  // The browser sends no click to a second finger, and here a thumb is often on the joystick: they answer when the finger leaves them.
+  for (const b of [btnAction, prompt, $('#btn-menu')])
+    b.addEventListener('touchend', (e) => {
+      if (e.cancelable) e.preventDefault();
+      if ([...e.changedTouches].some((t) => b.contains(document.elementFromPoint(t.clientX, t.clientY)))) b.click();
+    });
   // the stroke answers when the finger comes down, not when it leaves
   $('#btn-strike').addEventListener('pointerdown', () => !UI.isPanelOpen() && swing());
   $('#btn-strike').addEventListener('click', (e) => !e.detail && swing()); // chosen with a key or a screen reader
@@ -461,15 +477,12 @@ async function boot() {
   });
   const btnMusic = $('#btn-music');
   const btnSfx = $('#btn-sfx');
-  btnMusic.classList.toggle('off', !audioPrefs().music);
-  btnSfx.classList.toggle('off', !audioPrefs().sfx);
-  btnMusic.addEventListener('click', () => {
-    initAudio();
-    btnMusic.classList.toggle('off', !toggleMusic());
-  });
+  const lit = (button, on) => (button.classList.toggle('off', !on), button.setAttribute('aria-pressed', on));
+  lit(btnMusic, audioPrefs().music);
+  lit(btnSfx, audioPrefs().sfx);
+  btnMusic.addEventListener('click', () => lit(btnMusic, toggleMusic()));
   btnSfx.addEventListener('click', () => {
-    initAudio();
-    btnSfx.classList.toggle('off', !toggleSfx());
+    lit(btnSfx, toggleSfx());
     sfx.ui();
   });
 
@@ -511,7 +524,6 @@ async function boot() {
   let shown = { x: pos.x, z: pos.z }; // where the hero is drawn
   let frames = 0;
   const timer = new THREE.Timer();
-  let stepAcc = 0;
   let stuckFrames = 0;
 
   /** Where a point of the dungeon is on the screen. `tmp.z` over 1: behind the camera. */
@@ -593,13 +605,8 @@ async function boot() {
       if (path && dt > 0 && Math.hypot(pos.x - ox, pos.z - oz) < speed * dt * 0.1) {
         if (++stuckFrames > 12) stopPath();
       } else stuckFrames = 0;
-      stepAcc += dt * speed;
-      if (stepAcc > 1.15 && !striking) {
-        stepAcc = 0;
-        sfx.step(surfaceAt(pos.x, pos.z));
-      }
     }
-    player.animate(dt, striking ? 0 : speed, mx, mz);
+    if (player.animate(dt, striking ? 0 : speed, mx, mz)) sfx.step(surfaceAt(pos.x, pos.z));
     const jolt = action.update(dt, real, time);
 
     // ---- rooms ----
@@ -683,7 +690,7 @@ async function boot() {
       const over = onScreen(board.x, 2.7, board.z);
       const hint = hints.update(real, {
         walk: true,
-        board: currentRoom === 'entrance' && tmp.z < 1, // not behind the visitor
+        board: currentRoom === 'entrance' && tmp.z < 1 && over.x > 40 && over.x < window.innerWidth - 40, // in the picture, and not behind the visitor
         strike: action.things.some((o) => !o.gone && Math.hypot(o.x - pos.x, o.z - pos.z) < 2.2),
       });
       UI.setHint(hint, hint === 'board' && over, taken);

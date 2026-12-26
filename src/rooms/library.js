@@ -90,7 +90,7 @@ export function buildLibrary(ctx) {
   candles(ctx, 2.0, 20.75, 1);
 
   // ---------- what the katana can break
-  for (const [kind, x, z] of [['vase', 2.0, 16.2], ['vase', 11.05, 21.2], ['crate', 10.98, 15.7], ['vase', 2.75, 24.05], ['vase', 5.5, 24.12], ['barrel', 7.45, 24.05]]) ctx.breakable(kind, x, z, x * 5 + z);
+  for (const [kind, x, z] of [['vase', 2.0, 16.2], ['vase', 11.05, 21.2], ['crate', 10.98, 15.7], ['vase', 2.75, 24.05], ['vase', 6.49, 24.12], ['barrel', 7.45, 24.05]]) ctx.breakable(kind, x, z, x * 5 + z); // 6.49: from 6.5 on it is the violet urn, which the torch above burns out
 }
 
 // ------------------------------------------------ the fire

@@ -610,8 +610,8 @@ export function toast(text) {
 }
 export function roomToast(id) {
   currentRoomId = id;
+  if (visited.size) toast(t('rooms.' + id)); // not the first room: its name is on the plate, and the sign of the house is there
   visited.add(id);
-  toast(t('rooms.' + id));
   $('#hud-room').textContent = t('rooms.' + id);
 }
 

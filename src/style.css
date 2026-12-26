@@ -337,6 +337,9 @@ kbd {
   left: max(16px, env(safe-area-inset-left, 0px));
   bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--stick) + 16px);
 }
+#hint[data-hint='walk']::after {
+  left: calc(var(--stick) / 2);
+}
 #hint[data-hint='strike'] {
   right: calc(max(24px, env(safe-area-inset-right, 0px)) + var(--key) + 20px);
   bottom: calc(max(40px, env(safe-area-inset-bottom, 0px) + 24px) + var(--key) / 2 - 15px);
@@ -568,12 +571,14 @@ html[data-input='touch'] #btn-strike {
     margin: 12px 0 8px;
     font-size: 17px;
   }
-  .intro-foot > #ask:not([hidden]) ~ #legal {
-    display: none; /* "Details" leads to all of them */
-  }
   body:has(#intro:not(.gone)) #lang {
     right: auto;
     left: max(12px, env(safe-area-inset-left, 0px));
+  }
+}
+@media (max-height: 330px) {
+  .intro-foot > #ask:not([hidden]) ~ #legal {
+    display: none; /* "Details" leads to all of them */
   }
 }
 
@@ -1587,10 +1592,14 @@ html[data-device='phone'] .stat b {
     padding-inline: 6px;
   }
 }
-@media (max-width: 340px) {
+@media (max-width: 380px), (max-height: 360px) {
   .menu .map button {
     gap: 2px;
     font-size: 13px;
+  }
+  .map small {
+    margin-top: 0;
+    font-size: 12px;
   }
   .map .px-ico {
     width: 18px;
@@ -1681,7 +1690,7 @@ html[data-device='phone'][data-orient='landscape'] .menu:has(.map) {
 }
 html[data-device='phone'][data-orient='landscape'] .map {
   grid-area: 1 / 1 / 4;
-  height: max(180px, calc(100dvh - 142px));
+  height: clamp(180px, calc(100dvh - 142px), 248px);
 }
 
 /* --- the first screen of a phone: the hero is whole, between the words and the button --- */
@@ -1696,7 +1705,7 @@ html[data-device='phone'] #intro-tag {
   color: #ffe9a8;
 }
 html[data-device='phone'][data-orient='portrait'] #intro {
-  background: linear-gradient(to bottom, rgba(var(--night), 0.88), rgba(var(--night), 0.72) 34%, transparent 44%, transparent 56%, rgba(var(--night), 0.72) 74%, rgba(var(--night), 0.94));
+  background: linear-gradient(to bottom, rgba(var(--night), 0.88), rgba(var(--night), 0.5) 34%, transparent 44%, transparent 56%, rgba(var(--night), 0.72) 74%, rgba(var(--night), 0.94));
 }
 /* the question takes the place of the hint: one line and two answers that weigh the same */
 html[data-device='phone'] #intro:has(#ask:not([hidden])) #intro-hint {

@@ -11,8 +11,8 @@ numbers and the socials. Along the way, barrels, gold and old books hide short s
 whatever the katana can reach breaks.
 
 The whole dungeon is real-time 3D drawn in chunky pixels, with real light and shadows, and the view turns all
-around the hero. It plays in the browser on desktop and mobile, in English or Italian, with its own synthesised
-cave ambience.
+around the hero. It plays in the browser on desktop and mobile, in English or Italian, with recorded
+sounds and its own quiet music.
 
 **Enter the dungeon → [vkeq.trade](https://vkeq.trade)**
 

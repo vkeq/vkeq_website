@@ -136,7 +136,7 @@ const PACKS = {
   entrance: {
     torch: [{ loop: 12.5, kbps: 64 }, [['usc-fire/R28-02-Large Fire Burning.wav', 0.4, 11.4], ['freesound/410404.wav', 0.6, 16.4, { lo: 500, db: -8 }]]],
     air: [{ loop: 15, kbps: 40 }, ['usc-wind/WIND_Steady wind_CS_USC.wav', 0.3, 16.3]],
-    drip: [{ lo: 200, hold: [0.5, 1.1] }, ['freesound/249806.wav', 0.2, 1.5], ['freesound/249806.wav', 2.1, 3.3], ['freesound/380885.flac'], ['freesound/420220.wav', 0, 0.5], ['freesound/420220.wav', 2.1, 2.6]],
+    drip: [{ lo: 200, hold: [0.5, 1.1] }, ['freesound/249806.wav', 0.2, 1.5], ['freesound/249806.wav', 2.1, 3.3], ['freesound/380885.flac'], ['freesound/420220.wav', 0, 0.5]],
     squeak: [{ lo: 300 }, [RAT, 0.18, 0.68], [RAT, 2.7, 3.2], [RAT, 5.51, 6.01], [RAT, 9.21, 9.71], [RAT, 15.94, 16.32]],
     flap: [{ lo: 150 }, ...[1, 2, 3].map((n) => [0, 1, 2, 3, 4].map((i) => [`kenney-rpg/cloth${n}.ogg`, 0, null, { speed: 1.7, hold: [0.03, 0.12], at: i * 0.078, db: -i * 1.5 }]))],
     plop: [{ lo: 50 }, ['rpg-pack/slime4.wav'], ['rpg-pack/slime1.wav'], ['slime/slime_16.ogg'], ['slime/slime_04.ogg']],

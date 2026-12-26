@@ -51,10 +51,14 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     };
     await hint('walk');
     ok(await shut(p), 'the notice board opens by itself over the hints');
+    const names = () => p.evaluate(() => [...document.querySelectorAll('.wlabel')].filter((l) => l.style.opacity === '1').map((l) => [l.textContent, l.getBoundingClientRect().x + l.offsetWidth / 2, l.getBoundingClientRect().y + l.offsetHeight / 2]));
+    await stand(20, 17); // on the carpet: the board is out of the picture
+    ok(await p.isHidden('#hint'), 'the gold sign points at a board that cannot be seen');
     await stand(18, 19);
     await hint('board');
-    await p.evaluate(() => window.__dungeon.goTo('welcome'));
-    await opened(p);
+    ok(!(await names()).some(([name]) => /board/i.test(name)), 'the name of the board lies on the gold sign');
+    await p.touchscreen.tap(...(await middle(p, '#hint'))); // it says "Tap to read"
+    await opened(p).catch(() => ok(false, 'a tap on the gold sign does not open the board'));
     ok(await p.isHidden('#hint'), 'a hint under a panel');
     await p.tap('.menu [data-go="chest"]');
     ok(await shut(p), 'the board leads to the rooms');
@@ -90,6 +94,30 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
       return [...new Set(bad)];
     });
     ok(!covered.length, `the prompt covers a key: ${covered}`);
+
+    // a name in the air leads to its own thing, not to what is behind the word
+    await stand(20, 12);
+    const [name] = (await names()).filter(([name]) => name === 'Performance');
+    ok(name, 'the name of the chest is not in the picture');
+    if (name) {
+      await p.touchscreen.tap(...name.slice(1));
+      await opened(p).catch(() => ok(false, 'a tap on the name of the chest does not open it'));
+      ok((await p.textContent('#panel-title')) === 'Performance', `the name of the chest opens ${await p.textContent('#panel-title')}`);
+      await p.keyboard.press('Escape');
+    }
+
+    // a thumb rests on the joystick: the other one can still press the keys
+    const cdp = await p.context().newCDPSession(p);
+    for (const key of ['#btn-action', '#prompt', '#btn-menu']) {
+      await stand(20, 8.4);
+      const [thumb, finger] = [await middle(p, '#stick'), await middle(p, key)].map(([x, y], id) => ({ x, y, id }));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb, finger] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [finger] }); // this one leaves
+      await opened(p).catch(() => ok(false, `${key} does not answer while a thumb is on the joystick`));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      if (!(await shut(p))) await p.keyboard.press('Escape');
+    }
 
     // the chest opens before its panel: a second press is for who is in a hurry, and who leaves gets no panel
     const chest = () => stand(20, 8.4);

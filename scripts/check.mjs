@@ -264,6 +264,8 @@ const { payouts } = content.performance;
 const groups = byFirm(payouts);
 assert.equal(new Set(groups.map(([firm]) => firm)).size, groups.length);
 assert.deepEqual(groups.flatMap(([, list]) => list).sort((a, b) => payouts.indexOf(a) - payouts.indexOf(b)), payouts);
+const odd = [{ firm: ' Topstep ' }, { firm: 'Topstep', amount: 5 }]; // a space too many, no amount
+assert.deepEqual(byFirm(odd), [['Topstep', odd]]);
 assert.deepEqual([ends('Jan 2024 – Oct 2026'), ends('Jan 2025 - Oct 2025'), ends('since 2024-01'), ends()], [['Jan 2024', 'Oct 2026'], ['Jan 2025', 'Oct 2025'], ['since 2024-01', ''], ['', '']]);
 
 for (const [name, rows] of Object.entries(STAMPS)) assert.ok(rows.length === 8 && rows.every((row) => /^[.#]{8}$/.test(row)), `the stamp ${name} is not 8x8`);

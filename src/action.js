@@ -43,7 +43,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
     scene,
     grid,
     { mice: [...homes('bio', 2), ...homes('entrance', 2), ...homes('treasury', 1)], slimes: [...homes('entrance', 1), ...homes('social', 1)], perches: cut.tops().filter((p) => p.x < 30 || p.z > 13), bats: 5 },
-    (name, c) => sfx[name](c),
+    (name, c) => Math.hypot(c.x - hero.x, c.z - hero.z) < 5 && sfx[name](c), // tiles: farther ones are behind a wall
     random,
   );
 

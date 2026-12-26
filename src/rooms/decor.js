@@ -6,7 +6,7 @@ import { turned } from '../shapes.js';
 
 // What more than one room uses. Every builder draws into the shared batches of `ctx`.
 
-const [INK, RED, GOLD, STEEL, SILVER] = [3, 19, 54, 55, 56]; // strips of the table in kit.js
+const [INK, RED, GOLD, STEEL, SILVER, OAK] = [3, 19, 54, 55, 56, 59]; // strips of the table in kit.js
 
 /**
  * The shield of the house, looking at +z around the origin: dark steel, a thin silver border and the V of vkeq,
@@ -30,6 +30,7 @@ function shield() {
     };
     const [out, rim, plate, back] = [at(1, 0.06), at(0.88, 0.06), at(0.88, 0), half.map(([x, y]) => [x, y, -0.06])];
     face([...plate].reverse(), STEEL, s > 0 ? 120 : 70);
+    face(back, OAK, 120); // seen from behind the pillar
     for (let i = 0; i < half.length - 1; i++) {
       const j = i + 1;
       face([out[i], rim[i], rim[j], out[j]], SILVER, 70);

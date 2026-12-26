@@ -419,7 +419,7 @@ $('#a-pw form').addEventListener('submit', async (e) => {
     const blob = await encryptToken(ghSettings().token, p1);
     await putFile(KEY_PATH, JSON.stringify(blob, null, 2) + '\n', 'Update admin password');
     d.close();
-    flash('Password salvata. Tra 1-2 minuti funzionerà dal lucchetto in basso a destra del sito.', 10000);
+    flash('Password salvata. Tra 1-2 minuti funzionerà da Menu → Admin.', 10000);
   } catch (ex) {
     err.textContent = 'Errore: ' + ex.message;
   }
@@ -502,7 +502,7 @@ function showLogin({ key = null, mode = key ? 'password' : 'token', error = '' }
                <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crea un token</a></p>
              <label class="a-field"><span>Repository</span><input id="l-repo" value="${esc(s.repo)}" /></label>
              <label class="a-field"><span>Token</span><input id="l-token" type="password" autocomplete="off" placeholder="github_pat_..." required /></label>
-             <p class="muted">Dopo l'accesso, dal menu <b>&#8942; → Imposta password</b> scegli la password che userai dal lucchetto del sito.</p>`
+             <p class="muted">Dopo l'accesso, dal menu <b>&#8942; → Imposta password</b> scegli la password che userai da Menu &rarr; Admin.</p>`
       }
       ${error ? `<p class="a-err">${esc(error)}</p>` : ''}
       <button class="a-btn gold" type="submit">Accedi</button>

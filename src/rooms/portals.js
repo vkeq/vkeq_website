@@ -320,8 +320,9 @@ const MAGIC = `${CLEAR}${NOISE}
   float pool(float d, float far) { return floor(smoothstep(far, .3, d) * 4. + bayer(ivec2(gl_FragCoord.xy)) * .9) / 4.; }
 
   vec4 circle(vec2 p) {
-    float r = length(p), wave = smoothstep(.4, 0., abs(fract(time * .14) * 4. - r)), lit = 0., dark = r < 2.06 ? .3 : 0.; // dark: how much of the floor is left out, so that the lines stand out
+    float r = length(p), wave = smoothstep(.4, 0., abs(fract(time * .14) * 4. - r)), lit = 0., dark = 0.; // dark: how much of the floor is left out, so that the lines stand out
     vec3 c = vec3(1., .46, .12) * .5 * pool(distance(vec2(abs(p.x), p.y), vec2(${CANDLES.out}, ${(CANDLES.z - CIRCLE.z).toFixed(2)})), 1.5), lead = vec3(0.);
+    c += vec3(.03, .04, .065) * step(r, 2.06); // a pale light in the circle: the hero is dark
     // each altar has its own light around it. When the hero is near, a light runs from there to the circle, and on to the portal
     for (int i = 0; i < altars; i++) {
       vec2 a = altar[i].xy - vec2(${CIRCLE.x}, ${CIRCLE.z}), d = normalize(a);

@@ -149,7 +149,7 @@ export function initAudio() {
   for (const side of [0, 1]) long.getChannelData(side).forEach((_, i, d) => (d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2.6));
   reverb = ctx.createConvolver();
   reverb.buffer = long;
-  reverb.connect(lowpass(3200, gain(0.6, music))); // stone absorbs the highs
+  reverb.connect(lowpass(3200, gain(0.6 / 0.55, musicBus))); // stone absorbs the highs. The button silences the echo too
 
   sfxBus = gain(prefs.sfx ? 1 : 0, out);
   send = ctx.createGain();
@@ -456,8 +456,12 @@ function startMusic() {
   nextBar = ctx.currentTime + 0.5;
   setInterval(() => {
     if (ctx.state !== 'running') return;
+    if (!prefs.music) {
+      nextBar = Math.max(nextBar, ctx.currentTime + 0.6); // it begins again as soon as it is wanted
+      return;
+    }
     while (nextBar < ctx.currentTime + 2) {
-      if (prefs.music) scheduleBar(nextBar);
+      scheduleBar(nextBar);
       nextBar += BAR;
     }
   }, 500);

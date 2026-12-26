@@ -61,8 +61,8 @@ export function buildGrid() {
     isWall: (x, z) => (grid.cells[z]?.[x] ?? WALL) !== FLOOR,
     isBlocked: (x, z) => grid.isWall(x, z) || taken[z][x] > 0,
     // Box collider centred on (x, z) with half sizes hw, hd. Tiles whose centre the player
-    // could not stand on (box grown by `pad`) are blocked for path finding. Returns the box, to take it away later.
-    addCollider(x, z, hw, hd = hw, pad = 0.27) {
+    // could not stand on (box grown by `pad`, a hair more than the hero) are blocked for path finding. Returns the box, to take it away later.
+    addCollider(x, z, hw, hd = hw, pad = 0.28) {
       const c = { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, pad };
       colliders.add(c);
       count(c, 1);

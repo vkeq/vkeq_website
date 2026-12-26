@@ -196,7 +196,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
       faces.push(...leaf([x + v.x, y + v.y * 0.85, z + v.z], between(0.1, 0.2), BLOOM, Math.round(255 * Math.max(0.02, Math.min(0.9, 0.5 - (v.y / r) * 0.3 - (y - 5) * 0.12 + (random() - 0.5) * 0.3))), random));
     }
     kit.pieces.cherry ??= madeOf(faces);
-    still.add('cherry', TREE.x, 0, TREE.z, { turn: 0.5, slot: cut.add(TREE.x, TREE.z, 1.5, 3.4) });
+    still.add('cherry', TREE.x, 0, TREE.z, { turn: 0.5, slot: cut.add(TREE.x, TREE.z, 1.5, 3.4, -0.5) });
   }
 
   // lanterns of stone
@@ -241,7 +241,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   glows.halo(BOOK.x - 0.05, 0.86, BOOK.z, 1.9, '#ffe2a0', 0.4);
   glows.halo(SWORD.x, 0.85, SWORD.z, 2.6, '#ffc040', 0.3);
   glows.beam(BOOK.x, 0.2, BOOK.z, 0.5, 0.36, 3.6, '#ffe9c0', 0.42);
-  for (const [x, z, name] of [[BOOK.x + 0.1, BOOK.z - 0.78, 'candle_triple'], [BOOK.x + 0.15, BOOK.z + 0.8, 'candle_melted'], [BOOK.x + 0.5, BOOK.z - 0.5, 'candle_thin_lit']]) {
+  for (const [x, z, name] of [[BOOK.x + 0.1, BOOK.z - 0.78, 'candle_lit'], [BOOK.x + 0.15, BOOK.z + 0.8, 'candle_lit'], [BOOK.x + 0.5, BOOK.z - 0.5, 'candle_thin_lit']]) {
     still.add(name, x, 0, z, { turn: x * 5, scale: 0.9 });
     glows.halo(x, 0.42, z, 0.9, '#ffae4a', 0.3);
   }

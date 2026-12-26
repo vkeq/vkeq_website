@@ -10,7 +10,7 @@ const STRINGS = {
     introUnable: 'No 3D here: try another browser',
     introHint: 'WASD, arrows or click to move. Drag to look around. Space for the katana.',
     introHintTouch: 'Joystick or tap the floor to move. Drag to look around.',
-    hints: { walk: 'Drag to walk', board: 'Tap to read', strike: 'Tap to strike' },
+    hints: { walk: 'Drag to walk', board: 'Tap to read', strike: 'Strike' },
     menu: 'Menu',
     rooms: { entrance: 'Entrance Hall', treasury: 'Treasure Room', bio: 'Library', social: 'Portal Room', shrine: 'Secret Garden' },
     labels: {
@@ -94,7 +94,7 @@ const STRINGS = {
     introUnable: 'Niente 3D qui: prova un altro browser',
     introHint: 'WASD, frecce o click per muoverti. Trascina per girare la vista. Spazio per la katana.',
     introHintTouch: 'Joystick o un tocco sul pavimento per muoverti. Trascina per girare la vista.',
-    hints: { walk: 'Trascina per camminare', board: 'Tocca per leggere', strike: 'Tocca per colpire' },
+    hints: { walk: 'Trascina per camminare', board: 'Tocca per leggere', strike: 'Colpisci' },
     menu: 'Menu',
     rooms: { entrance: "Sala d'Ingresso", treasury: 'Sala del Tesoro', bio: 'Biblioteca', social: 'Sala dei Portali', shrine: 'Giardino segreto' },
     labels: {

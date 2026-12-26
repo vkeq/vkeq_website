@@ -141,7 +141,7 @@ function pixelRows(text) {
 function nameplate(ctx, x, y, z, slot) {
   const { w, h, all, tops, feet } = pixelRows(CONFIG.name.toUpperCase());
   const v = Math.min(0.075, 2.3 / w); // one pixel of the letters: a longer name must still fit under the arch
-  const bar = ([a, b, row], up, tall, deep, shade) => block([((a + b) / 2 - w / 2) * v, (h / 2 - row - up - tall / 2) * v, deep / 2 + 0.05], [(b - a) * v, tall * v, deep], NAME, { edge: 0, shade });
+  const bar = ([a, b, row], up, tall, deep, shade) => block([((a + b) / 2 - w / 2) * v, (h / 2 - row - up - tall / 2) * v, deep / 2 + 0.05], [(b - a) * v, tall * v, deep], NAME, { edge: 0, shade }).map((f) => (f.points.every((p) => p[2] === f.points[0][2]) ? f : { ...f, shade: 255 })); // dark sides: the word can be read along the wall too
   const letters = [...all.flatMap((r) => bar(r, 0, 1, 0.12, 85)), ...tops.flatMap((r) => bar(r, 0, 0.4, 0.13, 0)), ...feet.flatMap((r) => bar(r, 1, 0.42, 0.1, 170)), ...feet.flatMap((r) => bar(r, 1.42, 0.34, 0.08, 250))];
   const [W, H] = [w * v + 0.46, h * v + 0.4];
   const border = [];

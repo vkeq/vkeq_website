@@ -26,6 +26,8 @@ const LOOKS = {
   steel: { edge: '#dfe7fb', tip: '#dfe7fb', blade: '#17172a', collar: '#c9d4f2', back: '#4a4d78', guard: '#e6ecff', wrap: ['#e2e9ff', '#15152a'], end: '#dfe7fb' },
   gold: { edge: '#fff6c0', tip: '#fffbe6', blade: '#ffc93c', collar: '#fff3b0', back: '#ffe27a', guard: '#ffb32e', wrap: ['#fff0a8', '#c47a12'], end: '#ffe27a' },
 };
+// At which part of each clip the left boot comes down: the right one half a clip later.
+const DOWN = { walk: 0.1, run: 0.2 };
 /**
  * The katana, about one tile and a half long in the units of the models: along y with the tip down, the edge towards +x,
  * the hand at the origin. `look` 'steel' or 'gold': the golden blade shines by itself.
@@ -38,8 +40,8 @@ export function katana(look = 'steel') {
   for (let i = 0; i < 16; i++) {
     const t = i / 15;
     blade.add(curve(t), (t - 1) * LONG, 0, 0.105, 0.105, 0.07, i === 0 ? c.tip : i === 15 ? c.edge : i === 14 ? c.collar : c.blade, 0, 0, -Math.atan((1.28 * (t - 0.5)) / LONG));
+    if (i && i < 14) blade.add(curve(t) + 0.05, (t - 1) * LONG, 0, 0.03, 0.105, 0.075, c.back, 0, 0, -Math.atan((1.28 * (t - 0.5)) / LONG)); // the edge
   }
-  blade.add(0.095, -0.72, 0, 0.03, 1.2, 0.075, c.back, 0);
   lit.add(0.165, 0.055, 0, 0.26, 0.05, 0.22, c.guard, 0, 0, -0.22);
   for (let i = 0; i < 7; i++) lit.add(0.18 + i * 0.014, 0.12 + i * 0.066, 0, 0.095, 0.075, 0.09, c.wrap[(i + 1) % 2], 0, 0, -0.2);
   lit.add(0.278, 0.575, 0, 0.105, 0.055, 0.1, c.end, 0, 0, -0.2);
@@ -249,6 +251,7 @@ export function createPlayer(kit) {
   const actions = Object.fromEntries(clips.map((c) => [c.name, mixer.clipAction(c)]));
   for (const name of ['idle', 'walk', 'run']) actions[name].play().setEffectiveWeight(name === 'idle' ? 1 : 0);
   let once = null; // a move played one time over the others
+  let foot = 0; // which boot came down last
   let started = 0; // the second of the clip it started from
   let moving = 0; // 0 still, 1 walking, 2 running: eased, so clips blend
   let goal = Math.PI; // where he turns to: he starts looking north, towards the treasure
@@ -262,7 +265,7 @@ export function createPlayer(kit) {
     return (once.getClip().duration - from) / speed;
   }
 
-  /** Call every frame. speed in tiles per second, (dirX, dirZ) where he goes. */
+  /** Call every frame. speed in tiles per second, (dirX, dirZ) where he goes. Returns true when a boot touches the ground. */
   function animate(dt, speed, dirX, dirZ) {
     if (speed > 0) goal = Math.atan2(dirX, dirZ);
     const left = Math.atan2(Math.sin(goal - root.rotation.y), Math.cos(goal - root.rotation.y));
@@ -292,6 +295,10 @@ export function createPlayer(kit) {
     mixer.update(dt);
     if ((blink -= dt) < -0.09) blink = 4 + Math.random() * 2;
     eyes.scale.y = blink < 0 ? 0.1 : 1;
+    const clip = pace < 2 ? 'walk' : 'run';
+    const last = foot;
+    foot = Math.floor((actions[clip].time / actions[clip].getClip().duration - DOWN[clip]) * 2 + 2) % 2;
+    return speed > 0 && foot !== last;
   }
   root.rotation.y = goal;
   animate(0, 0, 0, 0);

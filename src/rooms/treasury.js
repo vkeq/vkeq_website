@@ -33,7 +33,7 @@ export function buildTreasury(ctx) {
   // ---------- the bull and the bear look at each other across the gold
   for (const [name, x, turn] of [['bull', 15.9, 0], ['bear', 24.05, Math.PI]]) {
     const z = 6.2;
-    const slot = cut.add(x, z, 0.62, 1.5);
+    const slot = cut.add(x, z, 0.62, 1.5, -0.5);
     kit.add('plinth', x, 0, z, { slot, strips: STONE });
     kit.add(name, x, 0.5, z, { turn, slot, scale: 1.12 });
     if (name === 'bull') kit.add('horns', x, 0.5, z, { turn, slot, scale: 1.12 });
