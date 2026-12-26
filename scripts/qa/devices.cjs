@@ -43,7 +43,7 @@ const D = {
       const cdp = await ctx.newCDPSession(p);
       const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx, y: cy }] });
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx, y: cy - box.height * 0.3 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx, y: cy - 40 }] });
       await p.waitForTimeout(400);
       await p.screenshot({ path: path.join(OUT, name + '-2b-stick.png') });
       await p.waitForTimeout(1100);

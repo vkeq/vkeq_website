@@ -1,74 +1,83 @@
-// On-screen pixel joystick for touch devices (bottom left).
+// The joystick for fingers. It has no place of its own: it comes under the thumb, anywhere in the lower left part of the picture,
+// and goes away with it. camera.js decides which finger it gets, the main loop reads it.
 // read() returns { x, y, mag } in screen space: x right, y down, mag 0..1 (0 when idle or inside the dead zone).
 const DEAD = 0.18;
+const TAP = 10; // pixels a finger may move and still be a tap
+const QUICK = 350; // milliseconds: who leaves sooner has tapped the floor, later it was a thumb at rest
+const LEASH = 1.6; // how far the thumb can go, in radii, before the joystick comes along
 
-export function createJoystick(el, { onStart } = {}) {
+/** Is this point of a w x h screen for the left thumb? */
+export const forThumb = (x, y, w, h) => (h > w ? x < w * 0.55 && y > h * 0.56 : x < w * 0.42 && y > h * 0.3);
+
+/** `el`: what one sees of it. `pad`: where the fingers are. */
+export function createJoystick(el, pad, { onStart, tap }) {
   const knob = el.querySelector('.stick-knob');
-  let id = null;
-  let cx = 0;
-  let cy = 0;
-  let radius = 1;
   const out = { x: 0, y: 0, mag: 0 };
+  let id = null;
+  let from = null; // where and when the finger came down
+  let centre = [0, 0];
+  let radius = 1;
+  let moved = false;
 
-  function place(e) {
-    let dx = e.clientX - cx;
-    let dy = e.clientY - cy;
-    const d = Math.hypot(dx, dy);
-    if (d > radius) {
-      dx = (dx / d) * radius;
-      dy = (dy / d) * radius;
-    }
-    // knob moves in whole CSS pixels in steps of 2 so it stays crisp
-    knob.style.transform = `translate(${Math.round(dx / 2) * 2}px, ${Math.round(dy / 2) * 2}px)`;
-    const m = Math.min(1, d / radius);
-    if (m < DEAD) {
-      out.x = out.y = out.mag = 0;
-    } else {
-      out.x = dx / (Math.hypot(dx, dy) || 1);
-      out.y = dy / (Math.hypot(dx, dy) || 1);
-      out.mag = (m - DEAD) / (1 - DEAD);
-    }
+  function show() {
+    el.style.transform = `translate(${Math.round(centre[0] - el.offsetLeft - el.offsetWidth / 2)}px, ${Math.round(centre[1] - el.offsetTop - el.offsetHeight / 2)}px)`;
   }
-
+  function follow(x, y) {
+    let [dx, dy] = [x - centre[0], y - centre[1]];
+    const d = Math.hypot(dx, dy) || 1;
+    [dx, dy] = [dx / d, dy / d];
+    if (d > radius * LEASH) {
+      centre = [x - dx * radius * LEASH, y - dy * radius * LEASH]; // to turn back is as quick as at the start
+      show();
+    }
+    moved ||= d > TAP;
+    const m = Math.min(1, d / radius);
+    knob.style.transform = `translate(${Math.round(dx * m * radius)}px, ${Math.round(dy * m * radius)}px)`;
+    out.mag = Math.max(0, (m - DEAD) / (1 - DEAD));
+    [out.x, out.y] = out.mag ? [dx, dy] : [0, 0];
+  }
   function release() {
+    if (id === null) return;
     id = null;
     out.x = out.y = out.mag = 0;
-    // the knob springs back to the centre (fast, ease-out) instead of teleporting
-    knob.style.transition = 'transform 140ms cubic-bezier(0.23, 1, 0.32, 1)';
-    knob.style.transform = '';
+    const there = el.style.transform;
+    el.style.transform = knob.style.transform = '';
     el.classList.remove('active');
+    el.animate?.([{ transform: there, opacity: 0.8 }, { transform: there, opacity: 0 }], 140); // it fades where it was, then the mark is back
   }
 
-  el.addEventListener('pointerdown', (e) => {
-    if (id !== null) return;
-    e.preventDefault();
-    e.stopPropagation();
-    id = e.pointerId;
-    el.setPointerCapture?.(id);
-    const r = el.getBoundingClientRect();
-    cx = r.left + r.width / 2;
-    cy = r.top + r.height / 2;
-    radius = r.width * 0.36;
-    el.classList.add('active');
-    knob.style.transition = 'none'; // while dragging the knob sits exactly under the finger
-    onStart?.();
-    place(e);
+  pad.addEventListener('pointermove', (e) => e.pointerId === id && follow(e.clientX, e.clientY));
+  pad.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== id) return;
+    const quick = !moved && e.timeStamp - from.t < QUICK;
+    release();
+    if (quick) tap(e.clientX, e.clientY);
   });
-  el.addEventListener('pointermove', (e) => {
-    if (e.pointerId === id) place(e);
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    el.addEventListener(ev, (e) => {
-      if (e.pointerId === id) release();
-    });
-  }
+  for (const name of ['pointercancel', 'lostpointercapture']) pad.addEventListener(name, (e) => e.pointerId === id && release());
   window.addEventListener('blur', release);
 
   return {
     read: () => out,
     reset: release,
-    get active() {
-      return id !== null;
+    /** A finger comes down. Returns true when it walks from now on. */
+    take(e) {
+      if (id !== null || !forThumb(e.clientX, e.clientY, window.innerWidth, window.innerHeight)) return false;
+      id = e.pointerId;
+      from = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      centre = [from.x, from.y];
+      moved = false;
+      el.classList.add('active');
+      radius = el.offsetWidth * 0.4;
+      show();
+      onStart();
+      return true;
+    },
+    /** Gives the finger back, if it has not moved yet: a second one has come down and the two are a pinch. */
+    yield() {
+      if (id === null || moved) return null;
+      const finger = { id, x: from.x, y: from.y };
+      release();
+      return finger;
     },
   };
 }

@@ -5,8 +5,8 @@ description: How the vkeq 3D pixel dungeon website is built and how to change it
 
 # vkeq dungeon site
 
-Vite + Three.js, no framework. "Pixel art 3D": KayKit models drawn on a small canvas (1/2-1/4 size, `image-rendering: pixelated`)
-with outlines, steps of light, real shadows and glow. The camera turns all around, so nothing may look good from one side only.
+Vite + Three.js, no framework. "Pixel art 3D": KayKit models drawn on a small canvas (`image-rendering: pixelated`, about 540 pixels on
+its short side: `pixelSize` in render.js) with outlines, steps of light, real shadows and glow. The camera turns all around, so nothing may look good from one side only.
 
 ## Files
 - `src/content.json` – ALL user content (bio, stats, equity array, payouts, socials). Text fields are `{ "en": ..., "it": ... }`.
@@ -70,7 +70,9 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   (UA + pointer/hover media + screen short side; `?device=phone` forces one). Input switches live on hybrids.
   All device layouts are CSS rules on those attributes at the end of `style.css`; JS reads `device.touch/phone/tablet`.
   Never use `matchMedia('(pointer: coarse)')` directly in game code — use `device`.
-- `src/joystick.js` – on-screen joystick (`#stick`, touch input only), read in the main loop; full push = run.
+- `src/joystick.js` – on-screen joystick (touch input only), read in the main loop; full push = run. It comes under the thumb anywhere in the lower
+  left (`forThumb`), and at rest `#stick` is only a faint mark: the owner wants to see the rooms, so what a finger holds is small and half
+  invisible (`--stick`, `--key`), while the area that answers stays 44px or more. camera.js decides whose finger it is: a pinch is never a walk.
   The floating `#prompt` is clickable (interacts with the nearest object); it shows `A` on touch, `E` with a keyboard, and stays clear of
   keys and minimap (`clearOf`). On touch the notice board does not open by itself: three hints, one at a time, say how to walk, read and strike.
   Phone portrait panels are bottom sheets (drag the header down to close, `initSheetSwipe` in ui.js).
@@ -79,6 +81,10 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - An object answers in two steps: sound, gesture and the object itself at once, the panel a moment later (`after(ms, show)` in main.js), with the camera a
   little closer. A second press opens it now, Escape or a step away cancels it (`letGo`), reduced motion has no wait.
 - While the hero walks, he and the camera move by whole pixels (`snap()` in camera.js) so the low-res image never swims.
+- One pixel of the game is a whole number of pixels of the screen, chosen once (`createTrial` in render.js measures on the first screen and makes it
+  bigger only for machines that need it). While one plays the picture NEVER changes size, and nothing enlarges the page: what one plays with has
+  `touch-action: none` (`manipulation` does not stop a double tap in Safari when the other thumb is down) and main.js stops `gesturestart`. Both
+  once made the game coarse on the iPhone. Sparks are `speck` pixels wide, so they do not vanish.
 - `src/action.js` – what the katana does (`swing()`, Space, `#btn-strike`, or a tap on something that breaks): `src/stroke.js` says when it cuts and
   what it `reaches`, then `breakables.js`, `creatures.js` and `rooms/shrine.js` answer. It alone slows the game for a blow (`pace()`) and shakes
   the picture (`feel(trauma, seconds)`, never with reduced motion). `burst.js` = sparks, splinters, coins, all from pools made at the start.
@@ -124,7 +130,8 @@ Everything is drawn once during the intro (`engine.warm`), so nothing is compile
 Start `npm run dev -- --port 5173`, then use Playwright (pre-installed) with
 `chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] })`.
 Press Enter to leave the intro; `window.__dungeon.teleport(x, z)` jumps the player, `window.__dungeon.goTo(id)` walks to an interactable,
-`window.__dungeon.photo({ pixelScale: 3, view: { yaw, pitch, zoom }, hideUI: true })` chooses the view. Look at a room from four sides.
+`window.__dungeon.photo({ pixelScale: 2 / devicePixelRatio, view: { yaw, pitch, zoom }, hideUI: true })` chooses the view (a slow machine
+would measure itself and draw bigger pixels: `pixelScale` says the size, in CSS pixels, and stops that). Look at a room from four sides.
 Check desktop 1280x800, a phone in portrait AND landscape, and a tablet: use Playwright `devices['iPhone 13']`,
 `devices['iPhone 13 landscape']`, `devices['iPad (gen 7)']` so `isMobile`/`hasTouch`/UA are emulated and device.js
 picks the right layout (portrait uses a different camera). Touch drags on the joystick need CDP `Input.dispatchTouchEvent`.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { KitBatch, madeOf, palette } from '../kit.js';
-import { BAYER, LAYER, solid, time } from '../render.js';
+import { BAYER, LAYER, solid, speck, time } from '../render.js';
 import { Glows } from '../fx.js';
 import { onWall } from '../cutaway.js';
 import { katana } from '../player.js';
@@ -303,16 +303,16 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
     const p = new THREE.Points(
       g,
       effect(
-        `attribute vec3 kind; uniform float time, gold; out vec3 c;
+        `attribute vec3 kind; uniform float time, gold, speck; out vec3 c;
         void main() {
-          vec3 w = position; float a = kind.y * 60., r = kind.z; int k = int(kind.x + .5); gl_PointSize = 1.;
+          vec3 w = position; float a = kind.y * 60., r = kind.z; int k = int(kind.x + .5); gl_PointSize = speck;
           if (k == 0 || k == 3) { // a petal: down in 12 to 20 seconds, with the wind; k 3 comes out of the crack
             float f = fract(time * (.05 + .035 * r) + kind.y), spin = sin(time * (2.5 + 2. * r) + a);
             w.y *= 1. - f; w += vec3(sin(time * .8 + a) * .3 + (k == 0 ? f * 1.4 - .7 : -f * 1.1), 0., cos(time * .6 + a * 2.) * .28);
-            c = spin > 0. ? vec3(1.15, .8, .95) : vec3(.95, .42, .66); gl_PointSize = spin > -.3 ? 2. : 1.;
+            c = spin > 0. ? vec3(1.15, .8, .95) : vec3(.95, .42, .66); gl_PointSize = speck * (spin > -.3 ? 2. : 1.);
           } else if (k == 1) { // a firefly
             w += vec3(sin(time * .35 + a) * .7 + sin(time * .9 + a * 3.) * .2, sin(time * .6 + a * 2.) * .3, cos(time * .3 + a) * .7);
-            float on = smoothstep(.1, .7, sin(time * (.9 + r) + a)); c = vec3(1.3, 1.7, .5) * on; gl_PointSize = on > .6 ? 2. : 1.;
+            float on = smoothstep(.1, .7, sin(time * (.9 + r) + a)); c = vec3(1.3, 1.7, .5) * on; gl_PointSize = speck * (on > .6 ? 2. : 1.);
           } else { // a spark that rises
             float f = fract(time * (.2 + .22 * r) + kind.y); w += vec3(sin(a + f * 3.) * .1, f * 1.1, cos(a * 2. + f * 3.) * .1);
             c = vec3(2.2, 1.5, .4) * (1. - f) * (k == 2 ? gold : 1.);
@@ -321,7 +321,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
         }`,
         'in vec3 c; void main(){ o = vec4(c, 1.); }',
         THREE.NormalBlending,
-        { gold },
+        { gold, speck },
       ),
     );
     p.frustumCulled = false;

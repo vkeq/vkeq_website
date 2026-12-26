@@ -52,7 +52,7 @@ each one a gateway to the keeper's world beyond the dungeon.
 
 | | Desktop | Phone / tablet |
 | --- | --- | --- |
-| Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys, or click the floor | Drag the joystick (bottom left), or tap the floor |
+| Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys, or click the floor | Drag from the bottom left (a joystick comes under the thumb), or tap the floor |
 | Run | Hold <kbd>Shift</kbd> | Push the joystick all the way |
 | Look around | Drag with the mouse, or <kbd>Q</kbd> <kbd>R</kbd>; the wheel zooms | Drag with a finger anywhere else; two fingers zoom |
 | Interact | Walk up to an object and press <kbd>E</kbd>, or click it or its prompt | Tap the object, its prompt or the **A** button |
@@ -69,8 +69,8 @@ each one a gateway to the keeper's world beyond the dungeon.
 - **Glowing objects** open panels: the book (about me), the chest (performance), the portal and altars (socials).
   The big barrels, the stacked crates, the gold, the shelves and the PC tell a different market anecdote every time.
 - **Pixel flags** (top right) switch between English and Italian. Two small buttons toggle music and sound effects.
-- **Every screen gets its own layout.** The dungeon detects a phone, a tablet or a computer: phones get a joystick, bigger
-  buttons and panels that slide up from the bottom (drag them down to close); tablets get roomier controls; computers keep
+- **Every screen gets its own layout.** The dungeon detects a phone, a tablet or a computer: phones get a joystick that
+  comes under the thumb, small keys and panels that slide up from the bottom (drag them down to close); tablets get roomier controls; computers keep
   the keyboard and mouse. Touch laptops switch layout as soon as you touch the screen.
 
 ### Highlights

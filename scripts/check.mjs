@@ -12,10 +12,11 @@ import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cuta
 import { byFirm, ends } from '../src/figures.js';
 import { clearOf, createHints } from '../src/hud.js';
 import { STAMPS } from '../src/icons.js';
+import { forThumb } from '../src/joystick.js';
 import { unpackKit } from '../src/kit.js';
 import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { createPlayer } from '../src/player.js';
-import { createPace } from '../src/render.js';
+import { createTrial, pixelSize } from '../src/render.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { VERSES, createDeck } from '../src/verses.js';
 import { WICKS } from '../src/world.js';
@@ -299,13 +300,20 @@ near(heard({ x: 10, z: 6 }, ear).pan, 0, 'in front');
 near(heard({ x: 13, z: 14 }, ear).far, 5, 'how far');
 assert.deepEqual(heard(undefined, ear), { far: 0, pan: 0 }, 'without a place it is right here');
 
-// slow machines: bigger pixels if they help, else as before
-const run = (seconds) => {
-  const pace = createPace();
-  for (let i = 0; i < 2000; i++) pace.watch(seconds(pace.extra));
-  return pace.extra;
+// the pixels: whole ones, two of the screen at least, about 540 on the short side of the picture
+const screens = [[390, 844, 3], [844, 390, 3], [667, 375, 2], [412, 915, 2.625], [820, 1180, 2], [1440, 900, 1], [1728, 1000, 2], [3840, 2000, 1]];
+assert.deepEqual(screens.map((s) => pixelSize(...s)), [2, 2, 2, 2, 3, 2, 4, 4]);
+// slow machines get bigger ones, if they help; a hiccup or a battery saver changes nothing, and after the first screen nobody asks again
+const tried = (seconds) => {
+  const trial = createTrial();
+  for (let i = 0; i < 2000; i++) trial.watch(seconds(trial.coarser, i));
+  assert.ok(trial.over);
+  return trial.coarser;
 };
-assert.deepEqual([run(() => 1 / 60), run((extra) => 0.05 / (extra + 1)), run((extra) => 0.09 / (extra * 0.3 + 1)), run(() => 1 / 30)], [0, 1, 2, 0]);
+assert.deepEqual([() => 1 / 60, (c) => 0.05 / (c + 1), (c) => 0.09 / (c * 0.3 + 1), () => 1 / 30, (c, i) => (i % 10 ? 1 / 60 : 0.4)].map(tried), [0, 1, 2, 0, 0]);
+
+// the thumb that walks: the lower left part of the picture, on a phone held in both ways
+assert.deepEqual([[60, 760, 390, 844], [300, 760, 390, 844], [60, 300, 390, 844], [90, 250, 844, 390], [500, 250, 844, 390], [90, 60, 844, 390]].map((p) => forThumb(...p)), [true, false, false, true, false, false]);
 
 // the pieces of all the rooms share one list: with the same name twice, the second room gets the thing of the first
 const names = new Map();

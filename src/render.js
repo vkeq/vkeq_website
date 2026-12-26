@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { W as MAP_W, H as MAP_H } from './map.js';
 
-// How a picture is made. Everything happens on the small canvas (one canvas pixel = 2 to 4 screen pixels):
+// How a picture is made. Everything happens on the small canvas (one canvas pixel = 2 to 4 pixels of the screen, see `pixelSize`):
 // 1. shapes: every solid thing leaves its colour, which way it faces and how far it is
 // 2. light: one pass over those pixels adds moon, torches, shadows, corner shade, steps of light and outlines
 // 3. effects: flames, halos, sparks, portals, drawn on top and hidden by what stands in front of them
@@ -24,6 +24,7 @@ const CELLS = [MAP_W + MARGIN * 2, MAP_H + MARGIN * 2];
 // How much each slot is sunk, in tiles. A thing says its slot with the third number of `pal`; slot 0 never moves.
 export const drops = { value: new Float32Array(SLOTS) };
 export const time = { value: 0 };
+export const speck = { value: 1 }; // how many pixels a spark is wide: the finer the picture, the more
 export const heroSpot = { value: new THREE.Vector3() }; // the middle of the hero, for his shadow and for the lights that must not cover him
 
 export const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
@@ -330,6 +331,7 @@ export function createEngine(canvas) {
     if (low[0] === w && low[1] === h) return;
     low = [w, h];
     renderer.setSize(w, h, false);
+    speck.value = Math.max(1, Math.round(Math.min(w, h) / 300));
     for (const t of [shapes, picture, ...glows.flat()]) t?.dispose();
     const depthTexture = new THREE.DepthTexture(w, h);
     shapes = new THREE.WebGLRenderTarget(w, h, { ...nearest, count: 2, depthTexture });
@@ -494,33 +496,33 @@ export function createEngine(canvas) {
 }
 
 /**
- * Slow machines get bigger pixels: `extra` is how much to add to the size of one. Never the other way round, or the picture
- * would keep changing. If bigger pixels do not help (a battery saver, an old processor) it goes back and stops trying.
+ * How many pixels of the screen make one of the game: always whole, so that they all look alike, and two at least, or it would not be
+ * pixel art any more. The short side of the picture gets about 540 of them, on every screen.
  */
-export function createPace({ slow = 1 / 38, frames = 50, most = 2 } = {}) {
-  let sum = 0;
-  let n = 0;
+export const pixelSize = (w, h, density, coarser = 0) => Math.max(2, Math.round((Math.min(w, h) * density) / 540)) + coarser;
+
+/**
+ * Is this machine quick enough for pixels that fine? Asked once, on the first screen: while one plays the picture never changes.
+ * `coarser` is how much to add to `pixelSize`. It counts how long most of the frames take, so a hiccup means nothing, and what does not
+ * help (a battery saver, an old processor) is taken back.
+ */
+export function createTrial({ slow = 1 / 38, frames = 24, most = 2 } = {}) {
+  let times = [];
   let before = 0;
-  let done = false;
   return {
-    extra: 0,
-    /** Seconds since the last frame. Returns true when `extra` has changed. */
+    coarser: 0,
+    over: false,
+    /** Seconds since the last frame. Returns true when `coarser` has changed. */
     watch(dt) {
-      if (done || dt > 0.3) return false; // the page was hidden
-      sum += dt;
-      if (++n < frames) return false;
-      const mean = sum / n;
-      sum = n = 0;
-      if (before && mean > before * 0.88) {
-        done = true;
-        this.extra--;
-        return true;
-      }
-      before = 0;
-      if (mean < slow || this.extra >= most) return false;
-      before = mean;
-      this.extra++;
-      return true;
+      if (this.over || times.push(dt) < frames) return false;
+      const middle = times.sort((a, b) => a - b)[frames >> 1];
+      times = [];
+      const helped = !before || middle < before * 0.88;
+      this.over = !helped || middle < slow || this.coarser >= most;
+      if (!helped) this.coarser--;
+      else if (!this.over) this.coarser++;
+      before = middle;
+      return !helped || !this.over;
     },
   };
 }

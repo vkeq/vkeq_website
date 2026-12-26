@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { buildGrid, findPath, sees, SPAWN } from './map.js';
-import { createEngine, createPace, time as clock } from './render.js';
+import { createEngine, createTrial, pixelSize, speck, time as clock } from './render.js';
 import { loadKit } from './kit.js';
 import { createCutaway, castFloor } from './cutaway.js';
 import { createCamera, heading, place, snap, enter, TITLE } from './camera.js';
@@ -82,7 +82,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 90);
   let farther = 1; // narrow screens see the hero from farther away
   let renderHeight = 1;
-  const pace = createPace();
+  const trial = createTrial();
 
   // Photo mode (used only by the scripts that make README images): fixed camera, no UI.
   const photo = { pixelScale: 0, camera: null, hideUI: false };
@@ -92,12 +92,14 @@ async function boot() {
     resized = true;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    // phones always render at 1/2 (small screens need every pixel), tablets at 1/3, desktops by window width
-    const auto = device.phone || w < 700 ? 2 : device.tablet ? 3 : w > 1800 ? 4 : 3;
-    const pixelScale = photo.pixelScale || auto + pace.extra;
-    renderHeight = Math.ceil(h / pixelScale);
-    engine.resize(Math.ceil(w / pixelScale), renderHeight);
-    camera.aspect = w / h;
+    const density = window.devicePixelRatio || 1;
+    const size = photo.pixelScale || pixelSize(w, h, density, trial.coarser) / density; // of a game pixel, in CSS pixels
+    const renderWidth = Math.ceil(w / size);
+    renderHeight = Math.ceil(h / size);
+    engine.resize(renderWidth, renderHeight);
+    canvas.style.width = `${renderWidth * size}px`; // a hair over the edge of the window, so that every pixel is whole
+    canvas.style.height = `${renderHeight * size}px`;
+    camera.aspect = renderWidth / renderHeight;
     // portrait screens: wider lens + camera pulled back so the room still fits
     const portrait = camera.aspect < 1;
     camera.fov = portrait ? 50 : 36;
@@ -366,7 +368,7 @@ async function boot() {
   // ---------------- Input ----------------
   const keys = new Set();
   let started = false;
-  const joystick = createJoystick($('#stick'), { onStart: () => (initAudio(), stopPath()) });
+  const joystick = createJoystick($('#stick'), canvas, { onStart: () => (initAudio(), stopPath()), tap });
 
   window.addEventListener('keydown', (e) => {
     if (!started) {
@@ -405,7 +407,7 @@ async function boot() {
   const raycaster = new THREE.Raycaster();
   raycaster.layers.enableAll();
   const ndc = new THREE.Vector2();
-  const view = createCamera(canvas, { busy: () => !started || UI.isPanelOpen(), tap });
+  const view = createCamera(canvas, { busy: () => !started || UI.isPanelOpen(), tap, stick: joystick });
   canvas.addEventListener('pointerdown', () => started && initAudio());
 
   // How far from the camera does a ray touch a barrel, a crate or a vase? A bit more is allowed around it: fingers are wide.
@@ -456,6 +458,10 @@ async function boot() {
     }
   }
 
+  // Nothing enlarges the page: Safari did it while one played, all the pixels grew and there was no way back.
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('touchmove', (e) => e.touches.length > 1 && e.cancelable && e.preventDefault(), { passive: false });
+
   // ---------------- HUD buttons ----------------
   const btnAction = $('#btn-action');
   btnAction.addEventListener('click', () => nearest && interact(nearest));
@@ -469,8 +475,14 @@ async function boot() {
       if ([...e.changedTouches].some((t) => b.contains(document.elementFromPoint(t.clientX, t.clientY)))) b.click();
     });
   // the stroke answers when the finger comes down, not when it leaves
-  $('#btn-strike').addEventListener('pointerdown', () => !UI.isPanelOpen() && swing());
-  $('#btn-strike').addEventListener('click', (e) => !e.detail && swing()); // chosen with a key or a screen reader
+  const btnStrike = $('#btn-strike');
+  btnStrike.addEventListener('pointerdown', () => {
+    if (UI.isPanelOpen()) return;
+    swing();
+    btnStrike.animate?.({ scale: [0.84, 1] }, 160);
+  });
+  btnStrike.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // two quick strokes are not a double tap
+  btnStrike.addEventListener('click', (e) => !e.detail && swing()); // chosen with a key or a screen reader
   $('#btn-menu').addEventListener('click', () => {
     sfx.ui();
     UI.showMenu(goTo, shrine.open);
@@ -546,7 +558,7 @@ async function boot() {
     const dt = real * action.pace(); // the game almost stops for the moment of a blow
     const time = timer.getElapsed();
     clock.value = time;
-    if (started && !photo.pixelScale && pace.watch(timer.getDelta())) resize();
+    if (!photo.pixelScale && entering < 1 && trial.watch(timer.getDelta())) resize();
 
     // ---- movement (keyboard has priority over click-to-walk) ----
     let mx = 0;
@@ -666,8 +678,8 @@ async function boot() {
       camTarget.set(...photo.camera.target);
     }
     camera.lookAt(camTarget);
-    camera.translateX(jolt[0] * pixel);
-    camera.translateY(jolt[1] * pixel);
+    camera.translateX(jolt[0] * pixel * speck.value);
+    camera.translateY(jolt[1] * pixel * speck.value);
     camera.updateMatrixWorld();
     tmp.subVectors(camera.position, player.root.position).setY(0).setLength(1.7);
     lantern.position.set(shown.x + tmp.x, 2.6, shown.z + tmp.z);

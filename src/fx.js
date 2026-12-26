@@ -1,20 +1,20 @@
 import * as THREE from 'three';
-import { LAYER, drops, heroSpot, time } from './render.js';
+import { LAYER, drops, heroSpot, speck, time } from './render.js';
 
 // Lights you can see. All of them move in the shader, so they cost nothing to the processor,
 // and all of them sink with the wall they hang on (`slot`, see cutaway.js).
 
 const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
-const SINK = `uniform float drops[${drops.value.length}]; uniform float time;\n`;
+const SINK = `uniform float drops[${drops.value.length}]; uniform float time, speck;\n`;
 // Light in the air gets thinner between the hero and the camera, so he is always the clearest shape
 export const CLEAR = `uniform vec3 hero;
   float clear(vec3 w) {
     vec3 way = cameraPosition - hero, d = w - hero; float t = dot(d, way) / max(dot(way, way), 1e-3);
     return mix(1., mix(.12, 1., smoothstep(.45, 1.5, length(d - way * clamp(t, 0., 1.)))), smoothstep(-.06, .04, t));
   }\n`;
-/** A material for the effects pass. The two shaders get `drops`, `time`, `hero` (declare what you use), bayer() and the output `o`. */
+/** A material for the effects pass. The two shaders get `drops`, `time`, `speck`, `hero` (declare what you use), bayer() and the output `o`. */
 export const make = (vertexShader, fragmentShader, blending = THREE.AdditiveBlending, extra = {}) =>
-  new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { drops, time, hero: heroSpot }, vertexShader: SINK + vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader, ...extra });
+  new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { drops, time, speck, hero: heroSpot }, vertexShader: SINK + vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader, ...extra });
 
 // Squares that always look at the camera: `at` = place and size, `tint` = colour and slot, `seed` = so they do not move together
 const BOARD = `
@@ -49,7 +49,7 @@ const GLINT_AT = `
     float on = 1. - abs(fract(time * (.22 + .16 * fract(seed * 7.3)) + seed) - .5) * 7.;
     c = tint.rgb * (1.1 + 1.7 * on);
     vec4 v = viewMatrix * vec4(position.x, position.y - drops[int(tint.w + .5)], position.z, 1.);
-    v.z += .12; gl_Position = on > 0. ? projectionMatrix * v : vec4(0., 0., -9., 1.); gl_PointSize = on > .7 ? 3. : on > .25 ? 2. : 1.;
+    v.z += .12; gl_Position = on > 0. ? projectionMatrix * v : vec4(0., 0., -9., 1.); gl_PointSize = speck * (on > .7 ? 3. : on > .25 ? 2. : 1.);
   }`;
 // Pixels that rise and go out, each on its own way
 const SPARK_AT = `
@@ -58,7 +58,7 @@ const SPARK_AT = `
     float s = way.z * 97., l = fract(time * (.16 + .2 * fract(s * 3.7)) + s), a = s * 5. + time * .5;
     vec3 w = position + vec3(cos(a), 0., sin(a)) * way.x * (.35 + .65 * fract(s * 1.9)) + vec3(0., l * way.y - drops[int(tint.w + .5)], 0.);
     c = tint.rgb * (1. - l) * 2.2 * smoothstep(0., .1, l);
-    vec4 v = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * v; gl_PointSize = fract(s * 7.1) > .7 && -v.z < 11. ? 2. : 1.;
+    vec4 v = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * v; gl_PointSize = speck * (fract(s * 7.1) > .7 && -v.z < 11. ? 2. : 1.);
   }`;
 const PLAIN = 'in vec3 c; void main(){ o = vec4(c, 1.); }';
 // Light that rises from something: a cone without ends, bright below
@@ -225,7 +225,7 @@ export function motes(scene, places, torches, random) {
         float s = kind.x * 90., k = .25 + .75 * fract(kind.x * 57.); vec3 w = position;
         if (kind.y < .5) { w += vec3(sin(time * .3 + s), sin(time * .5 + s * 2.), cos(time * .27 + s)) * vec3(.35, .18, .35); c = vec3(1., .62, .29) * k * .7; }
         else { float l = fract(time * (.45 + .35 * k) + s); w += vec3(sin(s + l * 5.) * .12, l * .95, cos(s * 3. + l * 4.) * .12); w.y -= drops[int(kind.z + .5)]; c = vec3(2.2, .8, .12) * (1. - l); }
-        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); gl_PointSize = 1.;
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); gl_PointSize = speck;
       }`,
       'in vec3 c; void main(){ o = vec4(c, 1.); }',
     ),

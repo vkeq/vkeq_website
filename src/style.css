@@ -21,7 +21,9 @@
   --red: #ff5470;
   --pixel: 'Press Start 2P', monospace;
   --body: 'Pixelify Sans', monospace;
-  --key: 72px; /* A and katana */
+  /* what a finger holds: small to the eye, so that one sees the rooms */
+  --stick: 60px; /* the mark of the joystick */
+  --key: 44px; /* A and katana */
 }
 
 * {
@@ -50,10 +52,8 @@ body {
 
 #game {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  left: 0;
+  top: 0; /* resize() in main.js gives it its size */
   display: block;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -102,19 +102,6 @@ kbd {
     4px 0 0 0 #4d3c8a,
     0 0 0 4px var(--line),
     0 8px 0 4px rgba(5, 2, 14, 0.45);
-}
-/* keys that can be pressed: light above, dark below */
-#btn-action,
-#btn-strike {
-  box-shadow: inset 4px 4px 0 var(--up), inset -4px -4px 0 var(--down), 0 0 0 4px var(--line), 0 8px 0 4px rgba(5, 2, 14, 0.45);
-}
-#btn-action {
-  --up: #ffeeb0;
-  --down: #dd952f;
-}
-#btn-strike {
-  --up: #7f69c6;
-  --down: #2b1f5c;
 }
 .menu button,
 .btn-row,
@@ -351,6 +338,9 @@ kbd {
   rotate: -90deg;
 }
 /* the thing itself shows how */
+#hint[data-hint='walk']:not([hidden]) ~ #stick:not(.active) {
+  opacity: 1;
+}
 #hint[data-hint='walk']:not([hidden]) ~ #stick:not(.active) .stick-knob {
   animation: nudge 1.6s steps(8) infinite;
 }
@@ -359,7 +349,7 @@ kbd {
 }
 @keyframes nudge {
   0%, 100% { translate: 0 0; }
-  50% { translate: 0 -24px; }
+  50% { translate: 0 -16px; }
 }
 @keyframes beat {
   50% { scale: 1.08; }
@@ -369,10 +359,12 @@ kbd {
   position: absolute;
   width: var(--key);
   height: var(--key);
-  border: 0;
-  background: var(--gold);
+  padding: 0;
+  border: 3px solid transparent; /* a finger has all of it, the eye a bit less */
+  background: rgba(255, 210, 87, 0.86) padding-box;
+  box-shadow: inset 0 0 0 2px rgba(27, 14, 51, 0.45);
   color: var(--bg);
-  font-size: 22px;
+  font-size: 16px;
   pointer-events: auto;
 }
 
@@ -385,12 +377,12 @@ kbd {
   padding: 0;
   border: 0;
   place-items: center;
-  background: rgba(62, 47, 124, 0.88);
+  background: none; /* the blade alone: its own dark line keeps it clear of any floor */
   pointer-events: auto;
 }
 #btn-strike .px-ico {
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
 }
 html[data-input='touch'] #btn-strike {
   display: grid;
@@ -1380,55 +1372,39 @@ body.photo #intro {
    a joystick, bigger touch targets and panels sized for the screen.
    ===================================================================== */
 
-/* --- on-screen joystick (touch only) --- */
+/* --- on-screen joystick (touch only): a faint mark at the bottom left, and all of it only under the thumb (src/joystick.js) --- */
 #stick {
   display: none;
   position: absolute;
   left: max(16px, env(safe-area-inset-left, 0px));
   bottom: max(20px, env(safe-area-inset-bottom, 0px));
-  width: var(--stick, 116px);
-  height: var(--stick, 116px);
-  pointer-events: auto;
-  touch-action: none;
-}
-.stick-base {
-  position: absolute;
-  inset: 0;
-  display: grid;
+  width: var(--stick);
+  height: var(--stick);
   place-items: center;
-  background: rgba(23, 17, 38, 0.55);
-  clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
-  box-shadow: inset 0 0 0 4px rgba(58, 47, 85, 0.9), inset 0 0 0 8px rgba(0, 0, 0, 0.5);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' shape-rendering='crispEdges'%3E%3Cpath d='M12 1H32L43 12V32L32 43H12L1 32V12Z' fill='%23171126' fill-opacity='.2' stroke='%23fff0d2'/%3E%3C/svg%3E") center / 100% no-repeat;
+  opacity: 0.36;
+  pointer-events: none; /* the fingers are on the picture */
 }
-.stick-base::before,
-.stick-base::after {
-  /* pixel cross that hints at the four directions */
-  content: '';
-  position: absolute;
-  background: rgba(154, 144, 184, 0.25);
-}
-.stick-base::before { width: 4px; height: 70%; }
-.stick-base::after { width: 70%; height: 4px; }
 .stick-knob {
-  position: relative;
-  z-index: 1;
-  width: 40%;
-  height: 40%;
-  background: var(--gold);
-  box-shadow: inset -6px -6px 0 #a8761c, inset 4px 4px 0 #ffe9a8, 0 0 0 4px var(--line);
-  opacity: 0.85;
+  width: 26%;
+  height: 26%;
+  background: #fff0d2;
+}
+#stick.active {
+  width: calc(var(--stick) * 1.5);
+  height: calc(var(--stick) * 1.5);
+  margin: calc(var(--stick) * -0.25); /* its middle stays where it was */
+  opacity: 0.8;
 }
 #stick.active .stick-knob {
-  opacity: 1;
-}
-#stick.active .stick-base {
-  background: rgba(23, 17, 38, 0.75);
+  width: 38%;
+  height: 38%;
 }
 
 
 /* --- touch input (phones, tablets, touch laptops in use) --- */
 html[data-input='touch'] #stick {
-  display: block;
+  display: grid;
 }
 html[data-input='touch'] .hud-buttons {
   gap: 12px;
@@ -1452,7 +1428,7 @@ html[data-input='touch'] #btn-strike {
   bottom: max(40px, calc(env(safe-area-inset-bottom, 0px) + 24px));
 }
 html[data-input='touch'] #btn-action {
-  margin-bottom: var(--above, 92px); /* over the katana */
+  margin-bottom: calc(var(--key) + 8px); /* over the katana */
 }
 /* the yellow A says it already: a small sign, but a finger has its 44px */
 html[data-input='touch'] #prompt {
@@ -1495,10 +1471,6 @@ html[data-input='touch'] #game {
 
 
 /* --- phone --- */
-html[data-device='phone'] {
-  --stick: 116px;
-  --key: 68px;
-}
 /* In the game: one row of small keys, flag, sounds, music, menu, with the map under it. A finger can press 44px around each. */
 html[data-device='phone'] :is(#lang, .hud-buttons) button {
   position: relative;
@@ -1653,15 +1625,11 @@ html[data-device='phone'][data-orient='portrait'] #panel-body {
 }
 
 /* phone held sideways: very little height, so everything gets compact */
-html[data-device='phone'][data-orient='landscape'] {
-  --stick: 100px;
-  --key: 60px;
-}
 html[data-device='phone'][data-orient='landscape'] #room-toast {
   top: max(20px, env(safe-area-inset-top, 0px));
 }
 html[data-device='phone'][data-orient='landscape'] #btn-action {
-  margin: 0 80px 0 0; /* beside it: there is no height */
+  margin: 0 calc(var(--key) + 8px) 0 0; /* beside it: there is no height */
 }
 html[data-device='phone'][data-orient='landscape'] #panel {
   padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px))
@@ -1771,8 +1739,8 @@ html[data-device='phone'][data-orient='landscape'] #legal a {
 
 /* --- tablet: roomy, bigger targets, centred panels --- */
 html[data-device='tablet'] {
-  --stick: 148px;
-  --key: 84px;
+  --stick: 76px;
+  --key: 56px;
 }
 html[data-device='tablet'] body {
   font-size: 19px;
@@ -1787,11 +1755,9 @@ html[data-input='touch'][data-device='tablet'] .hud-buttons button {
   padding: 0 12px;
   font-size: 19px;
 }
-html[data-device='tablet'] #btn-action {
-  font-size: 24px;
-}
-html[data-device='tablet'] #btn-action {
-  --above: 108px;
+html[data-device='tablet'] #btn-strike .px-ico {
+  width: 48px;
+  height: 48px;
 }
 html[data-device='tablet'] .wlabel {
   font-size: 18px;
@@ -1926,13 +1892,20 @@ a,
   -webkit-user-select: none;
   user-select: none;
 }
+/* but where one plays only `none` will do: two quick strokes with a thumb on the joystick are a double tap for Safari, and it enlarged
+   the page with all its pixels (main.js stops it too) */
+#game,
+#hud button,
+#lang button,
+#prompt {
+  touch-action: none;
+}
 
 /* press feedback on pointer-down, for mouse and touch alike: the button sinks one pixel step.
    Uses the individual `translate` property so it never fights the transforms set from JS. */
 .hud-buttons button:active,
 #lang button:active,
 #btn-action:active,
-#btn-strike:active,
 #panel-close:active,
 .menu button:active,
 .btn-row:active,

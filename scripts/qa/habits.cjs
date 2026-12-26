@@ -119,6 +119,39 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
       if (!(await shut(p))) await p.keyboard.press('Escape');
     }
 
+    // the joystick comes under the thumb, anywhere in the lower left; a quick touch there is still a tap, two fingers are still a pinch
+    const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const now = () => p.evaluate(() => ({ x: window.__dungeon.pos.x, z: window.__dungeon.pos.z, zoom: window.__dungeon.view.zoom, walking: window.__dungeon.walking }));
+    const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    const thumb = { x: 130, y: 540 };
+    const rest = await middle(p, '#stick');
+    await stand(20, 19);
+    let was = await now();
+    await touch('touchStart', thumb);
+    const ring = await middle(p, '#stick');
+    ok(Math.hypot(ring[0] - thumb.x, ring[1] - thumb.y) < 2, `the joystick is at ${ring}, the thumb at ${thumb.x},${thumb.y}`);
+    await touch('touchMove', { ...thumb, y: thumb.y - 60 });
+    await p.waitForTimeout(700);
+    await touch('touchEnd');
+    ok(far(was, await now()) > 0.6, 'the thumb does not walk the hero');
+    await p.waitForTimeout(250);
+    ok(String(await middle(p, '#stick')) === String(rest), 'the joystick does not go back to its corner');
+    await stand(20, 19);
+    await p.touchscreen.tap(thumb.x, thumb.y);
+    ok((await now()).walking, 'a tap in the lower left does not walk there');
+    await stand(20, 19);
+    was = await now();
+    await touch('touchStart', { ...thumb, id: 0 }, { x: 260, y: 400, id: 1 });
+    await touch('touchMove', { x: 100, y: 590, id: 0 }, { x: 300, y: 340, id: 1 });
+    await touch('touchEnd');
+    const then = await now();
+    ok(then.zoom < was.zoom - 0.05 && far(was, then) < 0.01, `a pinch that begins in the lower left: zoom ${was.zoom} to ${then.zoom}, ${far(was, then)} tiles walked`);
+    await p.evaluate(() => (window.__dungeon.view.zoom = 1));
+
+    // nothing one plays with may enlarge the page: for Safari two quick strokes with a thumb on the joystick are a double tap, unless it reads `none`
+    const loose = await p.$$eval('#game, #hud button, #lang button, #prompt', (all) => all.filter((el) => getComputedStyle(el).touchAction !== 'none').map((el) => el.id || el.outerHTML));
+    ok(!loose.length, `a double tap can enlarge the page from ${loose}`);
+
     // the chest opens before its panel: a second press is for who is in a hurry, and who leaves gets no panel
     const chest = () => stand(20, 8.4);
     await chest();

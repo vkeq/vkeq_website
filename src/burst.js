@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAYER, LAYER, solid } from './render.js';
+import { BAYER, LAYER, solid, speck } from './render.js';
 
 // What flies when something breaks: pieces, sparks and dust.
 // All the room they need is taken at the start and used in turns, so nothing is created while somebody plays.
@@ -31,16 +31,16 @@ export function createBursts(scene, random = Math.random) {
   points.setAttribute('from', new THREE.BufferAttribute(spark.from, 4)); // place, birth
   points.setAttribute('way', new THREE.BufferAttribute(spark.way, 4)); // speed, length of life
   points.setAttribute('tint', new THREE.BufferAttribute(spark.tint, 3));
-  const effect = (vertexShader, fragmentShader, blending) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { now }, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader });
+  const effect = (vertexShader, fragmentShader, blending) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { now, speck }, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader });
   const sparks = new THREE.Points(
     points,
     effect(
-      `attribute vec4 from, way; attribute vec3 tint; uniform float now; out vec3 c;
+      `attribute vec4 from, way; attribute vec3 tint; uniform float now, speck; out vec3 c;
       void main() {
         float a = now - from.w, k = a / way.w;
         if (k < 0. || k >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
         vec3 w = from.xyz + way.xyz * (1. - exp(-a * 3.)) / 3. - vec3(0., 2.6 * a * a, 0.); w.y = max(w.y, .03);
-        c = tint * (1. - k * k); gl_PointSize = k < .4 ? 2. : 1.; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+        c = tint * (1. - k * k); gl_PointSize = speck * (k < .4 ? 2. : 1.); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
       }`,
       'in vec3 c; void main(){ o = vec4(c, 1.); }',
       THREE.AdditiveBlending,

@@ -17,6 +17,7 @@ export const TITLE = {
 const DISTANCE = 10.1;
 const AHEAD = 2; // it looks a bit past the hero, who stays in the lower part of the picture
 const TAP = 10; // pixels a finger may move and still be a tap
+const TOGETHER = 180; // milliseconds between the two fingers of a pinch
 
 const clamp = (v, [a, b]) => Math.min(b, Math.max(a, v));
 
@@ -91,13 +92,14 @@ export function snap(x, z, view, pixel) {
 }
 
 /**
- * Fingers and mouse on the canvas: one turns, two zoom, a quick touch is a tap.
+ * Fingers and mouse on the canvas: one turns, two zoom, a quick touch is a tap, and the left thumb walks (`stick`, joystick.js).
  * `busy()` true = leave everything alone (a panel is open, the game has not started).
  */
-export function createCamera(el, { busy, tap }) {
+export function createCamera(el, { busy, tap, stick }) {
   const view = { yaw: innerWidth > innerHeight ? -0.12 : 0, ...START };
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const fingers = new Map();
+  let landed = -1e9; // when the last finger came down
   const speed = { yaw: 0, pitch: 0 };
   const ride = createRide();
   let left = view.yaw; // where the last frame left it
@@ -108,6 +110,11 @@ export function createCamera(el, { busy, tap }) {
   el.addEventListener('pointerdown', (e) => {
     if (busy() || e.button > 0) return;
     el.setPointerCapture?.(e.pointerId);
+    const pinch = e.timeStamp - landed < TOGETHER;
+    landed = e.timeStamp;
+    const thumb = pinch && stick.yield();
+    if (thumb) fingers.set(thumb.id, { x: thumb.x, y: thumb.y, x0: thumb.x, y0: thumb.y });
+    else if (e.pointerType !== 'mouse' && !(pinch && fingers.size) && stick.take(e)) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, turning: fingers.size > 0 });
     if (fingers.size > 1) for (const f of fingers.values()) f.turning = true; // two fingers are never a tap
     speed.yaw = speed.pitch = 0; // touching stops the glide
