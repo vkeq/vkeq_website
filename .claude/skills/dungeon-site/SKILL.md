@@ -52,12 +52,17 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `src/rooms/decor.js` has reusable props (rug, banner, candles, `candlestick`, `arms` = the shield of the house on a wall, `pillar`). Pieces of ours go in `kit.pieces.name ??= …` before `add`, made with `block`,
   `turned`, `tube`, `clump` (shapes.js), `sculpt` (sculpt.js) or `frozen` (the hero as a statue); a name is used once in the whole dungeon.
   Register interactables with `ctx.item({ id, x, z, radius, prompt: () => T('prompts.x'), hitBox: [x,y,z,w,h,d], sound: 'sfxName', action })`.
+  With `stand: { x, z }` a tap on it leads to that exact place, for things that stand close together.
   Call `ctx.solid(x, z, halfWidth, halfDepth)` for what a prop occupies.
 - `src/facts.js` – market anecdotes (EN/IT) by category; objects open them with `actions.fact('gold' | 'oil' | 'futures' | 'books')`, the PC has its own page for them.
 - `src/pc.js` + `pc.css` + `src/tape.js` – the trading PC: the game "Read the tape", the setup (from `bio.facts`), the anecdotes. Loaded by `actions.pc`
   when somebody uses it. tape.js has no DOM: `createScene(seed)` gives trades, waiting orders, price, answer and place of the sign; `WORDS` the texts
   in both languages. Every number is invented: no market, no money, no promise. `npm run check` reads 300 scenes with the definitions only, and fails
   if a short cut (more volume, last move, their opposite) becomes a good reader. A new kind of scene needs its script, its two lines and its definition there.
+- `src/rooms/columns.js` – the payouts as columns of coins on the two sides of the chest, the oldest on the left. How tall each is comes from
+  `columns()` in figures.js: one scale for all, from zero, the last twelve payouts. They rise the first time the chest opens (`rise()`, then
+  `actions.payouts`: the panel after `SHOW` ms, the camera a step back, a tap anywhere opens it now) and stay up for the whole visit. Their plates
+  are solid from the start. Each column is an item: month and amount are its prompt, its key plays its note. `visited` = what was done here.
 - `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars they are
   found by name, `logo-<id>`, and `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
 - `src/audio.js` + `scripts/sounds.mjs` – real recordings in six packs, `public/sounds/<name>.bin`: one for the hero and the interface, one for
@@ -68,7 +73,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `radius` must be reachable: some free cell centre must be closer than `radius - 0.15`, or click-to-walk fails.
 - `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. A panel has an `icon` and a `skin`: `paper` (what is written: notice
   board, books, verses), `screen` (the trading PC) or `stone` (the rest). A skin is only a set of CSS variables on `#panel[data-skin]` in style.css.
-  `src/hud.js` (where the prompt can stand, which hint comes next) and `src/figures.js` (payouts by firm) are the plain maths that check.mjs tests.
+  `src/hud.js` (where the prompt can stand, which hint comes next) and `src/figures.js` (payouts by firm and as columns) are the plain maths
+  that check.mjs tests.
 - `src/voxel.js` – `VoxBatch` (many boxes, one draw call), `label()` (HTML labels anchored to 3D objects).
 - `src/device.js` – device detection: sets `<html data-device="phone|tablet|desktop" data-input="touch|mouse" data-orient>`
   (UA + pointer/hover media + screen short side; `?device=phone` forces one). Input switches live on hybrids.
@@ -115,7 +121,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
 
 ## Budget
 Whole dungeon: about 70 draw calls and 250k triangles in a frame (`engine.stats`). Used now: 36 of 40 lamps (`LIGHTS`: one too many stays dark
-and warns), 74 of 96 slots (`SLOTS`: one too many throws). A tile keeps its eight strongest lamps: a ninth nearby does nothing.
+and warns), 80 of 96 slots (`SLOTS`: one too many throws; six of them are the columns of the payouts, which can become twelve).
+A tile keeps its eight strongest lamps: a ninth nearby does nothing.
 No NaN in shaders: no `pow` of a negative, no division without `max(d, 1e-4)`, `normalize(v + 1e-5)`, `smoothstep` with growing edges, peaks clamped.
 Shaders are template strings: no backticks in their comments.
 Everything is drawn once during the intro (`engine.warm`), so nothing is compiled later: build things at the start, hide them, show them when needed.

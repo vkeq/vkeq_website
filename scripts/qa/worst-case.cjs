@@ -50,7 +50,8 @@ fs.mkdirSync(OUT, { recursive: true });
         await p.evaluate((id) => { const it = window.__dungeon.items.find((i) => i.id === id); window.__dungeon.teleport(it.x, it.z + 0.6); }, id);
         await p.waitForTimeout(900);
         await p.evaluate((id) => window.__dungeon.goTo(id), id);
-        await p.waitForTimeout(1200);
+        await p.waitForFunction(() => !document.querySelector('#panel').hidden, null, { timeout: 15000 }); // the first time the chest shows its columns before
+        await p.waitForTimeout(600);
         await p.screenshot({ path: `${OUT}${dname}-${fname}-${id}.png` });
         over[id] = await p.evaluate(() => {
           const body = document.querySelector('#panel-body');

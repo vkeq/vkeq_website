@@ -64,7 +64,8 @@ const D = {
     const actionBtn = await p.isVisible('#btn-action');
     if (promptVisible) { if (touch) await p.tap('#prompt'); else await p.click('#prompt'); }
     else await p.evaluate(() => window.__dungeon.goTo('chest'));
-    await p.waitForTimeout(2500);
+    await p.waitForFunction(() => !document.querySelector('#panel').hidden, null, { timeout: 15000 }); // after the columns have risen
+    await p.waitForTimeout(600);
     await p.screenshot({ path: path.join(OUT, name + '-4panel.png') });
     const info = await p.evaluate(() => ({ dev: document.documentElement.dataset.device, input: document.documentElement.dataset.input, w: innerWidth, h: innerHeight }));
     info.panel = await p.textContent('#panel-title').catch(() => '');

@@ -10,6 +10,7 @@ import { buildProps } from './props.js';
 import { createPlayer } from './player.js';
 import { iconHTML } from './icons.js';
 import { createHints } from './hud.js';
+import { SHOW } from './rooms/columns.js';
 import { buildShrine } from './rooms/shrine.js';
 import { createBursts } from './burst.js';
 import { createAction } from './action.js';
@@ -126,12 +127,12 @@ async function boot() {
   const pos = new THREE.Vector3(SPAWN.x, 0, SPAWN.z);
   player.root.position.copy(pos);
 
-  // First the gesture, the sound and the lid that lifts, then the panel. One at most is on its way: { it, at, open, drop }.
+  // First the gesture, the sound and the lid that lifts, then the panel. One at most is on its way: { it, at, open, drop, lean }.
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let coming = null;
-  const after = (ms, show) => (...args) => {
+  const after = (ms, show, lean = 1) => (...args) => {
     if (calm.matches) return show(...args);
-    coming = { at: performance.now() + ms, open: () => show(...args), drop: args[0] };
+    coming = { at: performance.now() + ms, open: () => show(...args), drop: args[0], lean };
   };
   function openNow() {
     const { open } = coming;
@@ -152,6 +153,8 @@ async function boot() {
     },
     bio: after(250, UI.showBio),
     performance: after(650, UI.showPerformance),
+    payouts: after(SHOW, UI.showPerformance, -1), // the first time: the columns of coins rise, and the camera steps back to show them all
+    recast: () => engine.recast(scene),
     social: after(250, UI.showSocial),
     allSocials: after(250, UI.showAllSocials),
     fact: (cat) => UI.showFact(cat, () => sfx[FACT_SOUND[cat]]?.()),
@@ -329,11 +332,11 @@ async function boot() {
   function goToItem(it) {
     const route = findPath(grid, Math.round(pos.x), Math.round(pos.z), (x, z) => Math.hypot(x - it.x, z - it.z) < it.radius - 0.15);
     if (!route) return;
-    path = smooth(route);
+    path = smooth(it.stand ? [...route, it.stand] : route); // `stand`: the exact place in front of it
     pendingItem = it;
     const last = path[path.length - 1];
     showMarker(last.x, last.z);
-    if (route.length <= 1) arrive();
+    if (route.length <= 1 && !it.stand) arrive();
   }
   function goTo(id) {
     const it = items.find((i) => i.id === id);
@@ -428,6 +431,7 @@ async function boot() {
   }
   // A tap (or a click) goes there, or to the object under the finger. Turning the view is in camera.js.
   function tap(x, y) {
+    if (coming?.lean < 0) return openNow(); // the columns rise only once, but not everybody wants to look at them
     // a word leads to its own thing, not to what is behind it: the gold sign over the board, and the names in the air
     const on = (el) => ((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)(el.getBoundingClientRect());
     const word = onBoard() && on(sign) ? board : labels.find((_, i) => labelEls[i].style.opacity === '1' && on(labelEls[i]))?.position;
@@ -669,7 +673,7 @@ async function boot() {
       v = enter({ ...title, yaw: title.yaw + sway }, v, entering * entering * (3 - 2 * entering));
       if (!started) player.facing = title.yaw + 0.25;
     }
-    lean += ((coming || (lean > 0.5 && UI.isPanelOpen()) ? 1 : 0) - lean) * (1 - Math.exp(-real * 6));
+    lean += ((coming?.lean ?? (lean > 0.5 && UI.isPanelOpen() ? 1 : 0)) - lean) * (1 - Math.exp(-real * 6));
     const { eye, target, distance } = place({ ...v, zoom: v.zoom * (1 - LEAN * lean) }, shown.x, shown.z, farther);
     const pixel = (2 * (distance - 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight; // its size where the hero is
     // While he walks the hero moves by whole pixels, and the camera with him: what is near him does not shimmer.

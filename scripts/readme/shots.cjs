@@ -50,6 +50,7 @@ const SHOTS = [
         const it = window.__dungeon.items.find((i) => i.id === id);
         it.action();
       }, s.act);
+      await p.waitForFunction(() => !document.querySelector('#panel').hidden); // the first time the chest shows its columns before
     }
     await p.waitForTimeout(2500);
     await p.screenshot({ path: path.join(OUT, s.name + '.png') });

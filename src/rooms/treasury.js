@@ -8,6 +8,7 @@ import { sculpt } from '../sculpt.js';
 import { turned } from '../shapes.js';
 import { arms, pillar, rug } from './decor.js';
 import { chartScreen } from './screens.js';
+import { payoutColumns } from './columns.js';
 
 // Treasure room: x 13..27, z 2..11. A gold chest on round steps between a bull and a bear, gold in every corner.
 // The tiles x 25..27, z 5..8 stay free: there is the hollow wall of the garden (rooms/shrine.js).
@@ -26,7 +27,7 @@ export function buildTreasury(ctx) {
   makePieces(pieces, random);
   const [north, south, west, east] = ['north', 'south', 'west', 'east'].map((w) => cut.side('treasury', w));
 
-  chest(ctx);
+  chest(ctx, payoutColumns(ctx, CHEST, rng(9)));
   chart(ctx, north);
   rug(ctx, 19, 8, 21, 11, { inset: 0.4 });
 
@@ -151,8 +152,8 @@ export function buildTreasury(ctx) {
   }
 }
 
-// ------------------------------------------------ the chest → performance
-function chest(ctx) {
+// ------------------------------------------------ the chest → performance. `rise()`: the columns of coins, see columns.js
+function chest(ctx, rise) {
   const { scene, world, actions, kit, updaters } = ctx;
   const { glows } = world;
   const { x, y, z, scale } = CHEST;
@@ -240,12 +241,12 @@ function chest(ctx) {
     z,
     radius: 2.6,
     prompt: () => T('prompts.chest'),
-    hitBox: [x, 0.6, z, 2.4, 1.2, 2.2],
+    hitBox: [x, 0.6, z, 1.9, 1.2, 2.2], // not wider than it looks: beside it a finger means a column
     sound: 'chest',
     action: () => {
       if (target === 0) burst();
       target = 1;
-      actions.performance(() => (target = 0));
+      actions[rise() ? 'payouts' : 'performance'](() => (target = 0));
     },
   });
 }

@@ -39,8 +39,8 @@ still flickers with red and green candles, next to a globe and an armchair.
 
 Beyond the northern corridor lies the hoard. A golden bull and a golden bear glare at each other, coins spill
 across the floor, and on the far wall a chart keeps moving even when nobody is watching. In the middle sits the
-great chest: open it and the keeper's record pours out, with profit, win rate and every payout. They say one wall
-of this room sounds hollow.
+great chest: open it and the keeper's record pours out, with profit, win rate and every payout, while a column of
+coins rises from the floor for each of them, as tall as its amount. They say one wall of this room sounds hollow.
 
 ### IV · The Portal Room
 

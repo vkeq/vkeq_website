@@ -9,7 +9,7 @@ import { createStore } from '../src/store.js';
 import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
 import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
-import { byFirm, ends } from '../src/figures.js';
+import { byFirm, columns, ends } from '../src/figures.js';
 import { clearOf, createHints } from '../src/hud.js';
 import { STAMPS } from '../src/icons.js';
 import { forThumb } from '../src/joystick.js';
@@ -418,5 +418,14 @@ for (const left of [1, STOP]) {
 // both languages have the same words
 const shape = (w) => JSON.stringify(w, (_, v) => (typeof v === 'function' ? 'f' : typeof v === 'string' ? 's' : v));
 assert.equal(shape(WORDS.en), shape(WORDS.it));
+// the columns of coins tell the truth: one scale for all, from zero, the oldest on the left, and none inside another
+const row = columns(payouts);
+assert.deepEqual(row.map((c) => c.payout.date), payouts.map((p) => p.date).sort().slice(-12));
+for (const { tall, payout } of row) near(tall, (row[0].tall / row[0].payout.amount) * payout.amount, `the column of ${payout.date}`);
+for (let n = 0; n < 15; n++) {
+  const many = columns(Array.from({ length: n }, (_, i) => ({ date: `2025-${10 + i}`, amount: i % 4 ? i * 1000 : 'none' })).reverse());
+  assert.deepEqual(many.map((c) => c.payout.date), Array.from({ length: Math.min(n, 12) }, (_, i) => `2025-${10 + i + Math.max(0, n - 12)}`), 'the last twelve');
+  assert.ok(many.every((c, i) => c.tall >= 0 && c.note >= 0 && c.note <= 12 && Math.abs(c.x) < 4.1 && !(i && c.x - many[i - 1].x < c.wide)), `${n} payouts`);
+}
 
 console.log('check ok');
