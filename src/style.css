@@ -453,6 +453,9 @@ html[data-input='touch'] #btn-strike {
   color: #f4ecff;
   text-shadow: 2px 2px 0 #1b0e33;
 }
+#intro-tag {
+  display: none; /* a phone says the trade here, a larger screen in the game */
+}
 #start {
   display: inline-flex;
   align-items: center;
@@ -589,6 +592,7 @@ html[data-input='touch'] #btn-strike {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px 18px;
   width: 100%;
   max-width: 560px;
@@ -1694,32 +1698,77 @@ html[data-device='phone'][data-orient='landscape'] .map {
   height: max(180px, calc(100dvh - 142px));
 }
 
-/* the question takes the place of the hint */
-html[data-device='phone'][data-orient='landscape'] #intro {
-  padding-top: max(8px, env(safe-area-inset-top, 0px));
+/* --- the first screen of a phone: the hero is whole, between the words and the button --- */
+html[data-device='phone'] :is(#intro-sub, #intro-tag) {
+  margin-bottom: 0;
+  text-shadow: var(--outline); /* the arch and the torches behind them are bright */
 }
+html[data-device='phone'] #intro-tag {
+  display: block;
+  margin-top: 6px;
+  font-size: 16px;
+  color: #ffe9a8;
+}
+html[data-device='phone'][data-orient='portrait'] #intro {
+  background: linear-gradient(to bottom, rgba(var(--night), 0.88), rgba(var(--night), 0.72) 34%, transparent 44%, transparent 56%, rgba(var(--night), 0.72) 74%, rgba(var(--night), 0.94));
+}
+/* the question takes the place of the hint: one line and two answers that weigh the same */
 html[data-device='phone'] #intro:has(#ask:not([hidden])) #intro-hint {
   display: none;
 }
-html[data-device='phone'][data-orient='landscape'] #intro:has(#ask:not([hidden])) {
-  grid-template-areas: '. .' '. name' '. go' 'foot foot';
-  background: linear-gradient(to top, rgba(var(--night), 0.94), transparent 45%), linear-gradient(to left, rgba(var(--night), 0.86), rgba(var(--night), 0.62) 40%, transparent 68%);
+html[data-device='phone'] #ask {
+  gap: 6px;
+  padding: 7px 10px 8px;
+  font-size: clamp(14px, 3.9vw, 15px);
+  line-height: 1.25;
+  border: 2px solid var(--edge);
+  box-shadow: none;
+}
+html[data-device='phone'] #ask :is(button, a) {
+  position: relative;
+  min-height: 32px;
+  padding-block: 4px;
+  font-size: 16px;
+}
+/* a finger has 44px for each */
+html[data-device='phone'] #ask :is(button, a)::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+html[data-device='phone'] .intro-foot {
+  gap: 4px;
+  padding-top: 20px;
+}
+/* an upright phone with little height, like the iPhone SE: he needs all there is */
+@media (max-height: 600px) {
+  html[data-device='phone'][data-orient='portrait'] #intro {
+    padding-top: max(52px, calc(env(safe-area-inset-top, 0px) + 44px));
+  }
+  html[data-device='phone'][data-orient='portrait'] #intro-sub {
+    margin-top: 12px;
+    font-size: 20px;
+  }
+  html[data-device='phone'][data-orient='portrait'] #start {
+    min-height: 48px;
+    padding-block: 6px;
+  }
+  html[data-device='phone'][data-orient='portrait'] .intro-foot {
+    padding-top: 12px;
+  }
+}
+/* sideways the words are at the right, and nothing is over the hero */
+html[data-device='phone'][data-orient='landscape'] #intro {
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+}
+html[data-device='phone'][data-orient='landscape'] .intro-name {
+  margin-bottom: 18px;
 }
 html[data-device='phone'][data-orient='landscape'] .intro-foot {
-  gap: 4px;
   padding-top: 14px;
 }
-html[data-device='phone'][data-orient='landscape'] #ask {
-  flex-wrap: nowrap;
-  max-width: 700px;
-  gap: 14px;
-  padding: 8px 12px;
-  font-size: 15px;
-  line-height: 1.25;
-  text-align: left;
-}
-html[data-device='phone'][data-orient='landscape'] #ask-text {
-  flex-basis: 0;
+html[data-device='phone'][data-orient='landscape'] #intro:has(#ask:not([hidden])) #intro-title {
+  font-size: 48px;
 }
 html[data-device='phone'][data-orient='landscape'] #legal a {
   min-height: 32px;

@@ -18,8 +18,8 @@ import { createDeck } from './verses.js';
 import { initAudio, sfx, ambient, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
 import * as UI from './ui.js';
 import { labels } from './voxel.js';
-import { t, onLangChange } from './i18n.js';
-import { IS_DRAFT } from './config.js';
+import { t, tr, onLangChange } from './i18n.js';
+import { CONFIG, IS_DRAFT } from './config.js';
 import { device, onDeviceChange, haptic } from './device.js';
 import { createJoystick } from './joystick.js';
 
@@ -47,6 +47,7 @@ async function boot() {
   let state = 'loading'; // then 'ready', or 'broken' if the models did not arrive, or 'unable' if this browser has no WebGL 2
   const introText = () => {
     $('#intro-sub').textContent = t('introSub');
+    $('#intro-tag').textContent = tr(CONFIG.tagline);
     $('#start').className = state;
     $('#start').innerHTML = state === 'ready' ? iconHTML('katana') + t('introStart') : t({ loading: 'introLoading', broken: 'introBroken', unable: 'introUnable' }[state]);
     $('#intro-hint').textContent = t(device.touch ? 'introHintTouch' : 'introHint');
