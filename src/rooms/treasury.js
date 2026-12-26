@@ -4,10 +4,9 @@ import { t as T } from '../i18n.js';
 import { rng } from '../textures.js';
 import { KitBatch, block, madeOf, palette } from '../kit.js';
 import { LAYER, solid } from '../render.js';
-import { onWall } from '../cutaway.js';
 import { sculpt } from '../sculpt.js';
 import { turned } from '../shapes.js';
-import { rug } from './decor.js';
+import { arms, pillar, rug } from './decor.js';
 import { chartScreen } from './screens.js';
 
 // Treasure room: x 13..27, z 2..11. A gold chest on round steps between a bull and a bear, gold in every corner.
@@ -40,7 +39,7 @@ export function buildTreasury(ctx) {
     if (name === 'bull') kit.add('horns', x, 0.5, z, { turn, slot, scale: 1.12 });
     ctx.solid(x, z, 0.62, 0.42);
     glows.halo(x, 0.95, z, 2.2, '#ffb84a', 0.2, slot);
-    for (let i = 0; i < 6; i++) glows.star(x + between(-0.45, 0.45), between(0.8, 1.45), z + between(-0.2, 0.2), '#fff0b0', slot);
+    for (let i = 0; i < 6; i++) glows.glint(x + between(-0.45, 0.45), between(0.8, 1.45), z + between(-0.2, 0.2), '#fff0b0', slot);
   }
 
   // ---------- gold in the corners → anecdotes about gold
@@ -74,7 +73,7 @@ export function buildTreasury(ctx) {
     kit.add('crown', x, 0.85, z, { scale: 1.15, turn: 0.3 });
     glows.halo(x, 1.05, z, 1.7, '#ffc04a', 0.32);
     glows.beam(x, 0.9, z, 0.28, 0.4, 1.3, '#ffd67a', 0.2);
-    for (let i = 0; i < 5; i++) glows.star(x + between(-0.24, 0.24), between(0.95, 1.2), z + between(-0.24, 0.24));
+    for (let i = 0; i < 5; i++) glows.glint(x + between(-0.24, 0.24), between(0.95, 1.2), z + between(-0.24, 0.24));
     ctx.solid(x, z, 0.3);
   }
 
@@ -87,7 +86,7 @@ export function buildTreasury(ctx) {
     kit.add('candle_triple', x + 0.34, 0.5, z + 0.32, { scale: 0.8 });
     kit.add('trunk_large_A', 25.05, 0, 10.75, { turn: 0.24, scale: 1.12 });
     kit.add('trunk_small_A', 25, 0.56, 10.72, { turn: -0.3, scale: 1.3 });
-    for (let i = 0; i < 4; i++) glows.star(x + between(-0.4, 0.4), between(0.7, 0.95), z + between(-0.4, 0.4));
+    for (let i = 0; i < 4; i++) glows.glint(x + between(-0.4, 0.4), between(0.7, 0.95), z + between(-0.4, 0.4));
     ctx.solid(x, z, 0.5);
     ctx.solid(25.05, 10.75, 0.44, 0.38);
   }
@@ -96,20 +95,13 @@ export function buildTreasury(ctx) {
   ctx.solid(13.2, 6.5, 0.38, 0.45);
 
   // ---------- on the walls
-  for (const [side, along] of [[north, 13.3], [north, 26.7], [south, 17.1], [south, 22.9]]) hang('banner_shield_red', side, along, { 1: GOLD });
-  for (const [side, along] of [[west, 2.6], [west, 10.6], [east, 2.6]]) {
-    const [x, z] = onWall(side, along, 0.05);
-    kit.add('sword_shield', x, 1.2, z, { turn: side.turn, slot: side.slot, strips: { 4: RED, 24: RED } });
-  }
+  for (const [side, along] of [[north, 13.3], [north, 26.7], [south, 17.1], [south, 22.9]]) arms(ctx, side, along, RED);
+  for (const [side, along] of [[west, 2.6], [west, 10.6], [east, 2.6]]) arms(ctx, side, along);
 
   // ---------- what the katana can break
   for (const [kind, x, z] of [['vase', 13.35, 5.25], ['vase', 13.4, 7.75], ['vase', 16.35, 1.98], ['vase', 23.65, 1.98], ['vase', 22.35, 11.05], ['barrel', 23.1, 11.0], ['vase', 26.95, 8.75]]) ctx.breakable(kind, x, z, random() * 6);
 
-  function hang(name, side, along, strips) {
-    const [x, z] = onWall(side, along, -0.25);
-    kit.add(name, x, 0.05, z, { turn: side.turn, slot: side.slot, strips });
-  }
-  /** A heap of coins, `r` wide and `h` high, with stars on it. */
+  /** A heap of coins, `r` wide and `h` high, with glints on it. */
   function heap(x, z, r, h) {
     kit.add('mound', x, 0, z, { turn: random() * 6, scale: [r, h, r] });
     const n = Math.round(250 * r * r);
@@ -130,7 +122,7 @@ export function buildTreasury(ctx) {
     glows.halo(x, h * 0.7, z, r * 2.6, '#ffa838', 0.24);
     for (let i = 0; i < 9 * r; i++) {
       const [a, f] = [random() * 6.283, Math.sqrt(random())];
-      glows.star(x + Math.cos(a) * f * r, h * (1 - f) + 0.08, z + Math.sin(a) * f * r);
+      glows.glint(x + Math.cos(a) * f * r, h * (1 - f) + 0.08, z + Math.sin(a) * f * r);
     }
   }
   /** A small chest that somebody left open. */
@@ -154,7 +146,7 @@ export function buildTreasury(ctx) {
     glows.halo(x, 0.4, z, 2, '#ffa838', 0.26);
     for (let i = 0; i < 8; i++) {
       const [px, pz] = at(between(-0.4, 0.4), between(-0.4, 0.4));
-      glows.star(px, between(0.25, 0.62), pz);
+      glows.glint(px, between(0.25, 0.62), pz);
     }
   }
 }
@@ -186,7 +178,7 @@ function chest(ctx) {
   const beam = glows.beam(x, y + 0.5, z, 0.5, 1.15, 2.4, '#ffcf5a', 0);
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4;
-    glows.star(x + Math.cos(a) * 0.72, y + 0.12 + ((i * 0.37) % 1) * 0.8, z + Math.sin(a) * 0.58);
+    glows.glint(x + Math.cos(a) * 0.72, y + 0.12 + ((i * 0.37) % 1) * 0.8, z + Math.sin(a) * 0.58);
   }
 
   // coins that jump out when it opens: one mesh for all of them
@@ -269,7 +261,7 @@ function chart(ctx, north) {
   world.cut.follow(screen, slot);
   kit.add('frame', 20, 0, north.at, { slot });
   for (const x of [17.32, 22.68]) {
-    kit.add('pillar_decorated', x, 0, north.at + 0.4, { slot, strips: { ...STONE, 24: RED } });
+    pillar(ctx, x, north.at + 0.4, slot, STONE);
     ctx.solid(x, north.at + 0.4, 0.4);
   }
   const light = new THREE.PointLight('#5ad1ff', 4, 6);

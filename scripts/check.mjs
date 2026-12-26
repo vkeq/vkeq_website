@@ -7,10 +7,12 @@ import { createStore } from '../src/store.js';
 import { PITCH, TITLE, enter, glide, heading, place, snap, turn } from '../src/camera.js';
 import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
+import { unpackKit } from '../src/kit.js';
 import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { createPace } from '../src/render.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { VERSES, createDeck } from '../src/verses.js';
+import { WICKS } from '../src/world.js';
 
 // nothing is saved without a yes, except the answer
 const box = (saved = {}) => ({ saved, getItem: (k) => saved[k] ?? null, setItem: (k, v) => (saved[k] = v), removeItem: (k) => delete saved[k] });
@@ -121,7 +123,6 @@ assert.equal(castFloor(from, { x: 0, y: 0.1, z: -1 }, grid, () => 2), null, 'the
 const cut = createCutaway();
 cut.update(0.016, { x: 20, y: 0, z: 21 }, { x: 14, y: 4, z: 28 }, true);
 assert.deepEqual([[17, 14], [17, 25], [14, 17], [26, 17]].map(([x, z]) => cut.tall(x, z) > 1), [true, false, false, true], 'seen from the south-west the north and east walls stand');
-
 // the walls of a passage: up beyond the hero and around him, down when it lies between him and the camera
 const passage = (hero, eye) => (cut.update(0.016, { x: 20, y: 0, z: hero }, { x: 20, y: 4, z: eye }, true), [18, 22].map((x) => cut.tall(x, 13) > 1));
 assert.deepEqual([passage(18, 25), passage(13, 20), passage(10, 17), passage(16, 9)], [[true, true], [true, true], [false, false], [false, false]], 'from the hall, inside, from the treasury, from the hall looking back');
@@ -191,5 +192,16 @@ for (const file of readdirSync('src', { recursive: true }).filter((f) => f.endsW
     names.set(name, file);
   }
 assert.ok(names.size > 20, 'they are found');
+
+// the flames of world.js stand on the wicks (strip 7) of the model
+const { position, strip } = unpackKit(readFileSync('public/models/kaykit.bin')).pieces.candle_triple;
+for (const [x, y, z] of WICKS) {
+  const wick = [...strip.keys()].filter((i) => strip[i] === 7 && Math.hypot(position[i * 3] - x, position[i * 3 + 2] - z) < 0.1);
+  assert.ok(Math.abs(Math.max(...wick.map((i) => position[i * 3 + 1])) - y) < 0.03, `no wick ends at ${[x, y, z]}`);
+}
+
+// the marks on the ring of the portal: a row with a letter too many would bend them
+const marks = readFileSync('src/rooms/portals.js', 'utf8').match(/MARKS = `\n([^`]+)`/)[1].split('\n');
+assert.ok(marks.length === 9 && marks.every((row) => /^([.\-+#]{8} ){4}[.\-+#]{8}$/.test(row)), 'five marks of 8 x 9');
 
 console.log('check ok');

@@ -6,20 +6,22 @@ import { rng } from '../textures.js';
 import { KitBatch, block, frozen, madeOf, palette } from '../kit.js';
 import { LAYER, NOISE, solid } from '../render.js';
 import { CLEAR, make } from '../fx.js';
-import { onWall } from '../cutaway.js';
+import { arms, candlestick } from './decor.js';
 import { clump, turned } from '../shapes.js';
 import { voxelLogo } from '../logos.js';
 
-// Portal room: x 29..38, z 15..24. A ring of stone with a vortex in it, and in front a circle of runes tied to one altar for each social.
+// Portal room: x 29..38, z 15..24. A ring of stone with a vortex in it, and in front a circle on the floor tied to one altar for each social.
+// Slate and silver: violet is for the portal alone, the only warm lights are the candles by its steps and the torches at the door.
 // The way from the door (x 29, z 19..20) to the portal stays free, and so does the floor around (33.5, 23).
 
-const [TRIM, STONE, ROCK, IRON, VIOLET, CYAN, AMETHYST, PINK, GOLD] = [33, 34, 27, 3, 39, 50, 51, 52, 54]; // strips of the table in kit.js
+const [TRIM, STONE, ROCK, IRON, BLUE, CYAN, AMETHYST, PINK] = [33, 34, 58, 3, 36, 50, 51, 52]; // strips of the table in kit.js
 const PORTAL = { x: 33.5, y: 1.95, z: 14.85, r: 1.53, R: 2.05, thick: 0.28 }; // the middle of the ring, inner and outer radius, half its thickness
 const CIRCLE = { x: 33.5, z: 19.5, r: 2.06 };
 const STONES = 20;
 // where the altars are, in the order of CONFIG.socials: around the circle, two more if one day they are needed
 const SPOTS = [[30.75, 17.35], [36.25, 17.35], [30.75, 21.65], [36.25, 21.65], [37.35, 19.5], [33.5, 23]];
 const GUARD = 3.12; // how far from the middle of the portal the guardians stand
+const CANDLES = { out: 1.95, z: 15.95 }; // on both sides of the steps
 const TAU = Math.PI * 2;
 
 export function buildPortals(ctx) {
@@ -38,14 +40,13 @@ export function buildPortals(ctx) {
   kit.add('ring', x, y, z, { slot });
   for (const s of [-1, 1]) {
     kit.add('shoulder', x + s * 2.24, 0, 14.94, { slot });
-    glows.flame(x + s * 2.24, 1.36, 14.94, 0.34, slot, true);
-    glows.halo(x + s * 2.24, 1.55, 14.98, 1.7, '#a878ff', 0.34, slot);
+    candlestick(ctx, x + s * CANDLES.out, 0, CANDLES.z, s);
     // a guardian on each side: the hero in stone, raising a crystal
     kit.add('pedestal', x + s * GUARD, 0, 15.05, { slot });
     kit.add('guardian', x + s * GUARD, 0.92, 15.05, { slot, scale: [s * 1.2, 1.2, 1.2], turn: -s * 0.2 });
     glows.halo(x + s * GUARD, 2.78, 15.05, 2, '#4ac8ff', 0.3, slot);
     ctx.solid(x + s * GUARD, 15, 0.42, 0.4);
-    const l = new THREE.PointLight('#5ac8ff', 7, 5.5);
+    const l = new THREE.PointLight('#a4cbe2', 5.5, 5.5);
     l.position.set(x + s * (GUARD - 0.25), 2.7, 16.1);
     scene.add(l);
   }
@@ -53,7 +54,7 @@ export function buildPortals(ctx) {
   ctx.solid(x, 15.6, 1.5, 0.2);
   glows.halo(x, y, z + 0.5, 5.4, '#7a4cff', 0.14, slot);
   glows.sparks(x, 0.3, 15.6, 1.9, 2.4, 30, '#b48cff', slot);
-  const light = new THREE.PointLight('#8a62ff', 11, 9);
+  const light = new THREE.PointLight('#8a62ff', 10, 6);
   light.position.set(x, 1.7, 16.5);
   scene.add(light);
   const sign = label({ key: 'labels.social' }, { color: '#d9c4ff' });
@@ -131,43 +132,40 @@ export function buildPortals(ctx) {
     return { x: ax, z: az, color };
   });
   scene.add(magic(altars, slot));
-  glows.sparks(CIRCLE.x, 0.05, CIRCLE.z, 1.9, 1.5, 34, '#7ad0ff');
+  glows.sparks(CIRCLE.x, 0.05, CIRCLE.z, 1.9, 1.5, 16, '#b8c8e8');
 
   // ---------- crystals: a tall one and the small ones around it
-  const cluster = (cx, cz, strip, tall, n, own = 0, { spread = 1, side = 0, y: from = 0 } = {}) => {
+  const cluster = (cx, cz, tall, n, own = 0) => {
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + cx * 3 + cz;
-      const far = i ? (0.17 + 0.09 * (i % 3)) * tall * spread : 0;
+      const far = i ? (0.17 + 0.09 * (i % 3)) * tall : 0;
       const high = tall * (i ? 0.34 + 0.36 * random() : 1);
       const wide = (0.5 + high * 0.42) * (i ? 1 : 1.1);
-      kit.add('crystal' + (i % 3), cx + Math.sin(a) * far, from, cz + Math.cos(a) * far, { turn: a, lean: [i ? 0.2 + 0.32 * random() : 0.06, 0], scale: [wide, high, wide], slot: own, strips: { [CYAN]: i % 4 === 3 ? side || strip : strip } });
+      kit.add('crystal' + (i % 3), cx + Math.sin(a) * far, 0, cz + Math.cos(a) * far, { turn: a, lean: [i ? 0.2 + 0.32 * random() : 0.06, 0], scale: [wide, high, wide], slot: own });
     }
-    for (let i = 0; i < 4; i++) glows.star(cx + (random() - 0.5) * 0.5 * tall, tall * (0.3 + 0.65 * random()), cz + (random() - 0.5) * 0.5 * tall, '#e8f4ff', own);
+    for (let i = 0; i < 4; i++) glows.glint(cx + (random() - 0.5) * 0.5 * tall, tall * (0.3 + 0.65 * random()), cz + (random() - 0.5) * 0.5 * tall, '#e8f4ff', own);
   };
-  for (const [cx, cz, strip, side, color, tall] of [[29.2, 15.2, AMETHYST, CYAN, '#9a58ff', 1.7], [37.8, 15.2, CYAN, AMETHYST, '#3ab8ff', 1.85], [29.25, 23.75, CYAN, AMETHYST, '#3ab8ff', 1.6], [37.75, 23.75, AMETHYST, PINK, '#b46aff', 1.8]]) {
-    cluster(cx, cz, strip, tall, 9, cut.add(cx, cz, 0.55, tall), { side });
+  for (const [cx, cz, tall] of [[29.2, 15.2, 1.7], [37.8, 15.2, 1.85], [29.25, 23.75, 1.6], [37.75, 23.75, 1.8]]) {
+    cluster(cx, cz, tall, 9, cut.add(cx, cz, 0.55, tall));
     ctx.solid(cx, cz, 0.5);
-    glows.halo(cx, 0.8, cz, 2.6, color, 0.26);
+    glows.halo(cx, 0.8, cz, 2.6, '#3ab8ff', 0.26);
     if (cz < 20) continue;
-    const l = new THREE.PointLight(color, 7, 7);
+    const l = new THREE.PointLight('#9ac6e2', 5.5, 6.5);
     l.position.set(cx + (cx < 33 ? 0.75 : -0.75), 1.1, cz - 0.75);
     scene.add(l);
   }
-  for (const [cx, cz, strip, tall] of [[38.15, 18.9, AMETHYST, 0.7], [34.4, 24.15, CYAN, 0.62], [28.9, 17.2, CYAN, 0.55], [32.6, 24.2, PINK, 0.42]]) {
-    cluster(cx, cz, strip, tall, 5);
+  for (const [cx, cz, tall] of [[38.15, 18.9, 0.7], [34.4, 24.15, 0.62], [28.9, 17.2, 0.55], [32.6, 24.2, 0.42]]) {
+    cluster(cx, cz, tall, 5);
     ctx.solid(cx, cz, 0.24, 0.2);
   }
 
   // ---------- on the walls
-  for (const [side, along] of [[west, 15.7], [west, 23.4], [east, 15.8], [east, 23.2], [south, 29.7], [south, 37.3]]) {
-    const [bx, bz] = onWall(side, along, -0.25);
-    kit.add('banner_shield_red', bx, 0.05, bz, { turn: side.turn, slot: side.slot, strips: { 19: VIOLET, 4: 36 } });
-  }
+  for (const [side, along] of [[west, 15.7], [west, 23.4], [east, 15.8], [east, 23.2], [south, 29.7], [south, 37.3]]) arms(ctx, side, along, BLUE);
 
   // ---------- where the potions are made
   {
     const [tx, tz] = [37.85, 21.5];
-    kit.add('table_medium_tablecloth', tx, 0, tz, { turn: Math.PI / 2, strips: { 24: VIOLET } });
+    kit.add('table_medium_tablecloth', tx, 0, tz, { turn: Math.PI / 2, strips: { 24: BLUE } });
     for (const [name, dx, dz, s, strips] of [['bottle_A_green', -0.12, -0.3, 0.7, { 17: CYAN }], ['bottle_B_brown', 0.14, -0.12, 0.7, { 6: PINK }], ['bottle_A_green', 0.1, 0.32, 0.56, { 17: AMETHYST }]]) kit.add(name, tx + dx, 0.5, tz + dz, { scale: s, strips });
     kit.add('candle_triple', tx - 0.12, 0.5, tz + 0.12, { scale: 0.7 });
     glows.halo(tx - 0.12, 0.85, tz + 0.12, 1.2, '#ffae4a', 0.3);
@@ -187,7 +185,6 @@ function makePieces(kit, random) {
     ...block([0, 0.14, 0], [0.86, 0.28, 0.86], TRIM, { edge: 0.04 }),
     ...block([0, 0.6, 0], [0.68, 0.7, 0.68], ROCK, { edge: 0.05 }),
     ...block([0, 1.0, 0], [0.8, 0.14, 0.8], TRIM, { edge: 0.03 }),
-    ...block([0, 1.14, 0], [0.42, 0.16, 0.42], IRON, { edge: 0.05 }),
   ]);
   pieces.pedestal ??= madeOf([
     ...block([0, 0.1, 0], [0.86, 0.2, 0.8], TRIM, { edge: 0.03 }),
@@ -258,16 +255,20 @@ function crystal(random) {
 }
 
 // ------------------------------------------------ everything made of light, in one drawing
-// Eight signs, five pixels by six: the V of vkeq, candles, bars, a coin and other shapes. They are made up on purpose:
-// real runes, stars and crosses mean something to somebody, so none of them is here.
-const SIGNS = `
-#...# ..#.. ..#.. ....# ..#.. ..#.. ..... .###.
-#...# .###. .###. ....# .###. .#.#. .###. #...#
-#...# .###. .#.#. ..#.# ##.## #...# ##### #.#.#
-.#.#. .###. .#.#. ..#.# ##.## ..... ##### #.#.#
-.#.#. .###. .###. #.#.# .###. ##### .###. #...#
-..#.. ..#.. ..#.. #.#.# ..#.. ##### ..#.. .###.`.trim().split('\n').map((row) => row.split(' '));
-const signBits = SIGNS[0].map((_, k) => SIGNS.reduce((n, row, y) => n + [...row[k]].reduce((m, c, x) => m + (c === '#' ? 2 ** ((5 - y) * 5 + x) : 0), 0), 0));
+// Five marks for the ring, of trading and of the house: a candle that rises, one that falls, three bars, a coin, a small katana. # light, + plain, - dark
+// Runes, stars and crosses mean something to somebody, so nothing here looks like one.
+const MARKS = `
+...#+... ...#+... ......#+ ..####.. .......+
+..#++-.. ...#+... ......#+ .#++++-. ......+-
+..#++-.. ..#++-.. ......#+ #+#--++- .....+-.
+..#++-.. ..#++-.. ...#+.#+ #+#--++- ..#.+-..
+..#++-.. ..#++-.. ...#+.#+ #+#--++- ...#-...
+..#++-.. ..#++-.. ...#+.#+ #+#--++- ..#+#...
+..#++-.. ..#++-.. #+.#+.#+ #+#--++- .#+.....
+...#+... ...#+... #+.#+.#+ .#++++-. #+......
+...#+... ...#+... #+.#+.#+ ..----.. +.......`.trim().split('\n').map((row) => row.split(' '));
+const bits = (row) => [...row].reduce((n, c, x) => n + '.-+#'.indexOf(c) * 4 ** x, 0) + 'u';
+const markBits = MARKS[0].flatMap((_, k) => MARKS.map((row) => bits(row[k])));
 
 // The logo of vkeq as in scripts/icons.mjs, in light: a stroke of chrome and a katana with the point down. # bright, + less, - dim
 const LOGO = `
@@ -286,24 +287,19 @@ const LOGO = `
 .....####+-.....
 ......###-......
 .......#-.......`.trim().split('\n');
-const logoBits = LOGO.map((row) => [...row].reduce((n, c, x) => n + '.-+#'.indexOf(c) * 4 ** x, 0) + 'u');
+const logoBits = LOGO.map(bits);
 
 const MAGIC_AT = `
   attribute vec2 part; out vec3 w; flat out int kind;
   void main() { w = position; kind = int(part.x + .5); gl_Position = projectionMatrix * viewMatrix * vec4(position.x, position.y - drops[int(part.y + .5)], position.z, 1.); }`;
 const MAGIC = `${CLEAR}${NOISE}
   in vec3 w; flat in int kind; uniform float time; uniform vec3 altar[${SPOTS.length}], tint[${SPOTS.length}]; uniform int altars;
-  const int SIGN[8] = int[8](${signBits.join()});
+  const uint MARK[${markBits.length}] = uint[${markBits.length}](${markBits.join()});
+  const vec3 INK[5] = vec3[5](vec3(.12, 1., .42), vec3(1.2, .13, .24), vec3(.3, .68, 1.2), vec3(1.2, .72, .12), vec3(.8, .9, 1.15));
   const uint LOGO[${LOGO.length}] = uint[${LOGO.length}](${logoBits.join()});
   const float TAU = 6.28318;
   const vec3 RAMP[7] = vec3[7](vec3(.02, .008, .1), vec3(.07, .02, .3), vec3(.2, .05, .76), vec3(.42, .13, 1.), vec3(.5, .42, 1.15), vec3(.28, .85, 1.3), vec3(1.2, 1.6, 2.));
 
-  // the signs written around the origin between two circles, n of them, with their top outside
-  float signs(vec2 p, float a, float b, float n, float turn, float px) {
-    float r = length(p), c = fract(atan(p.y, p.x + 1e-5) / TAU + turn) * n, size = (b - a) / 6., y = (r - a) / size, x = (fract(c) - .5) * TAU * r / n / size + 2.5;
-    if (x < 0. || x >= 5. || y < 0. || y >= 6.) return 0.;
-    return mix(float((SIGN[int(c) * 3 % 8] >> (int(y) * 5 + int(x))) & 1), .4, smoothstep(.05, .14, px)); // far away only their light is left
-  }
   float line(float d) { return step(abs(d), max(.02, fwidth(d) * .55)); }
 
   // the whirlpool: a funnel, so its middle moves when the camera does
@@ -320,33 +316,28 @@ const MAGIC = `${CLEAR}${NOISE}
     return c;
   }
 
-  vec4 runes(vec2 p) {
-    float r = length(p) + 1e-4, px = fwidth(r), turn = time * .012, round = atan(p.y, p.x + 1e-5) / TAU + .5;
-    float wave = smoothstep(.4, 0., abs(fract(time * .14) * 4. - r)), here = smoothstep(2.6, .4, distance(w.xz, hero.xz));
-    // two rings of signs that turn against each other, and inside them the marks of a dial
-    vec3 c = vec3(.34, .12, 1.35) * (line(r - 2.06) + line(r - 1.66) + line(r - 1.04));
-    c += vec3(.62, .36, 1.8) * signs(p, 1.72, 2., 18., turn, px) + vec3(.14, .6, 1.4) * signs(p, 1.32, 1.58, 16., -turn * 2., px);
-    float mark = abs(fract(round * 48.) - .5) * TAU * r / 48., big = step(fract(round * 48. / 4. + .125), .25);
-    if (r > (big > 0. ? 1.1 : 1.17) && r < 1.25) c += vec3(.34, .12, 1.35) * step(mark, max(.013 + .012 * big, px * .4));
-    if (r < 2.06) c += vec3(.09, .04, .27) * floor((1. - r / 2.06) * 4. + bayer(ivec2(gl_FragCoord.xy)) * .9) / 4.;
-    c *= .5 + wave * .9 + here * .7;
-    vec2 side = vec2(viewMatrix[0].x, viewMatrix[2].x); // the logo turns with whoever looks at it, like the ones on the altars
-    ivec2 m = ivec2(floor(vec2(dot(p, side), dot(p, vec2(-side.y, side.x))) / .083 + vec2(8., 7.8)));
-    if (m.x >= 0 && m.y >= 0 && m.x < 16 && m.y < ${LOGO.length}) c += vec3(.4, .62, 1.05) * float((LOGO[m.y] >> uint(m.x * 2)) & 3u) / 3. * (.8 + wave * .4);
-    float dark = r < 2.06 ? .3 : 0.; // how much of the floor is left out, so that the lines stand out
+  // light painted on the floor in steps: 1 in the middle, 0 at that distance
+  float pool(float d, float far) { return floor(smoothstep(far, .3, d) * 4. + bayer(ivec2(gl_FragCoord.xy)) * .9) / 4.; }
 
-    // from the circle to the altars runs a light of the colour of each one
+  vec4 circle(vec2 p) {
+    float r = length(p), wave = smoothstep(.4, 0., abs(fract(time * .14) * 4. - r)), lit = 0., dark = r < 2.06 ? .3 : 0.; // dark: how much of the floor is left out, so that the lines stand out
+    vec3 c = vec3(1., .46, .12) * .5 * pool(distance(vec2(abs(p.x), p.y), vec2(${CANDLES.out}, ${(CANDLES.z - CIRCLE.z).toFixed(2)})), 1.5), lead = vec3(0.);
+    // each altar has its own light around it. When the hero is near, a light runs from there to the circle, and on to the portal
     for (int i = 0; i < altars; i++) {
-      vec2 a = altar[i].xy - vec2(${CIRCLE.x}, ${CIRCLE.z}), d = normalize(a), b = p - a;
-      float far = length(a) - .62, s = abs(dot(p, vec2(-d.y, d.x))), along = dot(p, d), ring = length(b), border = line(s - .11), one = line(ring - .62), two = line(ring - .74);
-      float near = smoothstep(2.3, .9, distance(altar[i].xy, hero.xz)), run = along - 2.06 - fract(time * .28 + float(i) * .23) * 1.5, k = 0.;
-      if (along > 2.06 && along < far) k += (border + step(s, .045) * step(fract(along * 5.), .55)) * (.45 + 2.2 * exp(-24. * run * run));
-      k += one + two * step(.5, fract(atan(b.y, b.x + 1e-5) / TAU * 14. + time * .08));
-      c += tint[i] * k * (.8 + near * 1.6);
+      vec2 a = altar[i].xy - vec2(${CIRCLE.x}, ${CIRCLE.z}), d = normalize(a);
+      float far = length(a) - .62, s = abs(dot(p, vec2(-d.y, d.x))), along = dot(p, d), ring = distance(p, a);
+      float near = smoothstep(2.3, .9, distance(altar[i].xy, hero.xz)), run = along - mix(far, 2.06, fract(time * .7)), border = line(s - .11), k = line(ring - .62) * (.6 + near);
+      if (along > 2.06 && along < far) k += border * (.25 + near) + near * step(s, .11) * (.25 + 2. * exp(-24. * run * run));
+      c += tint[i] * (k + .3 * pool(ring, 1.6));
+      lead += tint[i] * near; lit = max(lit, near);
       if (ring < .62) dark = .3;
     }
+    c += mix(vec3(.4, .45, .6), lead, lit) * (line(r - 2.06) + .5 * line(r - 1.93)) * (.7 + wave * .6 + lit);
+    vec2 side = vec2(viewMatrix[0].x, viewMatrix[2].x); // the logo turns with whoever looks at it, like the ones on the altars
+    ivec2 m = ivec2(floor(vec2(dot(p, side), dot(p, vec2(-side.y, side.x))) / .083 + vec2(8., 7.8)));
+    if (m.x >= 0 && m.y >= 0 && m.x < 16 && m.y < ${LOGO.length}) c += vec3(.62, .7, .9) * float((LOGO[m.y] >> uint(m.x * 2)) & 3u) / 3. * (.8 + wave * .4);
     // arrows that lead to the portal
-    if (abs(p.x) < .34 && p.y < -2.14 && p.y > -3.7) c += vec3(.3, .14, 1.4) * step(fract((abs(p.x) * .8 - p.y) * 2.1 - time * .7), .34) * smoothstep(-3.7, -3.2, p.y);
+    if (abs(p.x) < .34 && p.y < -2.14 && p.y > -3.7) c += mix(vec3(.3, .14, 1.4), lead, lit) * step(fract((abs(p.x) * .8 - p.y) * 2.1 - time * .7), .34) * smoothstep(-3.7, -3.2, p.y);
     // painted over the floor, not added to it: brighter than this, its glow would lie on the hero like a veil
     c = min(c, 1.08);
     return vec4(c, max(dark, min(1., max(c.r, max(c.g, c.b)))));
@@ -358,19 +349,20 @@ const MAGIC = `${CLEAR}${NOISE}
       vec2 p = (w.xy - vec2(${PORTAL.x}, ${PORTAL.y})) / ${PORTAL.r.toFixed(3)};
       o = vec4(vortex(p, normalize(w - cameraPosition)) * (1. + .25 * smoothstep(3.6, 1., distance(w.xz, hero.xz))), 1.);
     } else if (kind == 1) {
-      vec2 p = (w.xy - vec2(${PORTAL.x}, ${PORTAL.y})) * vec2(-1., 1.); float n = floor(fract(atan(p.y, p.x + 1e-5) / TAU) * ${STONES}.);
-      float on = .5 + .5 * sin(n * .94 - time * 1.3); on *= on * on;
-      o.rgb = mix(vec3(.5, .2, 1.5), vec3(.5, 1.3, 2.4), on) * signs(p, 1.64, 1.95, ${STONES}., 0., fwidth(length(p))) * (.5 + .5 * on);
-    } else if (kind == 2) o = runes(w.xz - vec2(${CIRCLE.x}, ${CIRCLE.z}));
+      // a mark on every other stone, upright: far away only its light is left. A slow wave goes around them
+      vec2 p = w.xy - vec2(${PORTAL.x}, ${PORTAL.y}); float n = floor(fract(atan(p.y, p.x + 1e-5) / TAU) * ${STONES}.), a = (n + .5) / ${STONES}. * TAU, on = .5 + .5 * sin(n * .94 - time * 1.3), px = fwidth(p.x);
+      ivec2 m = ivec2(floor((p - vec2(cos(a), sin(a)) * 1.81) * vec2(1., -1.) / .044 + vec2(4., 4.5))); int k = int(n) / 2 % 5;
+      if (mod(n, 2.) > .5 && m.x >= 0 && m.y >= 0 && m.x < 8 && m.y < 9) o.rgb = INK[k] * mix(float((MARK[k * 9 + m.y] >> uint(m.x * 2)) & 3u) / 3., .35, smoothstep(.057, .13, px)) * (.6 + .6 * on * on * on);
+    } else if (kind == 2) o = circle(w.xz - vec2(${CIRCLE.x}, ${CIRCLE.z}));
     else {
       float n = puff(w.xz * .75 + vec2(time * .1, time * .04) + w.y * 19.) * .62 + puff(w.xz * 2. - time * .07 + w.y * 7.) * .38;
       vec2 wall = min(w.xz - vec2(28.5, 14.5), vec2(38.5, 24.5) - w.xz);
       float m = floor(clamp((n - .42) * 2.8, 0., 1.) * smoothstep(0., 1.3, min(wall.x, wall.y)) * 3. + bayer(ivec2(gl_FragCoord.xy)) * .95) / 3.;
-      o.rgb = mix(vec3(.24, .1, .62), vec3(.05, .3, .6), puff(w.xz * .4 + 9.)) * m * .1 * clear(w);
+      o.rgb = mix(vec3(.06, .22, .42), vec3(.24, .1, .62), smoothstep(5., 1.5, distance(w.xz, vec2(${PORTAL.x}, ${PORTAL.z})))) * m * .1 * clear(w);
     }
   }`;
 
-/** Vortex, signs on the stones, circle on the floor and mist: one mesh, four kinds of square. */
+/** Vortex, marks on the stones, circle on the floor and mist: one mesh, four kinds of square. */
 function magic(altars, slot) {
   const [P, part, index] = [[], [], []];
   const square = (kind, own, corners) => {

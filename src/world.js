@@ -23,14 +23,15 @@ const PIECE = { '.': 'wall', w: 'wall_archedwindow_gated', s: 'wall_shelves', c:
 // Each room paints the same stones its own way (strips of the table in kit.js).
 const PAINT = { entrance: {}, treasury: { 5: 28, 0: 30, 1: 31 }, bio: { 4: 29 }, social: { 5: 32, 0: 33, 1: 34 }, shrine: { 0: 46, 1: 47 } };
 const MOSSY = { 46: ['#c4e29a', '#6fa07c', '#3a5a6c'], 47: ['#e4ecdc', '#a4b2bc', '#646c98', '#403f70'] }; // the garden's stones
-// Torches: wall, then how far along it.
+// Torches: wall, how far along it, and their colour if they do not burn orange.
 const TORCHES = {
   entrance: [['north', 17.75], ['north', 22.25], ['west', 17.5], ['west', 21.5], ['east', 17.5], ['east', 21.5], ['south', 17.5], ['south', 22.5]],
   treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 10.5], ['south', 15.5], ['south', 24.5]],
   bio: [['east', 16.5], ['east', 22.5], ['south', 6.5]],
-  social: [['west', 16.5], ['west', 22.5], ['east', 19.5], ['south', 33.5]],
+  social: [['west', 16.5], ['west', 22.5], ['east', 19.5, '#86b4f0'], ['south', 33.5, '#86b4f0']],
 };
-const FIRE = { social: '#a878ff' }; // the others burn orange
+// The model called candle_triple has no flames: where its three wicks end, in its own units.
+export const WICKS = [[-0.01, 0.69, 0], [0.24, 0.87, -0.05], [0.2, 0.63, 0.14]];
 
 const QUARTER = Math.PI / 2;
 
@@ -77,8 +78,15 @@ export function buildWorld(scene, grid, kit, cut) {
   const stone = solid({ map: paint, palette: true, grain: 0.16 });
   const glows = new Glows();
   const torches = [];
-  // Puts the models of a batch in the scene as one mesh. With LAYER.mover it may move, and its shadow with it.
+  // Puts the models of a batch in the scene as one mesh and lights their candles. With LAYER.mover it may move, and its shadow with it.
   const put = (batch, layer = LAYER.solid, parent = scene) => {
+    for (const { piece, x, y, z, turn, scale, slot } of batch.items) {
+      if (piece !== kit.pieces.candle_triple) continue;
+      for (const wick of WICKS) {
+        const [fx, up, fz] = hinge(x, z, turn, wick.map((v) => v * scale), 1);
+        glows.flame(fx, y + up + 0.03, fz, 0.12, slot);
+      }
+    }
     const m = new THREE.Mesh(batch.build(), stone);
     m.layers.set(layer);
     parent.add(m);
@@ -138,7 +146,7 @@ export function buildWorld(scene, grid, kit, cut) {
           b.add(c === 'A' ? 'arch_wide' : 'arch', x, 2, z, { turn, slot: side.over, strips });
         } else {
           if (c !== 'x') b.add(PIECE[c], x, 0, z, { turn, scale: [long / 2, 1, 1], slot, strips });
-          if (c === 'G') b.add('wall_doorway_door', ...hinge(x, z, turn, kit.pieces.wall_doorway_door.at, long / 2), { turn, scale: [long / 2, 1, 1], slot, strips });
+          if (c === 'G') b.add('wall_doorway_door', ...hinge(x, z, turn, kit.pieces.wall_doorway_door.at, long / 2), { turn, scale: [long / 2, 1, 1], slot, strips: { ...strips, 4: 59 } });
           if (c === 'w') {
             skies.push([x, z, turn, slot]);
             const [dx, dz] = [Math.sin(turn), Math.cos(turn)];
@@ -180,23 +188,23 @@ export function buildWorld(scene, grid, kit, cut) {
 
   // ---------- torches
   /** On a wall of a room: its flame, its halo, its light and its sparks. */
-  function torch(room, wall, along, y = 0.92) {
+  function torch(room, wall, along, cold) {
+    const y = 0.92;
     const side = cut.side(room, wall);
     const { slot, turn } = side;
     const [wx, wz] = onWall(side, along);
     const [x, z] = onWall(side, along, 0.27);
     const [lx, lz] = onWall(side, along, 0.55);
     fixed.add('torch_mounted', wx, y, wz, { turn, slot });
-    const fire = FIRE[room];
-    glows.flame(x, y + 0.45, z, 0.32, slot, !!fire);
-    glows.halo(x, y + 0.6, z, 1.8, fire ?? '#ff8a30', 0.34, slot);
-    const light = new THREE.PointLight(fire ?? '#ff8a35', 10, 7.5);
+    glows.flame(x, y + 0.45, z, 0.32, slot, !!cold);
+    glows.halo(x, y + 0.6, z, 1.8, cold ?? '#ff8a30', 0.34, slot);
+    const light = new THREE.PointLight(cold ?? '#ff8a35', 10, 7.5);
     light.position.set(lx, y + 0.65, lz);
     scene.add(light);
     torches.push({ pos: new THREE.Vector3(x, y + 0.6, z), light, power: 10, phase: random() * 10, slot });
   }
   const fixed = new KitBatch(kit);
-  for (const [room, list] of Object.entries(TORCHES)) for (const [wall, along] of list) torch(room, wall, along);
+  for (const [room, list] of Object.entries(TORCHES)) for (const [wall, along, cold] of list) torch(room, wall, along, cold);
 
   // ---------- the rock it all stands on
   const cover = new KitBatch(kit); // stones where the garden is, as long as nobody knows about it

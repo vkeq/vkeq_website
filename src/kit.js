@@ -42,9 +42,9 @@ const COLOURS = [
   ['#c98350', '#98563a', '#5e3030'], // 29 library: boards
   ['#cbb0a0', '#947684', '#574468'],
   ['#fff0d8', '#d0b0a8', '#84688c', '#54427a'],
-  ['#a99be8', '#7a68c0', '#463a86'], // 32 portals: paving, 33 trim, 34 stone
-  ['#9a92d8', '#625aa4', '#383074'],
-  ['#d8dcff', '#9a9ae0', '#5c58a4', '#403a7c'],
+  ['#8f91a3', '#5d5f73', '#343645'], // 32 portals: paving, 33 trim, 34 stone, all slate: violet is for the portal alone
+  ['#888a9c', '#4e5063', '#2b2c3a'],
+  ['#c6c9d4', '#8a8c9e', '#535566', '#363846'],
   ['#e2505a', '#a02840', '#561632'], // 35 leather: red, 36 blue, 37 green, 38 tan, 39 violet
   ['#5b9ae0', '#2c56b0', '#1c2c6c'],
   ['#5cc08a', '#268064', '#154a50'],
@@ -58,11 +58,16 @@ const COLOURS = [
   ['#ffffff', '#ffc0e8', '#ff58b0', '#a82090', '#4a1468'],
   ['#fff0a0', '#ff9a30', '#e03a18', '#5a1a24'], // 53 embers
   ['#ffe27a', '#f9b42e', '#cf6f1c', '#7c3218'], // 54 old gold: statues, frames, bars
+  ['#7f8aad', '#3a4160', '#1a1e33', '#0c0e1a'], // 55 dark steel, 56 silver: the plates of the house, like the katana
+  ['#f6f8ff', '#c6cfe8', '#7d88ae', '#3a4163'],
+  ['#ffeeb0', '#ffd35c', '#e2952b', '#7a3f14'], // 57 the gold of the name, as on the first screen
+  ['#717386', '#474959', '#272834'], // 58 the ring of the portal and the altars
+  ['#b3906f', '#7b5b49', '#46322f'], // 59 old oak: near a torch the wood of the models turns to orange plastic
 ];
 const STRIPS = 64;
 const STEPS = 9;
 const SHINING = { 25: 2.2, 50: 0.95, 51: 0.95, 52: 0.95, 53: 1.5 }; // how strong the ones that shine by themselves are
-const METAL = [21, 23, 54]; // gold glints when the camera turns
+const METAL = [21, 23, 54, 56, 57]; // gold and silver glint when the camera turns
 
 /**
  * The colour table as a tiny picture: one column per strip. `changes` = { strip: [light .. dark] }.

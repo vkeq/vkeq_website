@@ -39,23 +39,17 @@ const FLAME = `in vec2 u; in vec3 c; in float s; uniform float time;
     float w = .62 * sqrt(max(0., 1. - y)) * smoothstep(-.05, .22, y), d = 1. - abs(q.x) / max(w, 1e-3);
     if (d < 0. || c.g <= 0.) discard;
     int part = d > .62 && y < .62 ? 0 : d > .28 && y < .82 ? 1 : 2;
-    o = vec4(c.r > 0. ? vec3[3](vec3(2.6, 2.3, 1.1), vec3(2.1, .95, .06), vec3(1.7, .18, .02))[part] : vec3[3](vec3(2.2, 2.1, 2.8), vec3(1., .42, 2.6), vec3(.34, .08, 1.7))[part], 1.);
+    o = vec4(c.r > 0. ? vec3[3](vec3(2.6, 2.3, 1.1), vec3(2.1, .95, .06), vec3(1.7, .18, .02))[part] : vec3[3](vec3(2.1, 2.4, 2.8), vec3(.36, 1.05, 2.6), vec3(.07, .26, 1.7))[part], 1.);
   }`;
 
-// A star that opens and closes on a few pixels, then sleeps
-const STAR_AT = `
-  attribute vec4 tint; attribute float seed; out vec3 c; out float arm;
+// A glint on gold or on a crystal: a small square that grows and shrinks, then sleeps. It has no arms, or it would be a star
+const GLINT_AT = `
+  attribute vec4 tint; attribute float seed; out vec3 c;
   void main() {
-    float t = fract(time * (.22 + .16 * fract(seed * 7.3)) + seed);
-    arm = 3.6 * max(0., 1. - abs(t - .5) * 7.); c = tint.rgb;
+    float on = 1. - abs(fract(time * (.22 + .16 * fract(seed * 7.3)) + seed) - .5) * 7.;
+    c = tint.rgb * (1.1 + 1.7 * on);
     vec4 v = viewMatrix * vec4(position.x, position.y - drops[int(tint.w + .5)], position.z, 1.);
-    v.z += .12; gl_Position = arm > .3 ? projectionMatrix * v : vec4(0., 0., -9., 1.); gl_PointSize = 7.;
-  }`;
-const STAR = `in vec3 c; in float arm;
-  void main() {
-    vec2 q = abs(floor(gl_PointCoord * 7.) - 3.); float far = q.x + q.y;
-    if (min(q.x, q.y) > .5 || far > arm) discard;
-    o = vec4(c * (far < .5 ? 3. : 1.7 - far * .35), 1.);
+    v.z += .12; gl_Position = on > 0. ? projectionMatrix * v : vec4(0., 0., -9., 1.); gl_PointSize = on > .7 ? 3. : on > .25 ? 2. : 1.;
   }`;
 // Pixels that rise and go out, each on its own way
 const SPARK_AT = `
@@ -66,7 +60,7 @@ const SPARK_AT = `
     c = tint.rgb * (1. - l) * 2.2 * smoothstep(0., .1, l);
     vec4 v = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * v; gl_PointSize = fract(s * 7.1) > .7 && -v.z < 11. ? 2. : 1.;
   }`;
-const SPARK = 'in vec3 c; void main(){ o = vec4(c, 1.); }';
+const PLAIN = 'in vec3 c; void main(){ o = vec4(c, 1.); }';
 // Light that rises from something: a cone without ends, bright below
 const BEAM_AT = `
   attribute vec4 at, tint; attribute vec3 size; out vec2 u; out vec3 c, w; out float s, side;
@@ -104,14 +98,14 @@ export class Glows {
     this.halos = [];
     this.flames = [];
     this.shafts = [];
-    this.stars = [];
+    this.glints = [];
     this.beams = [];
     this.rising = [];
   }
   halo(x, y, z, size, color, power = 0.3, slot = 0) {
     this.halos.push({ x, y, z, size, slot, color: new THREE.Color(color).multiplyScalar(power) });
   }
-  /** `cold`: violet instead of orange. */
+  /** `cold`: blue instead of orange. */
   flame(x, y, z, size, slot = 0, cold = false) {
     this.flames.push({ x, y, z, size, slot, color: new THREE.Color(cold ? 0 : 1, 1, 1) });
   }
@@ -123,9 +117,9 @@ export class Glows {
   shaft(x, y, z, w, h, along, way, color, power, slot = 0) {
     this.shafts.push({ x, y, z, w, h, along, way, slot, color: new THREE.Color(color).multiplyScalar(power / 6) });
   }
-  /** A star that flashes now and then: on gold, on a crystal. */
-  star(x, y, z, color = '#fff0b0', slot = 0) {
-    this.stars.push({ x, y, z, slot, color: new THREE.Color(color) });
+  /** A small square of light that flashes now and then: on gold, on a crystal. */
+  glint(x, y, z, color = '#fff0b0', slot = 0) {
+    this.glints.push({ x, y, z, slot, color: new THREE.Color(color) });
   }
   /** Light that rises from (x, y, z): `r` below, `R` above, `h` tall. Returns set(power), to change it at any time. */
   beam(x, y, z, r, R, h, color, power = 1, slot = 0) {
@@ -175,12 +169,12 @@ export class Glows {
         ),
       );
     }
-    if (this.stars.length) {
+    if (this.glints.length) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(this.stars.flatMap((s) => [s.x, s.y, s.z]), 3));
-      g.setAttribute('tint', new THREE.Float32BufferAttribute(this.stars.flatMap((s) => [...s.color, s.slot]), 4));
-      g.setAttribute('seed', new THREE.Float32BufferAttribute(this.stars.map((s, i) => (i * 0.618) % 1), 1));
-      const p = new THREE.Points(g, make(STAR_AT, STAR));
+      g.setAttribute('position', new THREE.Float32BufferAttribute(this.glints.flatMap((s) => [s.x, s.y, s.z]), 3));
+      g.setAttribute('tint', new THREE.Float32BufferAttribute(this.glints.flatMap((s) => [...s.color, s.slot]), 4));
+      g.setAttribute('seed', new THREE.Float32BufferAttribute(this.glints.map((s, i) => (i * 0.618) % 1), 1));
+      const p = new THREE.Points(g, make(GLINT_AT, PLAIN));
       p.frustumCulled = false;
       scene.add(p);
     }
@@ -189,7 +183,7 @@ export class Glows {
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.rising.flatMap((s) => [s.x, s.y, s.z]), 3));
       g.setAttribute('tint', new THREE.Float32BufferAttribute(this.rising.flatMap((s) => [...s.color, s.slot]), 4));
       g.setAttribute('way', new THREE.Float32BufferAttribute(this.rising.flatMap((s, i) => [s.r, s.h, (i * 0.618) % 1]), 3));
-      const p = new THREE.Points(g, make(SPARK_AT, SPARK));
+      const p = new THREE.Points(g, make(SPARK_AT, PLAIN));
       p.frustumCulled = false;
       scene.add(p);
     }

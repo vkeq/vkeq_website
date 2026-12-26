@@ -6,13 +6,13 @@ import { KitBatch, block, madeOf, palette } from '../kit.js';
 import { LAYER, solid } from '../render.js';
 import { onWall } from '../cutaway.js';
 import { turned } from '../shapes.js';
-import { candles, pixels, rug } from './decor.js';
+import { arms, candles, candlestick, pixels, rug } from './decor.js';
 import { chartScreen } from './screens.js';
 
 // Library: x 2..11, z 15..24. Books on every side around a lit fireplace, and in the middle the one about vkeq.
 
 const [TRIM, STONE, PALE, IRON, WOOD, DARK] = [0, 1, 2, 3, 4, 7]; // strips of the table in kit.js
-const [RED, BLUE, PAPER, MACHINE, CYAN, EMBERS, GOLD] = [19, 22, 48, 49, 50, 53, 54];
+const [RED, BLUE, PAPER, MACHINE, CYAN, EMBERS, GOLD] = [19, 36, 48, 49, 50, 53, 54];
 const COVERS = [35, 36, 37, 38, 39, 35, 36, 38];
 const LECTERN = { x: 6.5, z: 18.5 };
 
@@ -85,12 +85,12 @@ export function buildLibrary(ctx) {
 
   // ---------- on the walls
   for (const side of [south, west, east]) for (let along = side.from + 0.5; along < side.to; along++) if (side !== east || Math.abs(along - 19.5) > 1) on(side, 'panel', along);
-  for (const [side, along] of [[east, 15.55], [east, 23.6], [west, 15.55], [west, 23.5]]) on(side, 'banner_shield_red', along, 0.05, { z: -0.25, strips: { 1: GOLD, 19: BLUE } });
+  for (const [side, along] of [[east, 15.55], [east, 23.6], [west, 15.55], [west, 23.5]]) arms(ctx, side, along, BLUE);
   for (const along of [2.6, 10.4]) on(south, 'ledge', along, 1.02);
   candles(ctx, 2.0, 20.75, 1);
 
   // ---------- what the katana can break
-  for (const [kind, x, z] of [['vase', 2.0, 16.2], ['vase', 11.05, 21.2], ['crate', 10.98, 15.7], ['vase', 2.75, 24.05], ['vase', 6.5, 24.12], ['barrel', 7.45, 24.05]]) ctx.breakable(kind, x, z, x * 5 + z);
+  for (const [kind, x, z] of [['vase', 2.0, 16.2], ['vase', 11.05, 21.2], ['crate', 10.98, 15.7], ['vase', 2.75, 24.05], ['vase', 5.5, 24.12], ['barrel', 7.45, 24.05]]) ctx.breakable(kind, x, z, x * 5 + z);
 }
 
 // ------------------------------------------------ the fire
@@ -150,17 +150,12 @@ function lectern(ctx) {
   kit.add('lectern', x, 0.13, z, { slot });
   kit.add('slope', x, y, z, { lean: [tilt, 0], slot });
   kit.add('openbook', x, y + Math.cos(tilt) * 0.045, z + Math.sin(tilt) * 0.045, { lean: [tilt, 0], slot });
-  for (const s of [-1, 1]) {
-    kit.add('candlestick', x + s * 1.24, 0.03, z - 1.2);
-    kit.add('candle_triple', x + s * 1.24, 1.1, z - 1.2, { scale: 0.86, turn: s });
-    glows.halo(x + s * 1.24, 1.5, z - 1.2, 1.3, '#ffae4a', 0.32);
-    ctx.solid(x + s * 1.24, z - 1.2, 0.2);
-  }
+  for (const s of [-1, 1]) candlestick(ctx, x + s * 1.24, 0.03, z - 1.2, s);
   ctx.solid(x, z, 0.44, 0.4);
   glows.halo(x, 1.25, z, 1.5, '#ffd27a', 0.2, slot);
   glows.beam(x, y + 0.02, z, 0.3, 0.74, 1.7, '#ffcf70', 0.16, slot);
   glows.sparks(x, y + 0.1, z, 0.42, 1.3, 22, '#ffe29a', slot);
-  for (let i = 0; i < 6; i++) glows.star(x - 0.35 + i * 0.14, y + 0.1 + ((i * 0.37) % 0.3), z - 0.2 + ((i * 0.53) % 0.4), '#ffe9b0', slot);
+  for (let i = 0; i < 6; i++) glows.glint(x - 0.35 + i * 0.14, y + 0.1 + ((i * 0.37) % 0.3), z - 0.2 + ((i * 0.53) % 0.4), '#ffe9b0', slot);
   const l = label({ key: 'labels.about' }, { color: '#ffd27a' });
   l.position.set(x, 1.95, z);
   scene.add(l);
@@ -276,17 +271,19 @@ function flyingBooks(ctx) {
 }
 
 function roundRug(ctx, x, z, r) {
-  const n = Math.round(r * 32);
+  const n = Math.round(r * 64);
   const c = document.createElement('canvas');
   [c.width, c.height] = [n, n];
   const g = c.getContext('2d');
-  const rings = ['#fff0a8', '#eab040', '#2447c4', '#2447c4', '#141f66', '#2447c4', '#eab040', '#2447c4', '#2447c4', '#141f66', '#eab040', '#141f66'];
+  // rings, each up to this part of the radius, and between two of them a row of small rectangles that lie along the circle
+  const [dark, blue, gold] = ['#141f66', '#2447c4', '#eab040'];
+  const rings = [[0.2, dark], [0.27, gold], [0.52, blue], [0.56, gold], [0.8, dark], [0.88, blue], [0.93, gold], [2, dark]];
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const [dx, dy] = [i + 0.5 - n / 2, j + 0.5 - n / 2];
       const far = Math.hypot(dx, dy) / (n / 2);
-      const petal = far > 0.3 && far < 0.62 && Math.cos(Math.atan2(dy, dx) * 8) > 0.72;
-      g.fillStyle = petal ? '#eab040' : rings[Math.min(rings.length - 1, Math.floor(far * rings.length))];
+      const tile = far > 0.64 && far < 0.72 && ((Math.atan2(dy, dx) / Math.PI + 1) * 9) % 1 < 0.6;
+      g.fillStyle = tile ? gold : rings.find(([to]) => far < to)[1];
       g.fillRect(i, j, 1, 1);
     }
   const top = new THREE.Mesh(new THREE.CircleGeometry(r, 26), solid({ map: pixels(c) }));
@@ -399,7 +396,6 @@ function makePieces(pieces, random) {
   pieces.slope ??= madeOf([...block([0, 0, 0], [0.98, 0.08, 0.72], WOOD, { edge: 0.03, shade: 80 }), ...block([0, 0.05, 0.36], [0.98, 0.09, 0.06], GOLD, { edge: 0.02 })]);
   pieces.openbook ??= openBook();
   pieces.halfbook ??= madeOf([...block([0.17, 0, 0], [0.34, 0.025, 0.42], 35, { edge: 0 }), ...block([0.155, 0.03, 0], [0.29, 0.04, 0.36], PAPER, { edge: 0, shade: 90 }), ...block([0.31, 0, 0.18], [0.07, 0.04, 0.07], GOLD, { edge: 0 }), ...block([0.31, 0, -0.18], [0.07, 0.04, 0.07], GOLD, { edge: 0 })]);
-  pieces.candlestick ??= turned([[0.4, 0, GOLD], [0.36, 0.1, GOLD], [0.12, 0.22, GOLD], [0.08, 0.9, GOLD], [0.16, 1.0, GOLD], [0.08, 1.1, GOLD], [0.08, 1.9, GOLD], [0.44, 2.04, GOLD], [0.44, 2.12, GOLD], [0, 2.12, GOLD]], 8);
   pieces.desk ??= madeOf([
     ...block([0, 0.78, 0], [2.14, 0.08, 0.9], WOOD, { edge: 0.03, shade: 100 }),
     ...block([0, 0.71, 0], [2.0, 0.08, 0.78], DARK, { shade: 120 }),

@@ -11,10 +11,10 @@ import { deflateRawSync } from 'node:zlib';
 
 const PIECES = `
   wall wall_half wall_archedwindow_gated wall_arched wall_broken wall_cracked wall_shelves wall_doorway
-  pillar pillar_decorated column barrier barrier_column
+  pillar column barrier barrier_column
   floor_tile_large floor_tile_small floor_tile_small_broken_A floor_tile_small_broken_B floor_tile_small_weeds_A floor_tile_small_weeds_B
   floor_tile_big_grate floor_wood_large floor_dirt_large floor_dirt_large_rocky rubble_half rubble_large
-  torch_mounted candle_lit candle_thin_lit candle_melted candle_triple banner_shield_red banner_patternA_blue sword_shield
+  torch_mounted candle_lit candle_thin_lit candle_melted candle_triple banner_patternA_blue
   barrel_large barrel_large_decorated barrel_small barrel_small_stack keg box_large box_small box_small_decorated crates_stacked
   trunk_large_A trunk_medium_B trunk_small_A chest_gold coin coin_stack_large coin_stack_medium coin_stack_small
   table_long table_medium_tablecloth table_small table_small_decorated_B stool chair shelves shelf_small_candles

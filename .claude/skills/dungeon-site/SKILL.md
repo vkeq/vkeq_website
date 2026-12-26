@@ -32,7 +32,7 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   `solid({...})` makes a material; Lambert/Basic ones are converted by `adopt(root)`: call it on anything added after the start.
   `engine.recast(scene)` draws the still shadows again when something still goes away. Bright colours (> 1) glow.
   A lamp is a normal `PointLight` (at most `LIGHTS`, 8 per tile, placed once at the start: it cannot move, its intensity can change).
-- `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 215 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
+- `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 205 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
   paints them. `new KitBatch(kit).add('barrel_large', x, y, z, { turn, lean, scale, slot, strips })`, then `world.put(batch)`: one draw call.
   `madeOf(faces)` makes a piece of ours. New models: add the name in models.mjs and run it on a KayKit download.
 - `src/cutaway.js` – what stands between the camera and the hero sinks: walls by side, pillars and the walls of a passage when in the way.
@@ -40,11 +40,12 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   carry its slot (`ctx.on(side.slot, () => …)`, `{ slot: side.slot }`, `cut.follow(object, slot)`), or it stays in the air when the wall goes.
   `cut.add(x, z, r, h)` for tall things inside a room, `cut.like([side], depth)` for what goes with a wall. `castFloor` = where a tap falls.
 - `src/camera.js` – one finger or the mouse turns, two fingers or the wheel zoom, Q and R; `heading()` makes joystick and WASD follow it.
-- `src/fx.js` – `world.glows.halo / flame / shaft`: light you can see, one draw call per kind.
+- `src/fx.js` – `world.glows.halo / flame / shaft / glint`: light you can see, one draw call per kind. A glint is a small square, never a star.
 - `src/world.js` – floors, walls (`WALLS` says what stands along each wall), torches (`TORCHES`), the island in the night sky.
+  `world.put` also lights the candles: every `candle_triple` gets a flame on its wicks (`WICKS`).
 - `src/props.js` – builds the shared `ctx` and calls one module per room in `src/rooms/` (entrance, library, treasury, portals).
   `ctx.kit` = models, `ctx.vb` = lit boxes, `ctx.lit` = shining boxes, each drawn with one call per room.
-  `src/rooms/decor.js` has reusable props (rug, banner, candles). Pieces of ours go in `kit.pieces.name ??= …` before `add`, made with `block`,
+  `src/rooms/decor.js` has reusable props (rug, banner, candles, `candlestick`, `arms` = the shield of the house on a wall, `pillar`). Pieces of ours go in `kit.pieces.name ??= …` before `add`, made with `block`,
   `turned`, `tube`, `clump` (shapes.js), `sculpt` (sculpt.js) or `frozen` (the hero as a statue); a name is used once in the whole dungeon.
   Register interactables with `ctx.item({ id, x, z, radius, prompt: () => T('prompts.x'), hitBox: [x,y,z,w,h,d], sound: 'sfxName', action })`.
   Call `ctx.solid(x, z, halfWidth, halfDepth)` for what a prop occupies.
@@ -54,7 +55,7 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - `src/audio.js` – everything synthesised: cave ambience (pads, drone, drips, wind), per-room / per-object sfx with stone reverb + echo,
   footsteps by surface, torch crackle and portal hum by distance. Add a sound by adding a function to `sfx`.
   `radius` must be reachable: some free cell centre must be closer than `radius - 0.15`, or click-to-walk fails.
-- `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. `src/voxel.js` – `VoxBatch` (many boxes, one draw call), `voxelText()`, `label()` (HTML labels anchored to 3D objects).
+- `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. `src/voxel.js` – `VoxBatch` (many boxes, one draw call), `label()` (HTML labels anchored to 3D objects).
 - `src/device.js` – device detection: sets `<html data-device="phone|tablet|desktop" data-input="touch|mouse" data-orient>`
   (UA + pointer/hover media + screen short side; `?device=phone` forces one). Input switches live on hybrids.
   All device layouts are CSS rules on those attributes at the end of `style.css`; JS reads `device.touch/phone/tablet`.
@@ -95,6 +96,8 @@ Everything is drawn once during the intro (`engine.warm`), so nothing is compile
   air by `clear(w)` (`CLEAR` and `make()` in fx.js). Glow starts at 0.85; `shown(color)` in render.js gives a shining thing the exact colour of a brand.
 - What can hide the hero needs its own `cut.add`; things in front sink only if taller than 1.3.
 - Text or a mark on a floor turns with the camera (`viewMatrix`, like the V of the Portal Room), or it is read upside down.
+- Violet belongs to the portal alone: its room is slate and silver. Each altar paints the floor in the colour of its brand (`pool()` in portals.js):
+  painted light costs no lamp.
 - No real symbols as decoration: no stars, crosses, runes, sun with rays. A flat round top has one shade for the same reason (`turned`).
 - A breakable can close a path: after moving one run `npm run qa:game`, `goTo` says "out of reach".
 
