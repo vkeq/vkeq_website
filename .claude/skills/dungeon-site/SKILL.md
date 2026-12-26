@@ -42,6 +42,8 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   carry its slot (`ctx.on(side.slot, () => …)`, `{ slot: side.slot }`, `cut.follow(object, slot)`), or it stays in the air when the wall goes.
   `cut.add(x, z, r, h)` for tall things inside a room, `cut.like([side], depth)` for what goes with a wall. `castFloor` = where a tap falls.
 - `src/camera.js` – one finger or the mouse turns, two fingers or the wheel zoom, Q and R; `heading()` makes joystick and WASD follow it.
+  `BEST` is the best side of each room: `show(room)` turns the view there by itself, once for each room, when nobody walks the hero by hand and
+  no panel is open. The first touch ends it, and so does a script that writes `view.yaw`.
 - `src/fx.js` – `world.glows.halo / flame / shaft / glint`: light you can see, one draw call per kind. A glint is a small square, never a star.
 - `src/world.js` – floors, walls (`WALLS` says what stands along each wall), torches (`TORCHES`), the island in the night sky.
   `world.put` also lights the candles: every `candle_triple` gets a flame on its wicks (`WICKS`).
@@ -86,7 +88,7 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 
 ## Adding a room
 1. Add a rect to `ROOMS` (with minimap `color`) and a `CORRIDORS` rect joining it; enlarge `W`/`H` if needed. Then its walls, colours and torches
-   in the tables at the top of `world.js`.
+   in the tables at the top of `world.js`, and its best side in `BEST` (camera.js).
 2. Add props + interactables in `props.js`, a panel function in `ui.js`, wire it through `actions` in `main.js`, optionally a `showMenu` button.
 
 ## Budget

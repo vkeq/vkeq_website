@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { Matrix4, Vector3 } from 'three';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
-import { PITCH, TITLE, enter, glide, heading, place, snap, turn } from '../src/camera.js';
+import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
 import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
 import { unpackKit } from '../src/kit.js';
@@ -82,6 +82,25 @@ for (const title of Object.values(TITLE)) {
   assert.deepEqual(place(enter(title, view, 1), 20, 20), place(view, 20, 20), 'from the title screen the camera arrives where the game wants it');
   assert.deepEqual(enter(title, view, 0), title);
 }
+
+// in a new room the view turns to the best side of it: once, when nobody walks the hero by hand, and the first touch ends it
+const ride = createRide();
+const after = (yaw, seconds, hands, still) => {
+  for (let i = 0; i < seconds * 60; i++) yaw += ride.step(1 / 60, yaw, hands, still);
+  return yaw;
+};
+ride.begin('bio');
+assert.equal(after(3, 2, true), 3, 'it waits while he is walked by hand');
+const half = after(3, 0.65, false);
+assert.ok(half !== 3 && Math.abs(half - BEST.bio) > 0.2, 'it turns gently');
+near(Math.cos(after(half, 1, false)), Math.cos(BEST.bio), 'it arrives');
+ride.begin('social');
+const begun = after(3, 0.65, false);
+assert.deepEqual([after(begun, 0.1, true), after(2, 2, false)], [begun, 2], 'moving the hero ends it');
+ride.begin('bio');
+assert.equal(after(1, 2, false), 1, 'only the first time');
+ride.begin('treasury');
+near(after(1, 0.01, false, true), BEST.treasury, 'at once for who wants no movement');
 
 // the garden does not exist until the wall falls: no floor, no way in, no light that shows it
 const grid = buildGrid();

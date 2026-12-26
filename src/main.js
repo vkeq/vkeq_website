@@ -575,6 +575,7 @@ async function boot() {
       minimap.revealRoom(rid);
       sfx.room(rid);
       action.moved(rid);
+      view.show(rid);
     }
     minimap.reveal(Math.round(pos.x), Math.round(pos.z), 4);
 
@@ -593,14 +594,14 @@ async function boot() {
       if (nearest && started) sfx.near();
     }
     // ---- camera ----
-    view.update(real, started && !UI.isPanelOpen() ? keys.has('q') - keys.has('r') : 0);
+    view.update(real, started && !UI.isPanelOpen() ? keys.has('q') - keys.has('r') : 0, speed > 0 && !path);
     entering = started ? (calm.matches ? 1 : Math.min(1, entering + real / ENTER)) : 0;
     let v = view.view;
     if (entering < 1) {
       const title = TITLE[camera.aspect > 1 ? 'wide' : 'tall'];
       const sway = calm.matches ? 0 : Math.sin(time * 0.3) * 0.09;
       v = enter({ ...title, yaw: title.yaw + sway }, v, entering * entering * (3 - 2 * entering));
-      if (!started) player.facing = title.yaw - 0.3;
+      if (!started) player.facing = title.yaw + 0.25;
     }
     const { eye, target, distance } = place(v, shown.x, shown.z, farther);
     const pixel = (2 * (distance - 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight; // its size where the hero is

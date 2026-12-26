@@ -3,11 +3,16 @@
 
 export const PITCH = [0.3, 1.05]; // 17 to 60 degrees above the ground
 export const ZOOM = [0.7, 1.4];
-const START = { yaw: -0.35, pitch: 0.36, zoom: 1 };
+const START = { pitch: 0.36, zoom: 1 };
+// The best side of each room, from its door and from its middle: the view turns there by itself the first time the hero
+// walks in. In the hall he starts: straight on the carpet, a bit from the side where the screen is wide.
+export const BEST = { treasury: 0, bio: 0.5, social: -0.5, shrine: -1.3 };
+const RIDE = 0.8; // seconds that turn takes
+const REST = 0.25; // and how long nobody has moved the hero before it begins
 // The first screen: low and close, the hero looks at the visitor. On wide screens he stands left of the words.
 export const TITLE = {
-  wide: { yaw: 1.15, pitch: 0.12, zoom: 0.46, ahead: 0, aside: 1.35, high: 0.95 },
-  tall: { yaw: 1.15, pitch: 0.14, zoom: 0.56, ahead: 0, aside: 0, high: 0.72 },
+  wide: { yaw: 1.15, pitch: 0.12, zoom: 0.4, ahead: 0, aside: 1.2, high: 0.9 },
+  tall: { yaw: 1.15, pitch: 0.14, zoom: 0.48, ahead: 0, aside: 0, high: 0.66 },
 };
 const DISTANCE = 10.1;
 const AHEAD = 2; // it looks a bit past the hero, who stays in the lower part of the picture
@@ -40,6 +45,38 @@ export function turn(view, yaw, pitch) {
   view.pitch = clamp(view.pitch + pitch, PITCH);
 }
 
+/**
+ * The turn towards the best side of a room, once for each room. Up is where the camera looks: while somebody walks the hero
+ * by hand it waits, or he would go in a curve.
+ */
+export function createRide() {
+  const seen = new Set();
+  const ease = (s) => ((s = clamp(s / RIDE, [0, 1])), s * s * (3 - 2 * s));
+  let to = null; // the yaw it wants, null when there is nothing to do
+  let by = 0;
+  let t = 0; // seconds, it waits until zero
+  const wait = () => (t = -REST);
+  return {
+    begin(room) {
+      to = seen.has(room) ? null : (BEST[room] ?? null);
+      seen.add(room);
+      wait();
+    },
+    end: () => (to = null),
+    /** How much to turn in this frame. `hands`: the hero is walked by hand. `still`: no movement, the view is there at once. */
+    step(dt, yaw, hands, still) {
+      if (hands && t > 0) to = null;
+      if (hands) wait();
+      if (hands || to === null) return 0;
+      const was = ease(t);
+      if (!was) by = Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw));
+      t = still ? RIDE : t + dt;
+      if (t >= RIDE) to = null;
+      return by * (ease(t) - was);
+    },
+  };
+}
+
 /** Speed left after dt seconds of gliding. */
 export const glide = (speed, dt) => (Math.abs(speed) < 0.03 ? 0 : speed * Math.exp(-dt / 0.26));
 
@@ -58,10 +95,12 @@ export function snap(x, z, view, pixel) {
  * `busy()` true = leave everything alone (a panel is open, the game has not started).
  */
 export function createCamera(el, { busy, tap }) {
-  const view = { ...START };
+  const view = { yaw: innerWidth > innerHeight ? -0.12 : 0, ...START };
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const fingers = new Map();
   const speed = { yaw: 0, pitch: 0 };
+  const ride = createRide();
+  let left = view.yaw; // where the last frame left it
   let moves = []; // last tenth of a second, to know how fast the finger was when it left
   // a full turn is about two widths of a phone, or 1400 pixels of mouse
   const perPixel = () => Math.PI / Math.min(innerWidth, innerHeight * 1.2, 700);
@@ -123,8 +162,11 @@ export function createCamera(el, { busy, tap }) {
   return {
     view,
     drop,
-    /** Call every frame. `keys`: -1, 0 or 1, the keys that turn. */
-    update(dt, keys = 0) {
+    /** The hero walks into a room: the first time the view turns by itself to the best side of it, unless somebody touches it. */
+    show: ride.begin,
+    /** Call every frame. `keys`: -1, 0 or 1, the keys that turn. `hands`: somebody walks the hero with the stick or the keys. */
+    update(dt, keys = 0, hands = false) {
+      const touched = view.yaw !== left;
       if (keys) speed.yaw += (keys * 2.1 - speed.yaw) * (still.matches ? 1 : 1 - Math.exp(-dt * 12));
       else if (still.matches) speed.yaw = speed.pitch = 0;
       else if (!fingers.size) {
@@ -132,6 +174,9 @@ export function createCamera(el, { busy, tap }) {
         speed.pitch = glide(speed.pitch, dt);
       }
       if (!fingers.size || keys) turn(view, speed.yaw * dt, speed.pitch * dt);
+      if (touched || fingers.size || speed.yaw) ride.end();
+      else if (!busy()) turn(view, ride.step(dt, view.yaw, hands, still.matches), 0);
+      left = view.yaw;
     },
   };
 }
