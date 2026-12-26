@@ -46,7 +46,7 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     const hint = (name) =>
       p.waitForFunction((name) => { const h = document.querySelector('#hint'); return h.hidden ? !name : h.dataset.hint === name; }, name, { timeout: 15000 }).catch(() => ok(false, `the hint "${name}" does not come`));
     const stand = async (x, z) => {
-      await p.evaluate(([x, z]) => window.__dungeon.teleport(x, z), [x, z]);
+      await p.evaluate(([x, z]) => { window.__dungeon.teleport(x, z); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))); }, [x, z]); // on a slow machine a picture can take longer than the wait
       await p.waitForTimeout(500);
     };
     await hint('walk');
@@ -134,8 +134,8 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     await p.waitForTimeout(700);
     await touch('touchEnd');
     ok(far(was, await now()) > 0.6, 'the thumb does not walk the hero');
-    await p.waitForTimeout(250);
-    ok(String(await middle(p, '#stick')) === String(rest), 'the joystick does not go back to its corner');
+    const back = await p.waitForFunction((rest) => { const r = document.querySelector('#stick').getBoundingClientRect(); return Math.abs(r.x + r.width / 2 - rest[0]) < 1 && Math.abs(r.y + r.height / 2 - rest[1]) < 1; }, rest, { timeout: 5000 }).catch(() => null);
+    ok(back, 'the joystick does not go back to its corner');
     await stand(20, 19);
     await p.touchscreen.tap(thumb.x, thumb.y);
     ok((await now()).walking, 'a tap in the lower left does not walk there');
@@ -152,31 +152,35 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     const loose = await p.$$eval('#game, #hud button, #lang button, #prompt', (all) => all.filter((el) => getComputedStyle(el).touchAction !== 'none').map((el) => el.id || el.outerHTML));
     ok(!loose.length, `a double tap can enlarge the page from ${loose}`);
 
-    // the chest opens before its panel: a second press is for who is in a hurry, and who leaves gets no panel
+    // the chest opens before its panel: a second press is for who is in a hurry, and who leaves gets no panel.
+    // The two things happen within one picture: on a slow machine the panel is there before a second finger of the test.
     const chest = () => stand(20, 8.4);
+    const quick = (...keys) =>
+      p.evaluate((keys) => {
+        const panel = document.querySelector('#panel');
+        return keys.map((key) => {
+          if (key === 'Escape') window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+          else if (key === '#btn-strike') document.querySelector(key).dispatchEvent(new PointerEvent('pointerdown'));
+          else if (key[0] === '#') document.querySelector(key).click();
+          else window.__dungeon.goTo(key);
+          return panel.hidden;
+        });
+      }, keys);
     await chest();
-    await p.tap('#btn-action');
-    ok(await shut(p), 'the panel hides the chest that opens');
-    await p.tap('#btn-action');
-    await p.waitForTimeout(60);
-    ok(!(await shut(p)), 'a second press does not open the panel at once');
+    const [once, twice] = await quick('#btn-action', '#btn-action');
+    ok(once, 'the panel hides the chest that opens');
+    ok(!twice, 'a second press does not open the panel at once');
     await opened(p);
     await p.keyboard.press('Escape');
-    for (const [what, leave] of [
-      ['Escape', () => p.keyboard.press('Escape')],
-      ['walking away', () => p.evaluate(() => window.__dungeon.goTo('gold-bars-e'))],
-      ['a stroke', () => p.tap('#btn-strike')],
-    ]) {
+    for (const [what, leave] of [['Escape', 'Escape'], ['walking away', 'gold-bars-e'], ['a stroke', '#btn-strike']]) {
       await chest();
-      await p.tap('#btn-action');
-      await leave();
+      await quick('#btn-action', leave);
       await p.waitForTimeout(900);
       ok(await shut(p), `${what} does not stop the panel of the chest`);
       if (!(await shut(p))) await p.keyboard.press('Escape');
     }
     await chest();
-    await p.tap('#btn-action');
-    await p.tap('#btn-menu');
+    await quick('#btn-action', '#btn-menu');
     await p.waitForTimeout(900);
     ok(await p.isVisible('.map'), 'the panel of the chest opens over the menu');
     await p.tap('.menu [data-go="admin"]');

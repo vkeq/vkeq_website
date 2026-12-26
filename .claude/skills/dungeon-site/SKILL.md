@@ -159,6 +159,9 @@ Start `npm run dev -- --port 5173`, then use Playwright (pre-installed) with
 Press Enter to leave the intro; `window.__dungeon.teleport(x, z)` jumps the player, `window.__dungeon.goTo(id)` walks to an interactable,
 `window.__dungeon.photo({ pixelScale: 2 / devicePixelRatio, view: { yaw, pitch, zoom }, hideUI: true })` chooses the view (a slow machine
 would measure itself and draw bigger pixels: `pixelScale` says the size, in CSS pixels, and stops that). Look at a room from four sides.
+`scripts/qa/photo.cjs` takes many such views in one run (its first lines say how). Before publishing something bigger, four reviewers look at it
+(`.claude/agents/`: `dungeon-eyes`, `dungeon-hands`, `dungeon-ears`, `dungeon-engine`); the workflow `dungeon-review` calls them all and has every
+defect checked by somebody else.
 Check desktop 1280x800, a phone in portrait AND landscape, and a tablet: use Playwright `devices['iPhone 13']`,
 `devices['iPhone 13 landscape']`, `devices['iPad (gen 7)']` so `isMobile`/`hasTouch`/UA are emulated and device.js
 picks the right layout (portrait uses a different camera). Touch drags on the joystick need CDP `Input.dispatchTouchEvent`.
