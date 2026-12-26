@@ -1,0 +1,242 @@
+The packs in this folder hold real recordings by other people, cut, filtered and mixed by scripts/sounds.mjs.
+CC0 1.0   https://creativecommons.org/publicdomain/zero/1.0/  free for any use, credit not mandatory: thank you all
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/        free for any use with the credit; they were changed as said above
+
+Footstep_Tile.wav, by FallujahQc, CC BY 3.0
+  https://freesound.org/s/403167/
+
+Footsteps_Stone_2.wav, by KieranKeegan, CC0 1.0
+  https://freesound.org/s/422756/
+
+Sword Movement Single 3, by deleted_user_6479820, CC0 1.0
+  https://freesound.org/s/395264/
+
+Sword Movement Single 2, by deleted_user_6479820, CC0 1.0
+  https://freesound.org/s/395265/
+
+Sword Movement Single 1, by deleted_user_6479820, CC0 1.0
+  https://freesound.org/s/395266/
+
+Single Clean Light Sword Whoosh, by deleted_user_6479820, CC0 1.0
+  https://freesound.org/s/394877/
+
+Fantasy Sound Effects (Tinysized SFX), by Vehicle, CC0 1.0
+  https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
+  apple-cut-01.wav, book-page-01.wav, book-page-02.wav, drawer-open-01.wav, match-light-01.wav, sword-clash-01.wav, sword-clash-04.wav
+
+01SWORD06, by lostchocolatelab, CC0 1.0
+  https://freesound.org/s/1434/
+
+20 Sword Sound Effects (Attacks and Clashes), by StarNinjas, CC0 1.0
+  https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  sword_clash.1.ogg, sword_clash.2.ogg, sword_clash.3.ogg
+
+75 CC0 breaking / falling / hit sfx, by rubberduck, CC0 1.0
+  https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  bfh1_breaking_02.ogg, bfh1_breaking_03.ogg, bfh1_glass_falling_03.ogg, bfh1_rock_breaking_01.ogg, bfh1_rock_breaking_02.ogg, bfh1_rock_breaking_03.ogg, bfh1_rock_falling_01.ogg, bfh1_rock_falling_02.ogg, bfh1_rock_falling_03.ogg, bfh1_rock_falling_05.ogg, bfh1_rock_falling_08.ogg, bfh1_rock_falling_09.ogg, bfh1_rock_hit_01.ogg, bfh1_wood_breaking_03.ogg, bfh1_wood_falling_01.ogg
+
+Coins Sound Effects Library, by Little Robot Sound Factory, CC BY 3.0
+  https://opengameart.org/content/coins-sound-effects-library
+  Coins_Few_04.wav, Coins_Few_09.wav, Coins_Few_14.wav, Coins_Few_19.wav, Coins_Few_25.wav, Coins_Few_27.wav, Coins_Few_33.wav, Coins_Few_41.wav, Coins_Single_00.wav, Coins_Single_28.wav, Coins_Single_33.wav, Coins_Single_45.wav, Coins_Single_47.wav, Coins_Single_48.wav
+
+35 wooden cracks/hits/destructions, by independent.nu, posted by qubodup, CC0 1.0
+  https://opengameart.org/content/35-wooden-crackshitsdestructions
+  crack04.flac, crack05.flac, crack07.flac, crack09.flac, impactwood02.flac, impactwood03.flac
+
+100 CC0 metal and wood SFX, by rubberduck, CC0 1.0
+  https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+  wood_breaking_01.ogg, wood_breaking_02.ogg, wood_falling_01.ogg, wood_falling_05.ogg, wood_falling_06.ogg, wood_hit_07.ogg, wood_hit_08.ogg, wood_hit_09.ogg
+
+BreakingVase02.wav, by kingsrow, CC0 1.0
+  https://freesound.org/s/194684/
+
+BreakingVase03.wav, by kingsrow, CC0 1.0
+  https://freesound.org/s/194683/
+
+BreakingVase01.wav, by kingsrow, CC0 1.0
+  https://freesound.org/s/194685/
+
+80 CC0 RPG SFX, by rubberduck, CC0 1.0
+  https://opengameart.org/content/80-cc0-rpg-sfx
+  item_stone_01.ogg, stones_04.ogg
+
+paper - crumple 02.wav, by Anthousai, CC0 1.0
+  https://freesound.org/s/398897/
+
+100 CC0 SFX, by rubberduck, CC0 1.0
+  https://opengameart.org/content/100-cc0-sfx
+  door_01.ogg, door_02.ogg, gong_01.ogg, paper_03.ogg, paper_04.ogg, switch_01.ogg, wooden_01.ogg
+
+Impact Sounds, by Kenney, CC0 1.0
+  https://kenney.nl/assets/impact-sounds
+  footstep_carpet_000.ogg, footstep_carpet_001.ogg, footstep_carpet_003.ogg, footstep_grass_000.ogg, footstep_grass_001.ogg, footstep_grass_002.ogg, footstep_grass_003.ogg, footstep_grass_004.ogg, impactWood_light_000.ogg, impactWood_light_001.ogg, impactWood_light_002.ogg, impactWood_light_003.ogg, impactWood_light_004.ogg, impactWood_medium_000.ogg, impactWood_medium_002.ogg
+
+RPG Audio, by Kenney, CC0 1.0
+  https://kenney.nl/assets/rpg-audio
+  bookFlip2.ogg, bookPlace1.ogg, bookPlace2.ogg, bookPlace3.ogg, cloth1.ogg, cloth2.ogg, cloth3.ogg, creak1.ogg, creak2.ogg, creak3.ogg
+
+mechanical keyboard.wav, by NicoTech, CC0 1.0
+  https://freesound.org/s/404298/
+
+Red Library: Fire, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Fire
+  R27-25-Large Fire Burning.wav, R27-33-Torch Pulled Back and Forth.wav, R28-02-Large Fire Burning.wav
+
+Fire.000924_0418.wav, by AlexanderChe, CC0 1.0
+  https://freesound.org/s/410404/
+
+SSE Library: Wind, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/SSE_Library_WIND
+  WIND_Steady wind_CS_USC.wav
+
+Dripping Water.wav, by spookymodem, CC0 1.0
+  https://freesound.org/s/249806/
+
+Water Dropping, by morganpurkis, CC0 1.0
+  https://freesound.org/s/380885/
+
+37 - 11 Water drops - Short.WAV, by 14FPanska_Nemec_Petr, CC0 1.0
+  https://freesound.org/s/420220/
+
+ratty squeaks.wav, by Reitanna, CC0 1.0
+  https://freesound.org/s/217767/
+
+RPG Sound Pack, by artisticdude, CC0 1.0
+  https://opengameart.org/content/rpg-sound-pack
+  slime1.wav, slime4.wav, slime8.wav
+
+40 CC0 water / splash / slime SFX, by rubberduck, CC0 1.0
+  https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+  slime_04.ogg, slime_08.ogg, slime_10.ogg, slime_15.ogg, slime_16.ogg
+
+dungeondoorknock.wav, by mlestn1, CC0 1.0
+  https://freesound.org/s/83241/
+
+Gold Tape 53-54: Water, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/GOLD_TAPE_53_54_Water
+  G54-05-Varied Slosh.wav
+
+mourezebellsHPF1.wav, by AGC66, CC0 1.0
+  https://freesound.org/s/394657/
+
+SSE Library: Water, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/SSE_Library_WATER
+  WATRFlow_large water flowing movement_CS_USC.wav, WATRStm_Large burst of steam_CS_USC.wav
+
+Computer Hum.mp3, by bmusic92, CC0 1.0
+  https://freesound.org/s/232935/
+
+WoodType_1_Footstep_LeatherBoot.wav, by monte32, CC0 1.0
+  https://freesound.org/s/405112/
+
+SlippersOnWoodenFloor.wav, by singingmonk02, CC0 1.0
+  https://freesound.org/s/388518/
+
+10 Book Page Flips, by StarNinjas, CC0 1.0
+  https://opengameart.org/content/10-book-page-flips
+  book_flip.1.ogg, book_flip.10.ogg, book_flip.5.ogg, book_flip.6.ogg, book_flip.7.ogg
+
+Mechanical Keyboard, by greenvwbeetle, CC0 1.0
+  https://freesound.org/s/423648/
+
+space pc1f122 clickhum, by relwin, CC0 1.0
+  https://freesound.org/s/171070/
+
+Harp Up Run 1.wav, by luckylittleraven, CC0 1.0
+  https://freesound.org/s/415438/
+
+Fantasy Accessory SFX Library, by Vehicle, CC0 1.0
+  https://opengameart.org/content/fantasy-accessory-sfx-library
+  coins-shake-01.wav, coins-shake-03.wav, keyhole-lockbox-unlock-01.wav, keyhole-lockbox-unlock-04.wav
+
+Sack of Gold, by Amarikah, CC0 1.0
+  https://opengameart.org/content/sack-of-gold
+  gold_sack.wav
+
+coins from oak table into wooden box.wav, by jankisjes, CC0 1.0
+  https://freesound.org/s/187143/
+
+metallic thumps.wav, by eardeer, CC0 1.0
+  https://freesound.org/s/400866/
+
+Clad Quarter 3, by greenvwbeetle, CC0 1.0
+  https://freesound.org/s/423332/
+
+Clad Quarter 2, by greenvwbeetle, CC0 1.0
+  https://freesound.org/s/423333/
+
+Clad Quarter 7, by greenvwbeetle, CC0 1.0
+  https://freesound.org/s/423336/
+
+Clad Quarter 6, by greenvwbeetle, CC0 1.0
+  https://freesound.org/s/423337/
+
+Clad Quarter 5, by greenvwbeetle, CC0 1.0
+  https://freesound.org/s/423338/
+
+windchimes2.wav, by swordofkings128, CC0 1.0
+  https://freesound.org/s/423491/
+
+VSH-02-fist-slam-concrete wall-long.wav, by newagesoup, CC0 1.0
+  https://freesound.org/s/369075/
+
+SSE Library: Rocks, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/SSE_Library_ROCKS
+  ROCKCrsh_Heavy stone falling onto stone_CS_USC.wav
+
+Wine Glass Sustained Note Bb3, by spectral9, CC0 1.0
+  https://freesound.org/s/256222/
+
+Wine Glass Hit D6, by spectral9, CC0 1.0
+  https://freesound.org/s/255648/
+
+Wine Glass Hit A5, by spectral9, CC0 1.0
+  https://freesound.org/s/255651/
+
+Wine Glass Hit Eb5, by spectral9, CC0 1.0
+  https://freesound.org/s/255662/
+
+Singing Bowl_23042017 02 [RAW], by cabled_mess, CC0 1.0
+  https://freesound.org/s/389523/
+
+singing bowl - single strike 4, by s-light, CC0 1.0
+  https://freesound.org/s/415137/
+
+footsteps - ice 03.wav, by Anthousai, CC0 1.0
+  https://freesound.org/s/405632/
+
+footsteps - ice 02.wav, by Anthousai, CC0 1.0
+  https://freesound.org/s/405633/
+
+footsteps - ice 01.wav, by Anthousai, CC0 1.0
+  https://freesound.org/s/405634/
+
+Crickets.wav, by chris_sciacca, CC0 1.0
+  https://freesound.org/s/253645/
+
+Gold Tape 55-56: Wind, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind
+  G55-03-Wind in Trees.wav
+
+Creak trickling into tiny forest cave (loopable), by Mjeno, CC0 1.0
+  https://freesound.org/s/405137/
+
+20 Rustles of dry leaves, by qubodup, CC0 1.0
+  https://opengameart.org/content/20-rustles-dry-leaves
+  rustle01.flac, rustle10.flac, rustle13.flac, rustle14.flac, rustle16.flac, rustle17.flac, rustle18.flac, rustle19.flac, rustle20.flac
+
+Windchime G3.wav, by beskhu, CC0 1.0
+  https://freesound.org/s/273883/
+
+Windchime C3 b.wav, by beskhu, CC0 1.0
+  https://freesound.org/s/273886/
+
+wind chimes - single 04.wav, by Anthousai, CC0 1.0
+  https://freesound.org/s/398496/
+
+pulling out a sword or knife and putting it back, by JoeDoe22, CC0 1.0
+  https://freesound.org/s/462579/
+
+Various Sound Effects, by Spring Spring, CC0 1.0
+  https://opengameart.org/content/various-sound-effects-0
+  rustling_of_the_weeds.wav

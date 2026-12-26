@@ -10,6 +10,9 @@ const kaykit = out('https://kaylousberg.com', 'KayKit');
 const web = out('https://worldenglish.bible', 'World English Bible');
 const riveduta = out('https://ebible.org/bible/details.php?id=ita1927', 'Riveduta 1927');
 const cc0 = out('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0');
+const ccby = out('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0');
+const coins = out('https://opengameart.org/content/coins-sound-effects-library', 'Coins Sound Effects Library');
+const footstep = out('https://freesound.org/s/403167/', 'Footstep_Tile.wav');
 const answer = (yes, no) => `<p id="answer" role="status"></p><p class="pair"><button type="button" data-answer="yes">${yes}</button><button type="button" data-answer="no">${no}</button></p>`;
 
 export const PAGES = ['privacy', 'terms', 'cookies', 'contacts'];
@@ -17,7 +20,7 @@ export const PAGES = ['privacy', 'terms', 'cookies', 'contacts'];
 export const LEGAL = {
   en: {
     names: { privacy: 'Privacy', terms: 'Terms', cookies: 'Cookies', contacts: 'Contacts' },
-    updated: 'Last changed on 25 December 2026',
+    updated: 'Last changed on 26 December 2026',
     privacy: `
       <p>This is the personal game of vkeq, in Italy. vkeq decides how the data below are used (the “controller”) and answers at ${mail}.</p>
       <h3>What is used when you play</h3>
@@ -41,12 +44,13 @@ export const LEGAL = {
       <p>The dungeon tells how vkeq trades and shows personal results. It is a personal story, not financial advice and not an invitation to invest. Past results say nothing about future ones. Trading can cost you all the money you put in, and sometimes more: decide for yourself, or ask a qualified adviser.</p>
       <p>The market stories hidden in the objects are there for fun and can contain mistakes.</p>
       <h3>What you find here</h3>
-      <p>The rooms, the sounds, the texts and the code are by vkeq. You can play, share the link and take screenshots. To use them in something of yours, ask first.</p>
+      <p>The rooms, the music, the texts and the code are by vkeq. You can play, share the link and take screenshots. To use them in something of yours, ask first.</p>
       <p>These parts were made by others:</p>
       <ul>
         <li>Typefaces: Press Start 2P by CodeMan38 and Pixelify Sans by Stefie Justprince, with some letters redrawn, ${ofl('Open Font License')}.</li>
         <li>3D library: ${three}, by the three.js authors, MIT licence.</li>
         <li>3D models of walls, furniture and hero, with the way the hero moves: ${kaykit} by Kay Lousberg, ${cc0} licence, recoloured.</li>
+        <li>Sounds, cut, filtered and mixed: ${coins} by Little Robot Sound Factory and ${footstep} by FallujahQc, ${ccby} licence. All the others are ${cc0}: thanks to Kenney, rubberduck, qubodup, Vehicle, StarNinjas, the USC Cinema archive and all who share their recordings on Freesound.</li>
         <li>Bible verses: ${web} in English and ${riveduta} in Italian, both in the public domain.</li>
         <li>The names and the logos of Discord, TikTok, Spotify and Last.fm belong to their owners.</li>
       </ul>
@@ -70,7 +74,7 @@ export const LEGAL = {
   },
   it: {
     names: { privacy: 'Privacy', terms: 'Termini', cookies: 'Cookie', contacts: 'Contatti' },
-    updated: 'Ultima modifica: 25 dicembre 2026',
+    updated: 'Ultima modifica: 26 dicembre 2026',
     privacy: `
       <p>Questo è il gioco personale di vkeq, in Italia. vkeq decide come si usano i dati descritti qui (è il “titolare del trattamento”) e risponde a ${mail}.</p>
       <h3>Che cosa si usa quando giochi</h3>
@@ -94,12 +98,13 @@ export const LEGAL = {
       <p>Il dungeon racconta come vkeq fa trading e mostra risultati personali. È un racconto personale: non è consulenza finanziaria e non è un invito a investire. I risultati passati non dicono niente su quelli futuri. Con il trading puoi perdere tutto il denaro che metti, a volte anche di più: decidi con la tua testa o chiedi a un consulente abilitato.</p>
       <p>Le storie sui mercati nascoste negli oggetti sono lì per divertire e possono contenere errori.</p>
       <h3>Quello che trovi qui</h3>
-      <p>Le stanze, i suoni, i testi e il codice sono di vkeq. Puoi giocare, condividere il link e fare screenshot. Per usarli in qualcosa di tuo, chiedi prima.</p>
+      <p>Le stanze, la musica, i testi e il codice sono di vkeq. Puoi giocare, condividere il link e fare screenshot. Per usarli in qualcosa di tuo, chiedi prima.</p>
       <p>Queste parti sono di altri:</p>
       <ul>
         <li>Caratteri: Press Start 2P di CodeMan38 e Pixelify Sans di Stefie Justprince, con alcune lettere ridisegnate, ${ofl('Open Font License')}.</li>
         <li>Libreria 3D: ${three}, dei three.js authors, licenza MIT.</li>
         <li>Modelli 3D di muri, mobili ed eroe, con i suoi movimenti: ${kaykit} di Kay Lousberg, licenza ${cc0}, ricolorati.</li>
+        <li>Suoni, tagliati, filtrati e mescolati: ${coins} di Little Robot Sound Factory e ${footstep} di FallujahQc, licenza ${ccby}. Tutti gli altri sono ${cc0}: grazie a Kenney, rubberduck, qubodup, Vehicle, StarNinjas, all’archivio USC Cinema e a chi condivide le sue registrazioni su Freesound.</li>
         <li>Versetti della Bibbia: ${web} in inglese e ${riveduta} in italiano, entrambe di pubblico dominio.</li>
         <li>I nomi e i loghi di Discord, TikTok, Spotify e Last.fm sono dei loro proprietari.</li>
       </ul>
