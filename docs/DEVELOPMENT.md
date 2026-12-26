@@ -83,4 +83,4 @@ Da fare una volta sola:
 - **WASD / frecce** muoversi · **Shift** correre
 - **Click / tap** sul pavimento per camminare, su un oggetto per raggiungerlo e aprirlo
 - **Trascinare** (o **Q / R**) per girare la vista · **rotella / due dita** per lo zoom
-- **E / Invio** interagire · **Spazio** colpo di katana (o tocca un barile, una cassa, un vaso) · **M** menu rapido · **Esc** chiudere
+- **E / Invio** interagire · **Spazio** colpo di katana (o tocca un barile, una cassa, un vaso, una torcia) · **M** menu rapido · **Esc** chiudere

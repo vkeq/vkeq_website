@@ -1,6 +1,9 @@
 import { aim, createShake, createStroke } from './stroke.js';
 import { createBreakables } from './breakables.js';
 import { createCreatures } from './creatures.js';
+import { coinFacts, createHoard, nextGoal } from './hoard.js';
+import { createMarks } from './marks.js';
+import { createTorches } from './torches.js';
 import { rng } from './textures.js';
 import { sfx } from './audio.js';
 import { haptic } from './device.js';
@@ -8,8 +11,11 @@ import { haptic } from './device.js';
 // What happens when the katana cuts, and how much of it the visitor feels: sound, a jolt of the picture,
 // a moment in which the game stands still. The only place that slows the game down.
 
-/** `changed`: still things are gone or back. `coins(n)`: how many the hero has now. `opened()`: the wall of the garden has fallen. */
-export function createAction({ scene, kit, grid, cut, player, hero, props, shrine, bursts, calm, changed, coins, opened }) {
+/**
+ * `changed`: still things are gone or back. `coins(n, at, goal, grown)`: how many the hero has now, where he took the last one, the next
+ * goal, and if the heap has just grown. `opened()`: the wall of the garden has fallen.
+ */
+export function createAction({ scene, camera, world, kit, grid, cut, player, hero, props, shrine, bursts, look, lantern, calm, changed, coins, opened }) {
   const shake = createShake();
   const random = rng(Math.floor(Math.random() * 1e6) + 1);
   let still = 0; // until when the game stands still, in real milliseconds
@@ -18,21 +24,26 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
     still = Math.max(still, performance.now() + stop * 1000);
   };
 
-  let purse = 0;
+  const hoard = createHoard(scene, kit);
   let row = 0; // coins taken one after the other sound higher and higher
   let last = 0;
-  const breakables = createBreakables(scene, kit, grid, bursts, {
+  const marks = createMarks(scene, props.breakables.length);
+  const torches = createTorches({ camera, world, grid, hero, shrine, bursts, marks, look, lantern, calm });
+  const breakables = createBreakables(scene, kit, grid, bursts, marks, {
     changed,
     coin(at) {
       row = performance.now() - last < 900 ? row + 1 : 0;
       last = performance.now();
       sfx.coin(row, at);
       bursts.sparks(at.x, at.y, at.z, ['#fff6c0', '#ffd257'], 3, { force: 0.4, up: 0.5, spread: 0.05, long: 0.4 });
-      coins(++purse);
+      const grown = hoard.add();
+      if (grown) changed(), sfx.pile(0, hoard);
+      coins(coinFacts.coins, at, nextGoal(coinFacts.coins), grown);
     },
   });
   breakables.build(props.breakables);
-  const all = [...breakables.things, ...shrine.canes];
+  const things = [...breakables.things, ...world.torches]; // what a tap leads to, to strike it
+  const all = [...things, ...shrine.canes];
 
   // creatures live on tiles that nothing takes, far from the door where the hero starts
   const homes = (room, n) => {
@@ -51,7 +62,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
   let goal = null; // what the visitor has touched
   const stroke = createStroke(scene, player, {
     start() {
-      const to = goal ? Math.atan2(goal.x - hero.x, goal.z - hero.z) : aim(hero, player.facing, [...(shrine.open ? all : [...breakables.things, shrine.target(hero)]).filter((t) => !t.gone), ...creatures.around()]);
+      const to = goal ? Math.atan2(goal.x - hero.x, goal.z - hero.z) : aim(hero, player.facing, [...(shrine.open ? all : [...things, shrine.target(hero)]).filter((t) => !t.gone), ...creatures.around()]);
       goal = null;
       player.face(Math.sin(to), Math.cos(to));
       sfx.slash();
@@ -71,17 +82,22 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
       sfx[shrine.open ? 'collapse' : 'crack'](shrine.target(hero));
       haptic(shrine.open ? 60 : 25);
       feel(shrine.open ? 0.9 : 0.5, shrine.open ? 0.13 : 0.06);
-      if (shrine.open) opened();
+      if (shrine.open) {
+        opened();
+        torches.opened();
+      }
     } else if (broken.length) {
       for (const [kind, b] of new Map(broken.map((b) => [b.kind, b]))) sfx.smash(kind, b); // two barrels at once make one sound
       haptic(18);
       feel(0.38, 0.045);
+      torches.strike(facing); // the one that burns over it
     } else if (canes.length) {
       changed();
       sfx.cane(canes[0]);
       haptic(18);
       feel(0.25, 0.045);
     } else if (felt) feel(0.15);
+    else if (torches.strike(facing)) haptic(14);
     else {
       // steel on a wall, or on something that does not break
       for (let d = 0.5; d < 1.25; d += 0.15) {
@@ -97,7 +113,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
 
   return {
     get things() {
-      return shrine.open ? all : breakables.things;
+      return shrine.open ? all : things;
     },
     /** 1, or almost 0 for the moment of a blow. */
     pace: () => (performance.now() < still ? 0.04 : 1),
@@ -120,6 +136,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
     moved(room) {
       breakables.restore(room, performance.now() / 1000);
       if (shrine.restore(room, performance.now() / 1000)) changed();
+      torches.moved(room);
     },
     rehearse(on) {
       stroke.rehearse(on);
@@ -130,6 +147,8 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
       stroke.update(dt);
       creatures.update(dt, hero, time);
       breakables.update(dt, hero);
+      torches.update(dt);
+      marks.update();
       bursts.update(dt);
       shrine.update(time, dt, hero);
       const jolt = shake.update(real);

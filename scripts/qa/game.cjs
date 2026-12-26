@@ -35,8 +35,9 @@ let bad = 0;
         const v = window.__dungeon.player.root.position.clone().set(x, y, z).project(window.__dungeon.camera);
         return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
       }, [x, y, z]);
-    const stand = async (x, z, yaw) => {
+    const stand = async (x, z, yaw, facing) => {
       await p.evaluate(([x, z, yaw]) => (window.__dungeon.teleport(x, z), (window.__dungeon.view.yaw = yaw)), [x, z, yaw]);
+      if (facing) await p.evaluate((to) => (window.__dungeon.player.facing = to), facing);
       await p.waitForTimeout(500);
     };
 
@@ -73,8 +74,18 @@ let bad = 0;
     await until('coins jump out and are counted', () => Number(document.querySelector('#hud-coins b')?.textContent) > 0);
     ok((await broken()) > 0 && (await p.isVisible('#hud-coins')), `the coins are shown (${await broken()}, ${await coins()})`);
 
+    // a torch goes out, and burns again
+    await stand(16, 17.5, 0.5, -Math.PI / 2);
+    for (const out of [true, false]) {
+      const flame = await p.evaluate(() => (({ x, z, top }) => [x, top - 0.25, z])(window.__dungeon.world.torches[2]));
+      if (name === 'mouse') await p.mouse.click(...(await at(...flame)));
+      else if (touch) await p.touchscreen.tap(...(await at(...flame)));
+      else await p.keyboard.press(' ');
+      await until(`the torch ${out ? 'goes out' : 'burns again'}`, (out) => window.__dungeon.world.torches[2].out === out && !window.__dungeon.action.busy, out);
+    }
+
     // the hollow wall: three strokes, the last one opens the garden
-    await stand(26.4, 6.5, -1.2);
+    await stand(26.4, 6.5, -1.2, Math.PI / 2);
     for (let i = 0; i < 3; i++) {
       ok(!(await p.evaluate(() => window.__dungeon.shrine.open)), `the wall is up after ${i} strokes`);
       if (name === 'mouse') await p.mouse.click(...(await at(27.4, 0.6, 6.5)));
@@ -97,7 +108,7 @@ let bad = 0;
     // grass and bamboo fall
     await stand(36.9, 8.4, -1.2);
     await p.evaluate(() => window.__dungeon.action.swing());
-    await until('the katana cuts grass and bamboo', () => window.__dungeon.shrine.mown && window.__dungeon.shrine.canes.some((c) => c.gone));
+    await until('the katana cuts grass and bamboo', () => window.__dungeon.shrine.facts.mown && window.__dungeon.shrine.facts.canes);
     await p.waitForTimeout(700);
     await p.screenshot({ path: `${OUT}/game-${name}-3-bamboo.png` });
     await p.evaluate(() => window.__dungeon.goTo('bible'));

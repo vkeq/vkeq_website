@@ -234,9 +234,22 @@ kbd {
 .hud-coins[hidden] {
   display: none;
 }
-.hud-coins .px-ico {
+.hud-coins .px-ico,
+.coin-fly .px-ico {
   width: 18px;
   height: 18px;
+}
+.hud-coins span {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* a coin on its way to the counter */
+.coin-fly {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  top: 0;
+  pointer-events: none;
 }
 
 /* the name of the room, for a moment, between the plate and the keys */

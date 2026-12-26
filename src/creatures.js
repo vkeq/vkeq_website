@@ -65,7 +65,7 @@ export function moveMouse(c, dt, hero, free, random) {
     if (d < 0.03 || !free(nx, nz, c.r)) c.goal = null;
     else [c.x, c.z, c.run] = [nx, nz, speed];
   }
-  // when nobody is near it sits up on its hind legs and cleans its nose
+  // when nobody is near it sits up on its hind legs and sniffs the air
   c.up += ((!c.goal && near > 3 && c.wait > 0.5 ? 1 : 0) - c.up) * Math.min(1, dt * 7);
   return said;
 }

@@ -348,7 +348,7 @@ function setLoop(name, loud, pan, width, seconds) {
 
 let look = 0; // when to look around again
 let soon = 0; // when something happens near the hero
-/** Call it at every frame: where the hero is, how the camera is turned, the room, the torches that burn ({ pos }). */
+/** Call it at every frame: where the hero is, how the camera is turned, the room, the torches ({ pos, lit }: the ones that are out are not heard). */
 export function ambient({ x, z }, yaw, room, torches) {
   if (!ctx) return;
   Object.assign(ear, { x, z, yaw });
@@ -359,7 +359,7 @@ export function ambient({ x, z }, yaw, room, torches) {
   for (const [name, [level, reach, home, place]] of Object.entries(PLACES)) {
     // all the torches are one loop, which comes from the middle of those near by
     let [power, side, most] = [0, 0, 0];
-    for (const at of place ? (home === room ? [place] : []) : torches.map((t) => t.pos)) {
+    for (const at of place ? (home === room ? [place] : []) : torches.filter((t) => t.lit).map((t) => t.pos)) {
       const { far, pan } = heard(at);
       const near = Math.max(0, 1 - far / reach) ** 2;
       power += near * near;

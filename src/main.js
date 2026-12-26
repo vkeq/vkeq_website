@@ -179,9 +179,12 @@ async function boot() {
   const bursts = createBursts(scene);
   const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
   const action = createAction({
-    scene, kit, grid, cut, player, hero: pos, props, shrine, bursts, calm,
+    scene, camera, world, kit, grid, cut, player, hero: pos, props, shrine, bursts, look: engine.look.light, lantern, calm,
     changed: () => engine.recast(scene),
-    coins: UI.setCoins,
+    coins(n, at, goal, grown) {
+      UI.takeCoin(n, onScreen(at.x, at.y, at.z), goal, calm.matches);
+      if (grown) UI.toast(t('hoard'));
+    },
     opened() {
       grid.open();
       items.push(...shrine.items);
@@ -421,11 +424,12 @@ async function boot() {
   const view = createCamera(canvas, { busy: () => !started || UI.isPanelOpen(), tap, stick: joystick });
   canvas.addEventListener('pointerdown', () => started && initAudio());
 
-  // How far from the camera does a ray touch a barrel, a crate or a vase? A bit more is allowed around it: fingers are wide.
-  function reach({ x, z, r }, o, d) {
-    for (let y = 0.6; y >= 0; y -= 0.1) {
+  // How far from the camera does a ray touch a barrel, a vase or the flame of a torch? Something may be allowed around it: fingers are wide.
+  // `finger`: half of what they need, one tile from the camera.
+  function reach({ x, z, r, top = 0.6 }, o, d, finger) {
+    for (let y = top; y >= top - 0.6; y -= 0.1) {
       const k = (y - o.y) / d.y;
-      if (k > 0 && Math.hypot(o.x + d.x * k - x, o.z + d.z * k - z) < r + 0.08) return k;
+      if (k > 0 && Math.hypot(o.x + d.x * k - x, o.z + d.z * k - z) < (finger ? Math.max(r + 0.08, finger * k) : r)) return k;
     }
     return Infinity;
   }
@@ -449,10 +453,14 @@ async function boot() {
       });
       if (it) return goToItem(it);
     }
-    let [thing, near] = [null, floor?.wall ? floor.t : Infinity]; // not what is behind a wall that stands
-    for (const o of action.things) {
-      const k = o.gone ? Infinity : reach(o, origin, direction);
-      if (k < near) [thing, near] = [o, k];
+    let thing = null;
+    for (const finger of [0, (44 / window.innerHeight) * Math.tan((camera.fov * Math.PI) / 360)]) { // exactly there, or else a bit beside: 44 pixels
+      let near = floor?.wall ? floor.t : Infinity; // not what is behind a wall that stands
+      for (const o of action.things) {
+        const k = o.gone ? Infinity : reach(o, origin, direction, finger);
+        if (k < near) [thing, near] = [o, k];
+      }
+      if (thing) break;
     }
     if (thing) {
       const it = { x: thing.x, z: thing.z, radius: REACH + 0.15, breaks: true };

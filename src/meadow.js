@@ -38,7 +38,7 @@ const LIE = `
     vec3 n = viewMatrix[1].xyz; float near = floor(deep * 32.) / 32.;
     gColour = vec4(c, 0.); gShape = vec4(n.xy / (abs(n.x) + abs(n.y) + abs(n.z)), near, deep - near);
   }\n`;
-// when a cell was cut, and how much of what stood there is back
+// when a cell was cut and on which side of the hero it was, and how much of what stood there is back
 const FIELD = `
   uniform highp sampler2D field; uniform float time, wind;
   ivec2 cellAt(vec2 xz) { return clamp(ivec2(floor((xz - vec2(${BOX.x0.toFixed(1)}, ${BOX.z0.toFixed(1)})) * ${FINE}.)), ivec2(0), ivec2(${WIDE - 1}, ${DEEP - 1})); }
@@ -102,7 +102,7 @@ function tuftShape() {
  */
 export function createMeadow({ parent, many, random, things, path, tree, lanterns, pond, calm = false }) {
   const tufts = sow(many, random, things, path);
-  const cut = new Float32Array(WIDE * DEEP).fill(NEVER); // when
+  const cut = new Float32Array(WIDE * DEEP * 2).fill(NEVER); // when, and at which angle from the hero
   /** Calls `each(index, x, z)` for the cells around (x, z), `r` tiles on each side. */
   const around = (x, z, r, each) => {
     const [i0, j0, i1, j1] = [(x - r - BOX.x0) * FINE, (z - r - BOX.z0) * FINE, (x + r - BOX.x0) * FINE, (z + r - BOX.z0) * FINE].map(Math.floor);
@@ -131,14 +131,14 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
     });
   }
   const texture = (data, tall, format, type) => Object.assign(new THREE.DataTexture(data, WIDE, tall, format, type), { needsUpdate: true });
-  const field = texture(cut, DEEP, THREE.RedFormat, THREE.FloatType);
+  const field = texture(cut, DEEP, THREE.RGFormat, THREE.FloatType);
   const paint = texture(look, DEEP * 2, THREE.RGBAFormat, THREE.UnsignedByteType);
   paint.colorSpace = THREE.SRGBColorSpace;
   const near = [...lanterns].sort((a, b) => far([a], pond.x, pond.z) - far([b], pond.x, pond.z)).slice(0, 2);
   const uniforms = {
     field: { value: field }, look: { value: paint }, time, wind: { value: calm ? 0 : 1 },
     green: { value: linear(GREENS) }, flower: { value: linear(FLOWERS) }, petal: { value: linear(PETALS) },
-    blow: { value: new THREE.Vector4(0, 0, ...tree) }, pond: { value: new THREE.Vector4(pond.x, pond.z, pond.rx, pond.rz) }, lantern: { value: near.map((l) => new THREE.Vector2(...l)) },
+    tree: { value: new THREE.Vector2(...tree) }, pond: { value: new THREE.Vector4(pond.x, pond.z, pond.rx, pond.rz) }, lantern: { value: near.map((l) => new THREE.Vector2(...l)) },
   };
   const add = (geometry, vertexShader, fragmentShader) => {
     const m = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, side: THREE.DoubleSide, vertexShader, fragmentShader: LIE + FIELD + fragmentShader }));
@@ -195,7 +195,7 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
   add(
     g,
     `attribute vec4 blade, at; attribute vec3 bend; out vec3 where; out vec2 spot; out float deep, tone, warm; flat out int head;
-    uniform vec4 blow; // where the hero stood at the last stroke; where the tree is
+    uniform vec2 tree;
     ${FIELD}${NOISE}
     void main() {
       float id = fract(at.w), k = fract(blade.w + id * 7.3), turn = blade.z + id * 6.3 + k; vec2 out_ = vec2(cos(turn), sin(turn)), root = at.xy + out_ * .035;
@@ -209,9 +209,9 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
       vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), high = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
       head = bloom && id > .87 ? int(id * 70.) % 3 : -1;
       if (flies) { // two blades of the tuft, its flower and the petals near the tree go where the katana goes, from his left to his right
-        vec2 off = normalize(root - blow.xy + 1e-4), way = (vec2(off.x * .5 - off.y, off.y * .5 + off.x)) * (.7 + 2. * fract(k * 5.3)); float turned = since * (7. + 9. * k) + k * 20.;
+        float a = texelFetch(field, cellAt(root), 0).g; vec2 way = vec2(cos(a) * .5 - sin(a), sin(a) * .5 + cos(a)) * (.7 + 2. * fract(k * 5.3)); float turned = since * (7. + 9. * k) + k * 20.;
         p = vec3(root.x, tall * .7 + (1.6 + 2.2 * k) * since - 4.6 * since * since, root.y) + vec3(way.x, 0., way.y) * since * (1. - since * .3);
-        if (bloom && head < 0 && distance(at.xy, blow.zw) < 3.) head = 1;
+        if (bloom && head < 0 && distance(at.xy, tree) < 3.) head = 1;
         if (!bloom) p += vec3(cos(turned) * out_.x, sin(turned), cos(turned) * out_.y) * (blade.x - .5) * tall * (1. - low) * (1. - smoothstep(${(FLIGHT * 0.75).toFixed(2)}, ${FLIGHT}, since));
         p.y = max(p.y, .03); up = .7 + blade.x * .3;
       }
@@ -240,7 +240,8 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
     /** The stroke of a hero who looks towards `facing`. Returns how many tufts it has cut. */
     mow(hero, facing) {
       const now = time.value;
-      const falls = (x, z) => reaches(hero, facing, x, z, 0) && now - cut[Math.floor((z - BOX.z0) * FINE) * WIDE + Math.floor((x - BOX.x0) * FINE)] > BACK + GROWS / 2;
+      // not what is cut already: strokes come four in a second, and what still flies must not start again
+      const falls = (x, z) => reaches(hero, facing, x, z, 0) && now - cut[(Math.floor((z - BOX.z0) * FINE) * WIDE + Math.floor((x - BOX.x0) * FINE)) * 2] > BACK + GROWS / 2;
       let gone = 0;
       tufts.forEach(([x, z], i) => {
         const [dx, dz] = [x - hero.x, z - hero.z];
@@ -251,19 +252,19 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
         speed[i * 2] -= (dz / d) * air;
         speed[i * 2 + 1] += (dx / d) * air;
       });
-      for (let i = 0; i < LOOSE; i++, next = (next + 1) % loose.length) {
+      for (let i = 0; i < LOOSE; i++) {
         const [x, z] = [hero.x, hero.z].map((v) => v + (random() * 2 - 1) * REACH);
-        const n = tufts.length + next;
-        const grass = falls(x, z) && Math.min(far(things, x, z), far(path, x, z)) > 0 && Math.min(x - BOX.x0, BOX.x1 - x, z - BOX.z0, BOX.z1 - z) > 0;
-        at.array.set(grass ? [x, z, 0.2 + random() * 0.2, 1 + random() * 0.999] : [0, 0, 0, 1], n * 4);
+        if (!falls(x, z) || Math.min(far(things, x, z), far(path, x, z), x - BOX.x0, BOX.x1 - x, z - BOX.z0, BOX.z1 - z) < 0) continue;
+        const n = tufts.length + (next = (next + 1) % loose.length);
+        at.array.set([x, z, 0.2 + random() * 0.2, 1 + random() * 0.999], n * 4);
         bend.array[n * 3 + 2] = warmth(x, z);
       }
       at.needsUpdate = true;
       around(hero.x, hero.z, REACH, (i, x, z) => {
-        if (reaches(hero, facing, x, z, 0)) cut[i] = now + SWEEP * (0.5 + 0.5 * Math.sin(facing - Math.atan2(x - hero.x, z - hero.z)));
+        if (falls(x, z)) cut.set([now + SWEEP * (0.5 + 0.5 * Math.sin(facing - Math.atan2(x - hero.x, z - hero.z))), Math.atan2(z - hero.z, x - hero.x)], i * 2);
       });
       field.needsUpdate = true;
-      [uniforms.blow.value.x, uniforms.blow.value.y] = [hero.x, hero.z];
+      still = false;
       return gone;
     },
     /** Call it every frame: it works only while the hero is here or something still swings. */

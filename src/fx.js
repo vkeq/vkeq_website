@@ -92,6 +92,13 @@ function boards(list, material) {
   return m;
 }
 
+/** Writes something in one of the lists of numbers of a mesh that is already drawn. */
+function change(mesh, name, write) {
+  if (!mesh) return;
+  write(mesh.geometry.attributes[name]);
+  mesh.geometry.attributes[name].needsUpdate = true;
+}
+
 // Collects flames, halos and shafts of light, then draws each kind with one call.
 export class Glows {
   constructor() {
@@ -102,12 +109,16 @@ export class Glows {
     this.beams = [];
     this.rising = [];
   }
+  /** Returns set(k), to change it at any time: 1 as it was made, 0 out. */
   halo(x, y, z, size, color, power = 0.3, slot = 0) {
-    this.halos.push({ x, y, z, size, slot, color: new THREE.Color(color).multiplyScalar(power) });
+    const c = new THREE.Color(color).multiplyScalar(power);
+    const i = this.halos.push({ x, y, z, size, slot, color: c }) - 1;
+    return (k) => change(this.halosDrawn, 'tint', (a) => a.setXYZ(i, c.r * k, c.g * k, c.b * k));
   }
-  /** `cold`: blue instead of orange. */
+  /** `cold`: blue instead of orange. Returns set(k), how large it is: 1 as it was made, 0 out. */
   flame(x, y, z, size, slot = 0, cold = false) {
-    this.flames.push({ x, y, z, size, slot, color: new THREE.Color(cold ? 0 : 1, 1, 1) });
+    const i = this.flames.push({ x, y, z, size, slot, color: new THREE.Color(cold ? 0 : 1, 1, 1) }) - 1;
+    return (k) => change(this.flamesDrawn, 'at', (a) => a.setW(i, size * k));
   }
   /** Pixels that rise from a circle (x, z) of radius r at height y, for h tiles, `n` of them. */
   sparks(x, y, z, r, h, n, color, slot = 0) {
@@ -133,8 +144,8 @@ export class Glows {
   }
   build(scene) {
     const shape = (x, y, tall) => ({ shape: { value: new THREE.Vector2(x, y) }, tall: { value: tall }, drops, time, hero: heroSpot });
-    if (this.halos.length) scene.add(boards(this.halos, make(BOARD, HALO, THREE.AdditiveBlending, { uniforms: shape(1, 1, 0) })));
-    if (this.flames.length) scene.add(boards(this.flames, make(BOARD, FLAME, THREE.NormalBlending, { uniforms: shape(1, 1.7, 0.4) })));
+    if (this.halos.length) scene.add((this.halosDrawn = boards(this.halos, make(BOARD, HALO, THREE.AdditiveBlending, { uniforms: shape(1, 1, 0) }))));
+    if (this.flames.length) scene.add((this.flamesDrawn = boards(this.flames, make(BOARD, FLAME, THREE.NormalBlending, { uniforms: shape(1, 1.7, 0.4) }))));
     if (this.shafts.length) {
       const P = [];
       const U = [];
@@ -204,7 +215,7 @@ export class Glows {
   }
 }
 
-/** Single pixels that drift in the air of the rooms, and sparks that rise from the torches. */
+/** Single pixels that drift in the air of the rooms, and sparks that rise from the torches. Returns set(i, k): how bright are those of torch i. */
 export function motes(scene, places, torches, random) {
   const at = [];
   const kind = [];
@@ -213,7 +224,8 @@ export function motes(scene, places, torches, random) {
     at.push(x + random() - 0.5, 0.2 + random() * 2, z + random() - 0.5);
     kind.push(random(), 0, 0);
   }
-  for (const t of torches) for (let i = 0; i < 4; i++) at.push(t.x, t.y, t.z), kind.push(random(), 1, t.slot);
+  const [first, EACH] = [kind.length / 3, 4];
+  for (const t of torches) for (let i = 0; i < EACH; i++) at.push(t.x, t.y, t.z), kind.push(random(), 2, t.slot); // 1 is out, 2 is alight
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
   g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 3));
@@ -224,7 +236,7 @@ export function motes(scene, places, torches, random) {
       void main() {
         float s = kind.x * 90., k = .25 + .75 * fract(kind.x * 57.); vec3 w = position;
         if (kind.y < .5) { w += vec3(sin(time * .3 + s), sin(time * .5 + s * 2.), cos(time * .27 + s)) * vec3(.35, .18, .35); c = vec3(1., .62, .29) * k * .7; }
-        else { float l = fract(time * (.45 + .35 * k) + s); w += vec3(sin(s + l * 5.) * .12, l * .95, cos(s * 3. + l * 4.) * .12); w.y -= drops[int(kind.z + .5)]; c = vec3(2.2, .8, .12) * (1. - l); }
+        else { float l = fract(time * (.45 + .35 * k) + s); w += vec3(sin(s + l * 5.) * .12, l * .95, cos(s * 3. + l * 4.) * .12); w.y -= drops[int(kind.z + .5)]; c = vec3(2.2, .8, .12) * (1. - l) * (kind.y - 1.); }
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); gl_PointSize = speck;
       }`,
       'in vec3 c; void main(){ o = vec4(c, 1.); }',
@@ -233,4 +245,8 @@ export function motes(scene, places, torches, random) {
   p.frustumCulled = false;
   p.layers.set(LAYER.effect);
   scene.add(p);
+  return (i, k) => {
+    for (let j = 0; j < EACH; j++) g.attributes.kind.setY(first + i * EACH + j, 1 + k);
+    g.attributes.kind.needsUpdate = true;
+  };
 }

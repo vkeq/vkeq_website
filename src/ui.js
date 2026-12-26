@@ -615,12 +615,30 @@ export function roomToast(id) {
   $('#hud-room').textContent = t('rooms.' + id);
 }
 
-/** How many coins the hero has found. Nothing is shown before the first one. */
-export function setCoins(n) {
+/**
+ * A coin flies from a point of the screen to the counter, which counts it when it arrives. Nothing is shown before the first one.
+ * `goal`: how many make the heap of gold grow, or null when it cannot grow any more.
+ */
+export function takeCoin(n, from, goal, calm) {
   const el = $('#hud-coins');
-  if (el.hidden) el.innerHTML = `${iconHTML('coin')}<b></b>`;
+  if (el.hidden) el.innerHTML = `${iconHTML('coin')}<b>0</b><span></span>`;
   el.hidden = false;
-  el.querySelector('b').textContent = n;
+  const count = () => {
+    el.querySelector('b').textContent = n;
+    el.querySelector('span').textContent = goal ? `/ ${goal}` : '';
+  };
+  if (calm) return count();
+  const to = el.querySelector('.px-ico').getBoundingClientRect();
+  const coin = document.createElement('div');
+  coin.className = 'coin-fly';
+  coin.innerHTML = iconHTML('coin');
+  document.body.append(coin);
+  const at = ({ x, y }) => ({ transform: `translate(${x}px, ${y}px)` });
+  coin.animate([at({ x: from.x - 9, y: from.y - 9 }), at(to)], { duration: 380, easing: 'cubic-bezier(0.55, 0, 0.8, 0.6)' }).onfinish = () => {
+    coin.remove();
+    count();
+    el.animate([{ translate: '0 0' }, { translate: '0 -2px' }, { translate: '0 0' }], 130);
+  };
 }
 
 /** The parts of the screen that the HUD takes now. */

@@ -1,29 +1,33 @@
 // npm run check : what the browser may remember, the two languages of the legal texts, the camera and what it hides,
-// the hero and the katana, the creatures, the secret garden, the verses, the panels, the sounds, the tape on the PC (no browser needed)
+// the hero and the katana, the creatures, the secret garden, the verses, the panels, the sounds, the tape on the PC, the torches (no browser needed)
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { Group, Matrix4, Vector3 } from 'three';
+import { Color, Group, Matrix4, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three';
 import { AIR, ECHO, EVENTS, NOW_AND_THEN, PACKS, PLACES, heard, pick, sfx, takesOf } from '../src/audio.js';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
+import { breakFacts, createBreakables } from '../src/breakables.js';
 import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
 import { falling, wayDown } from '../src/bamboo.js';
 import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
 import { byFirm, columns, ends } from '../src/figures.js';
+import { nextGoal } from '../src/hoard.js';
 import { clearOf, createHints } from '../src/hud.js';
 import { STAMPS } from '../src/icons.js';
 import { forThumb } from '../src/joystick.js';
 import { unpackKit } from '../src/kit.js';
 import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
+import { STEPS } from '../src/marks.js';
 import { createPlayer } from '../src/player.js';
 import { createTrial, pixelSize, time } from '../src/render.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
 import { rng } from '../src/textures.js';
+import { createTorches, torchFacts } from '../src/torches.js';
 import { VERSES, createDeck } from '../src/verses.js';
-import { WICKS } from '../src/world.js';
+import { WICKS, buildWorld } from '../src/world.js';
 
 // nothing is saved without a yes, except the answer
 const box = (saved = {}) => ({ saved, getItem: (k) => saved[k] ?? null, setItem: (k, v) => (saved[k] = v), removeItem: (k) => delete saved[k] });
@@ -445,8 +449,9 @@ for (let n = 0; n < 15; n++) {
   time.value = 100;
   const gone = meadow.mow(mower, Math.PI);
   assert.ok(gone > 5 && gone === meadow.tufts.filter(([x, z]) => reaches(mower, Math.PI, x, z, 0)).length, `a stroke mows what it reaches: ${gone}`);
+  time.value += BACK / 2;
   assert.equal(meadow.mow(mower, Math.PI), 0, 'nothing is left to mow');
-  time.value += BACK + GROWS;
+  time.value += BACK / 2 + GROWS; // counted from the first stroke
   assert.equal(meadow.mow(mower, Math.PI), gone, 'it is back');
   // it opens where he passes, and swings back when he has gone: no number may run away
   const [bend] = meadow.tufts.flatMap(([x, z], i) => (Math.hypot(x - mower.x, z - mower.z) < 0.4 ? [i * 3] : []));
@@ -470,5 +475,88 @@ for (let n = 0; n < 15; n++) {
     assert.equal(Math.round(mouse.up), up, `a hero at ${x}`);
   }
 }
+
+
+// the torches, played in the real walls: a stroke puts out the nearest one, and with the hall and the treasure room dark the way to the
+// hollow wall is on the floor
+const site = buildGrid();
+const models = unpackKit(new Uint8Array(readFileSync('public/models/kaykit.bin')));
+{
+  const dungeon = buildWorld(new Scene(), site, models, createCutaway());
+  dungeon.finish();
+  const visitor = { x: SPAWN.x, z: SPAWN.z };
+  const moon = { value: new Color(1, 1, 1) };
+  const eye = new PerspectiveCamera(60);
+  let steps = [];
+  const fires = createTorches({
+    camera: eye, world: dungeon, grid: site, hero: visitor, shrine: { open: false }, bursts: { sparks() {}, dust() {} }, marks: { lead: (list) => (steps = list), fade: () => (steps = []) },
+    look: { moon, above: { value: new Color() }, below: { value: new Color() } }, lantern: new PointLight(), calm: { matches: false },
+  });
+  const strokeAt = (t) => {
+    let best = Infinity;
+    for (let z = 0; z < H; z++)
+      for (let x = 0; x < W; x++) {
+        const d = Math.hypot(x - t.x, z - t.z);
+        if (site.roomAt(x, z) === t.room && !site.isBlocked(x, z) && d < best) Object.assign(visitor, { x, z }), (best = d);
+      }
+    assert.equal(fires.strike(Math.atan2(t.x - visitor.x, t.z - visitor.z)), t, `the torch at ${t.x}, ${t.z}`);
+    fires.update(3);
+  };
+  const between = dungeon.torches.filter((t) => ['entrance', 'treasury'].includes(t.room));
+  for (const [i, t] of between.entries()) {
+    assert.ok(!torchFacts.trail && torchFacts.out === i && t.lit === 1);
+    strokeAt(t);
+    assert.equal(t.lit, 0, 'out, embers too');
+    if (t.room === 'entrance') assert.equal(steps.length, 4 + i, 'one more step for each torch');
+  }
+  const far = between[6]; // in the corner of the hall that is farthest from the garden
+  strokeAt(far);
+  assert.ok(!torchFacts.trail && !steps.length && far.lit === 1, 'one that burns again hides the way');
+  strokeAt(far);
+  assert.ok(torchFacts.trail && steps.length > 40 && steps.length <= STEPS, `${steps.length} footprints`);
+  fires.moved('treasury');
+  fires.update(1);
+  assert.ok(moon.value.r < 0.6, 'the moon is lower where all of them are out');
+  for (const [i, s] of steps.entries()) {
+    assert.ok(!site.isWall(Math.round(s.x), Math.round(s.z)), `a footprint in the wall: ${s.x}, ${s.z}`);
+    if (i) assert.ok(s.foot !== steps[i - 1].foot && Math.hypot(s.x - steps[i - 1].x, s.z - steps[i - 1].z) < 0.75, `step ${i}`);
+  }
+  for (const s of steps.slice(-2)) assert.ok(Math.hypot(s.x - 27, s.z - 6.5) < 0.2, 'the last two in front of the hollow wall');
+  // they come back by themselves: later, far away, and never in the picture
+  fires.moved('shrine');
+  Object.assign(visitor, { x: 36, z: 6 });
+  eye.position.set(36, 5, 6);
+  eye.lookAt(20, 0, 20);
+  eye.updateMatrixWorld();
+  fires.update(121);
+  assert.ok(torchFacts.out > 0 && torchFacts.out < between.length, `only what is out of the picture: ${torchFacts.out}`);
+  eye.lookAt(36, 5, 0);
+  eye.updateMatrixWorld();
+  fires.update(1);
+  assert.deepEqual([torchFacts.out, between.every((t) => !t.out)], [0, true]);
+}
+
+// what the katana breaks leaves parts of itself around, until it is back
+{
+  const room = new Scene();
+  const stains = new Set();
+  const fragile = createBreakables(room, models, site, { pieces() {}, dust() {} }, { stain: (i) => stains.add(i), clean: (i) => stains.delete(i) }, { changed() {}, coin() {}, random });
+  fragile.build([['barrel', 17], ['crate', 19], ['vase', 21], ['vase', 22]].map(([kind, x]) => ({ kind, x, z: 20, turn: 0 })));
+  const rest = room.children.find((m) => m.userData.all);
+  assert.ok(!rest.visible && fragile.things.every((t) => t.to > t.from), 'each of the four kinds has its parts');
+  for (const t of fragile.things) {
+    fragile.strike({ x: t.x, z: 21 }, Math.PI, 100);
+    fragile.update(1, SPAWN);
+    const { index, attributes, drawRange } = rest.geometry;
+    assert.ok(rest.visible && stains.has(t.n) && drawRange.count === fragile.things.filter((o) => o.gone).reduce((n, o) => n + o.to - o.from, 0));
+    for (const i of rest.userData.all.subarray(t.from, t.to)) {
+      const [x, y, z] = [0, 1, 2].map((k) => attributes.position.array[i * attributes.position.itemSize + k]);
+      assert.ok(Math.hypot(x - t.x, z - t.z) < 1.1 && y > -0.1 && y < 0.5, `a piece of the ${t.kind} at ${[x, y, z]}`);
+    }
+  }
+  fragile.restore('treasury', 200);
+  assert.ok(!rest.visible && !stains.size && breakFacts.broken === 4, 'and then nothing is left');
+}
+assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
 
 console.log('check ok');

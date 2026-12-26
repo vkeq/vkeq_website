@@ -40,6 +40,9 @@ const COLOURS = {
   [LEAF]: ['#c8f09a', '#6cc47a', '#328068'],
 };
 
+/** For a quest: the wall has fallen, tufts of grass and canes cut in this visit, the hero has the golden katana with him. */
+export const gardenFacts = { open: false, mown: 0, canes: 0, golden: false };
+
 export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   const random = rng(77);
   const between = (a, b) => a + (b - a) * random();
@@ -259,7 +262,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
 
   // Petals that fall, fireflies, sparks over the sword and the book: small squares moved by the graphics card.
   const gold = { value: 1 };
-  const gleam = { value: [0, 1].map(() => new THREE.Vector4(0, 0, 0, -99)) }; // the last two strokes of the golden katana: where, which way, when
+  const gleam = { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, -99)) }; // the last strokes of the golden katana: where, which way, when
   const drift = (list, parent) => {
     const square = new THREE.PlaneGeometry(1, 1);
     const g = new THREE.InstancedBufferGeometry();
@@ -270,7 +273,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
     const p = new THREE.Mesh(
       g,
       make(
-        `attribute vec3 from, kind; uniform float gold; uniform vec4 gleam[2]; out vec3 c;
+        `attribute vec3 from, kind; uniform float gold; uniform vec4 gleam[4]; out vec3 c;
         void main() {
           vec3 w = from; vec2 size = vec2(.05); float a = kind.y * 60., r = kind.z; int k = int(kind.x + .5);
           if (k == 0 || k == 3) { // a petal: down in 12 to 20 seconds, with the wind, tumbling; k 3 comes out of the crack
@@ -308,7 +311,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
       ...some(7, () => [between(31, 38), between(0.4, 1.7), between(2, 11), 1]),
       ...some(16, () => [SWORD.x + between(-0.1, 0.1), 0.7, SWORD.z + between(-0.6, 0.6), 2]),
       ...some(10, () => [BOOK.x + between(-0.2, 0.2), 0.85, BOOK.z + between(-0.3, 0.3), 4]),
-      ...some(28, (_, i) => [0, 0, 0, 5 + (i % 2)]),
+      ...some(56, (_, i) => [0, 0, 0, 5 + (i % 4)]),
     ],
     garden,
   );
@@ -320,8 +323,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   let mine = false; // the hero has the golden katana
   let lit = 0; // how much of the lights is on
   let shiver = 0;
-  let mown = 0;
-  let turn = 0; // which of the two strokes in `gleam` is the last one
+  let turn = 0; // which of the strokes in `gleam` is the last one
   let rustle = null; // where and when grass begins to grow back
   const box = ([x, y, z, w, h, d]) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
@@ -339,7 +341,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
       hit: box([SWORD.x, 0.6, SWORD.z, 1.2, 1.2, 1.6]),
       sound: () => ['sword', mine],
       action() {
-        mine = !mine;
+        mine = gardenFacts.golden = !mine;
         sword.visible = !mine;
         actions.gild(mine);
         bursts.sparks(SWORD.x, 0.85, SWORD.z, ['#fff6c0', '#ffd257', '#ff9a2e'], 26, { spread: 0.4, up: 1.2 });
@@ -375,6 +377,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
         for (const s of seams) s.visible = false;
         remains.visible = true;
         world.reveal();
+        gardenFacts.open = true;
       }
       return blows;
     },
@@ -384,23 +387,18 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
       const cut = meadow.mow(hero, facing);
       if (cut) {
         sfx.grass(hero);
-        mown += cut;
+        gardenFacts.mown += cut;
         rustle = { x: hero.x, z: hero.z, at: time.value + BACK };
-        if (mine) gleam.value[(turn = 1 - turn)].set(hero.x, hero.z, facing, time.value);
+        if (mine) gleam.value[(turn = (turn + 1) % 4)].set(hero.x, hero.z, facing, time.value);
       }
-      return bamboo.strike(hero, facing, lean, now);
+      const canes = bamboo.strike(hero, facing, lean, now);
+      gardenFacts.canes += canes.length;
+      return canes;
     },
     canes: bamboo.canes, // { x, z, r, gone }: `gone` while they are cut
     /** The hero is in another room. Returns true when canes have come back. */
     restore: (room, now) => bamboo.restore(room, now),
-    /** How many tufts of grass have been cut since the start. */
-    get mown() {
-      return mown;
-    },
-    /** The hero has the golden katana with him. */
-    get golden() {
-      return mine;
-    },
+    facts: gardenFacts,
     /** Shows everything, to draw it once while the game loads; then hides it again. */
     rehearse(on) {
       garden.visible = remains.visible = on;

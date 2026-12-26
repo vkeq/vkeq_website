@@ -56,14 +56,16 @@ each one a gateway to the keeper's world beyond the dungeon.
 | Run | Hold <kbd>Shift</kbd> | Push the joystick all the way |
 | Look around | Drag with the mouse, or <kbd>Q</kbd> <kbd>R</kbd>; the wheel zooms | Drag with a finger anywhere else; two fingers zoom |
 | Interact | Walk up to an object and press <kbd>E</kbd>, or click it or its prompt | Tap the object, its prompt or the **A** button |
-| Strike with the katana | <kbd>Space</kbd>, or click a barrel, a crate or a vase | The katana button, or tap a barrel, a crate or a vase |
+| Strike with the katana | <kbd>Space</kbd>, or click a barrel, a crate, a vase or a torch | The katana button, or tap a barrel, a crate, a vase or a torch |
 | Go to a room | **Menu** (or <kbd>M</kbd>), then the room on the map | **Menu**, then the room on the map |
 | Close a panel | <kbd>Esc</kbd> or ✕ | ✕, or pull the panel down |
 
 - **The notice board** explains everything. On a computer it opens as soon as you enter; on a phone or a tablet three small hints
   show how to walk, read and strike, and the board waits on its wall.
 - **Turn the view** as you like: walls and pillars that would hide you sink into the ground.
-- **Break things**: coins jump out, and barrels, crates and vases are back when you return. The animals are safe, they run away.
+- **Break things**: coins jump out, the pieces stay on the floor, and barrels, crates and vases are back when you return.
+  With 10, 25 and 50 coins a heap of gold grows. The animals are safe, they run away.
+- **Put out the torches** with the katana: the room is left to the moon. Another stroke lights them again. Something shows only in the dark.
 - **The minimap** (top right) fills in as you explore: a dotted room with a question mark is still to be found. Your own pixel face
   (an arrow on a phone) shows where you are, and a beam where you are looking.
 - **Glowing objects** open panels: the book (about me), the chest (performance), the portal and altars (socials).

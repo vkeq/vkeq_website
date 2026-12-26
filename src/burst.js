@@ -78,15 +78,15 @@ export function createBursts(scene, random = Math.random) {
   }
 
   return {
-    /** n boxes of the given colours from (x, y, z), pushed towards `way` ({ x, z }, where the blow goes). */
-    pieces(x, y, z, colours, n, { way = { x: 0, z: 0 }, size = 0.11, spread = 0.2, force = 1 } = {}) {
+    /** n boxes of the given colours from (x, y, z), pushed towards `way` ({ x, z }, where the blow goes). `long`: splinters instead of bricks. */
+    pieces(x, y, z, colours, n, { way = { x: 0, z: 0 }, size = 0.11, spread = 0.2, force = 1, long = 1 } = {}) {
       for (let i = 0; i < n; i++) {
         const p = pieces[piece];
         const a = random() * Math.PI * 2;
         const out = any(0.4, 1.7) * force;
         p.at.set(x + Math.cos(a) * spread * random(), y + any(-0.5, 0.5) * y, z + Math.sin(a) * spread * random());
         p.v.set(Math.cos(a) * out + way.x * any(0.5, 2) * force, any(1.4, 3.4) * force, Math.sin(a) * out + way.z * any(0.5, 2) * force);
-        p.size.set(size * any(0.6, 1.8), size * any(0.35, 0.9), size * any(0.5, 1.1));
+        p.size.set(size * any(0.6, 1.8) * long, (size * any(0.35, 0.9)) / long, size * any(0.5, 1.1));
         p.turn.set(random() * 6, random() * 6, random() * 6);
         p.spin.set(any(-9, 9), any(-9, 9), any(-9, 9));
         p.left = any(0.9, 1.7);
@@ -105,11 +105,11 @@ export function createBursts(scene, random = Math.random) {
       }
       for (const name of ['from', 'way', 'tint']) points.attributes[name].needsUpdate = true;
     },
-    dust(x, y, z, tint, n, { size = 0.34, spread = 0.25, force = 1, long = 0.8 } = {}) {
+    dust(x, y, z, tint, n, { size = 0.34, spread = 0.25, force = 1, up = 1, long = 0.8 } = {}) {
       for (let i = 0; i < n; i++, nextPuff = (nextPuff + 1) % PUFFS) {
         const a = random() * Math.PI * 2;
         puff.from.set([x + any(-spread, spread), y + any(0, spread), z + any(-spread, spread), now.value], nextPuff * 4);
-        puff.way.set([Math.cos(a) * any(0.4, 1.6) * force, any(0.2, 1), Math.sin(a) * any(0.4, 1.6) * force, any(0.6, 1) * long], nextPuff * 4);
+        puff.way.set([Math.cos(a) * any(0.4, 1.6) * force, any(0.2, 1) * up, Math.sin(a) * any(0.4, 1.6) * force, any(0.6, 1) * long], nextPuff * 4);
         colour.set(tint).toArray(puff.tint, nextPuff * 4);
         puff.tint[nextPuff * 4 + 3] = size * any(0.6, 1.2);
       }

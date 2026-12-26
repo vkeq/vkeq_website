@@ -45,7 +45,9 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `BEST` is the best side of each room: `show(room)` turns the view there by itself, once for each room, when nobody walks the hero by hand and
   no panel is open. The first touch ends it, and so does a script that writes `view.yaw`.
 - `src/fx.js` – `world.glows.halo / flame / shaft / glint`: light you can see, one draw call per kind. A glint is a small square, never a star.
+  `halo` and `flame` return `set(k)`: 1 as it was made, 0 out.
 - `src/world.js` – floors, walls (`WALLS` says what stands along each wall), torches (`TORCHES`), the island in the night sky.
+  `world.torches[i].burn(k)` is the only way to change how strong a torch burns: flame, halo, sparks, lamp and crackle go together.
   `world.put` also lights the candles: every `candle_triple` gets a flame on its wicks (`WICKS`).
 - `src/props.js` – builds the shared `ctx` and calls one module per room in `src/rooms/` (entrance, library, treasury, portals).
   `ctx.kit` = models, `ctx.vb` = lit boxes, `ctx.lit` = shining boxes, each drawn with one call per room.
@@ -96,19 +98,27 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `touch-action: none` (`manipulation` does not stop a double tap in Safari when the other thumb is down) and main.js stops `gesturestart`. Both
   once made the game coarse on the iPhone. Sparks are `speck` pixels wide, so they do not vanish.
 - `src/action.js` – what the katana does (`swing()`, Space, `#btn-strike`, or a tap on something that breaks): `src/stroke.js` says when it cuts and
-  what it `reaches`, then `breakables.js`, `creatures.js` and `rooms/shrine.js` (the wall, grass, bamboo) answer. It alone slows the game for a blow (`pace()`) and shakes
-  the picture (`feel(trauma, seconds)`, never with reduced motion). `burst.js` = sparks, splinters, coins, all from pools made at the start.
+  what it `reaches`, then `breakables.js`, `creatures.js`, `rooms/shrine.js` (the wall, grass, bamboo) and `torches.js` answer. It alone slows the game
+  for a blow (`pace()`) and shakes the picture (`feel(trauma, seconds)`, never with reduced motion). `burst.js` = sparks, splinters, coins, all from
+  pools made at the start.
+- `src/torches.js` – a stroke puts out the nearest torch, another lights it. All out in a room: `NIGHT` (colder, lower lights; `BROWN` on
+  brown stone). All 14 of `WAY` (hall, treasure room) out: footprints from the hero to the hollow wall, or into the garden. Torches catch fire
+  again after 120 s, out of the picture. Some free cell centre must be closer than 1.5 to a torch.
+- `src/marks.js` – what is painted on the floor (dark marks, footprints), one draw call, none when there is nothing: `stain`, `clean`, `lead`, `fade`.
 - `ctx.breakable(kind, x, z, turn)` in a room puts a barrel, a crate or a vase that breaks and comes back when the hero has been elsewhere for 25 s.
-  Some free cell centre must be closer than 1.5 to it. Things to read and things to break are never the same object.
+  Some free cell centre must be closer than 1.5 to it. Things to read and things to break are never the same object. Until it is back, parts of its
+  own model lie there (`rest` in `LOOKS`: which angles and heights to cut out), all of them in one mesh whose list of triangles holds only the broken.
+  Coins fly to the counter (`takeCoin` in ui.js); at 10, 25 and 50 (`GOALS` in `src/hoard.js`) the heap of gold by the door of the Treasure Room grows.
+- What has happened in this visit, for whoever wants to know: `torchFacts` (torches.js), `breakFacts` (breakables.js), `coinFacts` (hoard.js).
 - `src/rooms/shrine.js` – the secret garden behind the hollow wall of the Treasure Room (`shrine.open` after three strokes). `grid.seal()` takes it
-  out of map, minimap and paths, `grid.open()` puts it back. What grows there has two files of its own. `src/meadow.js`: the ground, painted
-  once in cells of 1/16 of a tile together with the pond, and the grass, one draw call each. `field` says when each cell was cut, and the shaders
-  do the rest: what flies, the stubble, the growing back after `BACK` seconds. Its pixels tell render.js that they lie on the ground (`lie()`): so grass
-  has the light of the ground and no outline. `things` and `path` say where none may grow: whoever puts something in the garden adds it there.
-  `src/bamboo.js`: canes in two halves, cut at the slant of the stroke (`cut(lean)` in stroke.js), whole again like the vases. `shrine.canes`,
-  `shrine.mown` and `shrine.golden` say what has been cut and if the hero has the golden katana. The book: `src/verses.js` holds 30 verses in
-  both languages (Riveduta 1927, World English Bible, both public domain; the credits are in legal.js) and `createDeck`, which shuffles without
-  repeating.
+  out of map, minimap and paths, `grid.open()` puts it back. What a quest could ask about it is in `gardenFacts`.
+  The golden katana, and the book: `src/verses.js` holds 30 verses in both languages
+  (Riveduta 1927, World English Bible, both public domain; the credits are in legal.js) and `createDeck`, which shuffles without repeating.
+- What grows in that garden. `src/meadow.js`: the ground, painted once in cells of 1/16 of a tile together with the pond, and the grass, one draw call
+  each. `field` says when each cell was cut and from where, and the shaders do the rest: what flies, the stubble, the growing back after `BACK`
+  seconds. Its pixels tell render.js that they lie on the ground (`lie()`): so grass has the light of the ground and no outline. `things` and `path`
+  say where none may grow: whoever puts something in the garden adds it there.
+  `src/bamboo.js`: canes in two halves, cut at the slant of the stroke (`cut(lean)` in stroke.js), whole again like the vases.
 - `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `dress()` puts scarf, strap and scabbard in the same skin as the
   body: no draw call more, and `kit.hero` stays as it is for the statues. The eyes are a mesh of their own, they blink. `BACK` and `grip()` say where
   the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.

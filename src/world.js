@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ROOMS, CORRIDORS, FLOOR, W, H, layout } from './map.js';
 import { rng } from './textures.js';
 import { KitBatch, madeOf, palette } from './kit.js';
-import { LAYER, solid } from './render.js';
+import { LAYER, drops, solid } from './render.js';
 import { Glows, motes } from './fx.js';
 import { GONE, onWall } from './cutaway.js';
 
@@ -26,7 +26,7 @@ const MOSSY = { 46: ['#c4e29a', '#6fa07c', '#3a5a6c'], 47: ['#e4ecdc', '#a4b2bc'
 // Torches: wall, how far along it, and their colour if they do not burn orange.
 const TORCHES = {
   entrance: [['north', 17.75], ['north', 22.25], ['west', 17.5], ['west', 21.5], ['east', 17.5], ['east', 21.5], ['south', 17.5], ['south', 22.5]],
-  treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 10.5], ['south', 15.5], ['south', 24.5]],
+  treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 9.75], ['south', 15.5], ['south', 24.5]],
   bio: [['east', 16.5], ['east', 22.5], ['south', 6.5]],
   social: [['west', 16.5], ['west', 22.5], ['east', 19.5, '#86b4f0'], ['south', 33.5, '#86b4f0']],
 };
@@ -196,13 +196,38 @@ export function buildWorld(scene, grid, kit, cut) {
     const [x, z] = onWall(side, along, 0.27);
     const [lx, lz] = onWall(side, along, 0.55);
     fixed.add('torch_mounted', wx, y, wz, { turn, slot });
-    glows.flame(x, y + 0.45, z, 0.32, slot, !!cold);
-    glows.halo(x, y + 0.6, z, 1.8, cold ?? '#ff8a30', 0.34, slot);
+    const flame = glows.flame(x, y + 0.45, z, 0.32, slot, !!cold);
+    const halo = glows.halo(x, y + 0.6, z, 1.8, cold ?? '#ff8a30', 0.34, slot);
     const light = new THREE.PointLight(cold ?? '#ff8a35', 10, 7.5);
     light.position.set(lx, y + 0.65, lz);
     scene.add(light);
-    torches.push({ pos: new THREE.Vector3(x, y + 0.6, z), light, power: 10, phase: random() * 10, slot });
+    const i = torches.length;
+    torches.push({
+      room,
+      x,
+      z,
+      pos: new THREE.Vector3(x, y + 0.6, z),
+      light,
+      power: 10,
+      phase: random() * 10,
+      slot,
+      lit: 1,
+      /** The top of the flame, for a finger: it sinks with a wall that is cut away. */
+      get top() {
+        return 1.7 - drops.value[slot];
+      },
+      /** The only way to change how strong it burns: 1 as it was made, more for a moment when it catches fire, under 0.3 only embers, 0 out. */
+      burn(k) {
+        if (k === this.lit) return;
+        this.lit = k;
+        const fire = Math.max(0, (k - 0.3) / 0.7);
+        flame(fire);
+        halo(k);
+        sparks(i, Math.min(1, fire));
+      },
+    });
   }
+  let sparks = null; // of all the torches: see finish()
   const fixed = new KitBatch(kit);
   for (const [room, list] of Object.entries(TORCHES)) for (const [wall, along, cold] of list) torch(room, wall, along, cold);
 
@@ -256,10 +281,10 @@ export function buildWorld(scene, grid, kit, cut) {
     finish() {
       put(fixed);
       glows.build(scene);
-      motes(scene, places, torches.map((t) => ({ ...t.pos, slot: t.slot })), random);
+      sparks = motes(scene, places, torches.map((t) => ({ ...t.pos, slot: t.slot })), random);
     },
     update(t) {
-      for (const c of torches) c.light.intensity = c.power * (0.87 + 0.13 * (Math.sin(t * 11 + c.phase) * 0.5 + Math.sin(t * 23 + c.phase * 2) * 0.3 + Math.sin(t * 5.3 + c.phase) * 0.2));
+      for (const c of torches) c.light.intensity = c.power * c.lit * (0.87 + 0.13 * (Math.sin(t * 11 + c.phase) * 0.5 + Math.sin(t * 23 + c.phase * 2) * 0.3 + Math.sin(t * 5.3 + c.phase) * 0.2));
     },
   };
 }
