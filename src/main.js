@@ -31,7 +31,6 @@ const ENTER = 1.6; // seconds from the first screen to the game
 const LUNGE = 1.6; // tiles a second, until the blade passes: a small step into each stroke
 const LABEL_FAR = 7.5; // tiles: farther than this a label is not shown
 const LEAN = 0.15; // how much closer the camera comes while something opens
-const PORTAL_POS = { x: 33.5, z: 15.5 };
 // which sound a category of anecdotes makes when you ask for "another one"
 const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shelf', trading: 'pc' };
 const WHITE = new THREE.Color('#ffffff');
@@ -330,8 +329,8 @@ async function boot() {
     else goToItem(it);
   }
   function playItemSound(it) {
-    const s = typeof it.sound === 'function' ? it.sound() : [it.sound];
-    if (s && s[0]) sfx[s[0]]?.(s[1]);
+    const [name, ...more] = typeof it.sound === 'function' ? it.sound() : [it.sound];
+    sfx[name]?.(...more, it);
   }
   function swing(at) {
     initAudio();
@@ -479,7 +478,7 @@ async function boot() {
     if (started) return;
     started = true;
     initAudio();
-    sfx.room('entrance');
+    setTimeout(() => sfx.room('entrance'), ENTER * 700); // while the camera comes down: by then the recording is here
     $('#intro').classList.add('gone');
     $('#hud').hidden = false;
     UI.roomToast('entrance');
@@ -695,12 +694,7 @@ async function boot() {
       marker.scale.setScalar(1 + Math.sin(marker.userData.t * 10) * 0.15);
     }
 
-    // ---- ambience: torch crackle + portal hum by distance ----
-    if (started) {
-      let td = Infinity;
-      for (const tc of world.torches) td = Math.min(td, Math.hypot(tc.pos.x - pos.x, tc.pos.z - pos.z));
-      ambient(dt, td, Math.hypot(PORTAL_POS.x - pos.x, PORTAL_POS.z - pos.z));
-    }
+    if (started) ambient(pos, view.view.yaw, currentRoom, world.torches);
 
     world.update(time, dt);
     props.update(time, dt);

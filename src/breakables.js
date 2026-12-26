@@ -8,10 +8,10 @@ import { reaches } from './stroke.js';
 // They come back while nobody looks: when the hero is in another room, some time later.
 
 const LOOKS = {
-  barrel: { piece: 'barrel_small', scale: 1.15, r: 0.28, tall: 0.55, coins: [1, 3], pieces: ['#c9713c', '#a9552f', '#6e2f26', '#8a86a8'], sound: 'wood' },
-  crate: { piece: 'box_small', scale: 1.1, r: 0.29, tall: 0.5, coins: [1, 4], pieces: ['#d58446', '#a9552f', '#6e2f26', '#8a86a8'], sound: 'wood' },
-  vase: { piece: 'vase_clay', scale: 1, r: 0.2, tall: 0.45, coins: [2, 5], pieces: ['#e79a55', '#c9713c', '#4aa0f0', '#9b4a31'], sound: 'clay' },
-  urn: { piece: 'vase_violet', scale: 1.1, r: 0.21, tall: 0.5, coins: [2, 5], pieces: ['#8848dc', '#c79aff', '#f5c542', '#41139a'], sound: 'clay' },
+  barrel: { piece: 'barrel_small', scale: 1.15, r: 0.28, tall: 0.55, coins: [1, 3], pieces: ['#c9713c', '#a9552f', '#6e2f26', '#8a86a8'], made: 'wood' },
+  crate: { piece: 'box_small', scale: 1.1, r: 0.29, tall: 0.5, coins: [1, 4], pieces: ['#d58446', '#a9552f', '#6e2f26', '#8a86a8'], made: 'wood' },
+  vase: { piece: 'vase_clay', scale: 1, r: 0.2, tall: 0.45, coins: [2, 5], pieces: ['#e79a55', '#c9713c', '#4aa0f0', '#9b4a31'], made: 'clay' },
+  urn: { piece: 'vase_violet', scale: 1.1, r: 0.21, tall: 0.5, coins: [2, 5], pieces: ['#8848dc', '#c79aff', '#f5c542', '#41139a'], made: 'clay' },
 };
 const BACK = 25; // seconds before a broken thing can come back
 const COINS = 48;
@@ -87,12 +87,11 @@ export function createBreakables(scene, kit, grid, bursts, { changed, coin, rand
       for (const t of hit) {
         const look = LOOKS[t.kind];
         t.gone = now;
-        t.sound = look.sound;
         grid.removeCollider(t.box);
         place(t, false);
         const d = Math.hypot(t.x - hero.x, t.z - hero.z) || 1;
-        bursts.pieces(t.x, look.tall * 0.5, t.z, look.pieces, look.sound === 'wood' ? 13 : 10, { way: { x: (t.x - hero.x) / d, z: (t.z - hero.z) / d }, size: look.sound === 'wood' ? 0.13 : 0.1 });
-        bursts.dust(t.x, 0.12, t.z, look.sound === 'wood' ? '#8d7488' : '#b9907c', 4);
+        bursts.pieces(t.x, look.tall * 0.5, t.z, look.pieces, look.made === 'wood' ? 13 : 10, { way: { x: (t.x - hero.x) / d, z: (t.z - hero.z) / d }, size: look.made === 'wood' ? 0.13 : 0.1 });
+        bursts.dust(t.x, 0.12, t.z, look.made === 'wood' ? '#8d7488' : '#b9907c', 4);
         toss(t.x, look.tall * 0.6, t.z, look.coins[0] + Math.floor(random() * (look.coins[1] - look.coins[0] + 1)));
       }
       if (hit.length) changed();

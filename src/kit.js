@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
+import { bytesOf } from './files.js';
 
 // The free 3D models by Kay Lousberg (KayKit, CC0), packed by scripts/models.mjs into one small file.
 // A piece has no picture of its own: every vertex says which colour strip it takes and where along it,
@@ -163,12 +164,7 @@ export function unpackKit(bytes) {
 }
 
 /** Downloads the models. The one-file build (npm run build:single) carries them inside the page instead. */
-export async function loadKit() {
-  if (window.__models) return unpackKit(Uint8Array.from(atob(window.__models), (c) => c.charCodeAt(0)));
-  const r = await fetch(import.meta.env.BASE_URL + 'models/kaykit.bin');
-  if (!r.ok) throw new Error('models: ' + r.status);
-  return unpackKit(new Uint8Array(await r.arrayBuffer()));
-}
+export const loadKit = async () => unpackKit(await bytesOf('models/kaykit.bin', window.__models));
 
 /** What the drawing needs from a piece: strip, place along it and slot (the wall it sinks with, see cutaway.js). */
 export function paint(piece, { strips, slot = 0 } = {}) {

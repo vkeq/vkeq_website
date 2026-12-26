@@ -6,6 +6,7 @@ const outDir = out + '/single-dist';
 await build({ root, configFile: false, logLevel: 'error', build: { outDir, emptyOutDir: true, modulePreload: false, assetsInlineLimit: 100000000, rollupOptions: { input: root + '/index.html' } } });
 const html = readFileSync(outDir + '/index.html', 'utf8');
 const assets = readdirSync(outDir + '/assets');
+const sounds = readdirSync(root + '/public/sounds').filter((f) => f.endsWith('.bin')).map((f) => [f.slice(0, -4), readFileSync(root + '/public/sounds/' + f, 'base64')]);
 const js = assets.filter((f) => f.endsWith('.js')).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8'));
 const css = assets.filter((f) => f.endsWith('.css')).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8')).join('\n')
   .replace(/\/assets\/([\w-]+\.woff2)/g, (_, f) => `data:font/woff2;base64,${readFileSync(outDir + '/assets/' + f, 'base64')}`);
@@ -27,7 +28,7 @@ ${css}
 </head>
 <body>
 ${body}
-<script>window.__models = '${readFileSync(root + '/public/models/kaykit.bin', 'base64')}'</script>
+<script>window.__models = '${readFileSync(root + '/public/models/kaykit.bin', 'base64')}'; window.__sounds = ${JSON.stringify(Object.fromEntries(sounds))}</script>
 <script type="module">
 ${js[0].replace(/<\/script/g, '<\\/script')}
 </script>

@@ -56,8 +56,11 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - `src/facts.js` – market anecdotes (EN/IT) by category; objects open them with `actions.fact('gold' | 'oil' | 'futures' | 'books' | 'trading')`.
 - `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars they are
   found by name, `logo-<id>`, and `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
-- `src/audio.js` – everything synthesised: cave ambience (pads, drone, drips, wind), per-room / per-object sfx with stone reverb + echo,
-  footsteps by surface, torch crackle and portal hum by distance. Add a sound by adding a function to `sfx`.
+- `src/audio.js` + `scripts/sounds.mjs` – real recordings in six packs, `public/sounds/<name>.bin`: one for the hero and the interface, one for
+  each room, loaded only after the first touch. `EVENTS` says what an event is made of: takes, level in dB, wait, speed, echo.
+  `sfx.name(…, at)` plays it at `{ x, z }` (far = quieter, duller, more echo), without `at` where the hero is. `PLACES`, `AIR`, `NOW_AND_THEN` =
+  what sounds all the time (move a fireplace, move it there too), `ECHO` = how a room answers. The music is still played note by note.
+  New takes: one line in `PACKS` of sounds.mjs, run on a folder of recordings (not in the repo). Who made a CC BY one goes in `legal.js` too.
   `radius` must be reachable: some free cell centre must be closer than `radius - 0.15`, or click-to-walk fails.
 - `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. A panel has an `icon` and a `skin`: `paper` (what is written: notice
   board, books, verses), `screen` (the trading PC) or `stone` (the rest). A skin is only a set of CSS variables on `#panel[data-skin]` in style.css.
@@ -148,7 +151,7 @@ starts something listens to `click`, not `pointerdown`: otherwise the click that
 Press Start 2P only at 8/16/24/32/64 px (otherwise it blurs). Body text uses Pixelify Sans.
 
 ## Live preview on claude.ai
-`npm run build:single` writes `dist-single/vkeq-dungeon.html` (one self-contained page: JS, CSS and fonts inside).
+`npm run build:single` writes `dist-single/vkeq-dungeon.html` (one self-contained page: JS, CSS, fonts, models and sounds inside).
 Publish that file with the Artifact tool to show the owner the site inside Claude; republish the same path to update it.
 The admin page is not part of that build (it needs the dev server or GitHub).
 
@@ -158,5 +161,6 @@ Regenerate with the dev server running: `npm run readme:images` (or `node script
 The map is a photo of the real dungeon from above, without the haze of the night (map.cjs takes it out of the shader on the fly).
 All of them use `window.__dungeon.photo({...})` (fixed camera, no UI).
 The map and the first screen weigh 3 MB each: `convert x.png -dither None -colors 256 PNG8:x.png` takes them under 700 KB.
-The page needs `public/models/kaykit.bin`; the single page has it inside (`window.__models`).
+The page needs `public/models/kaykit.bin` and `public/sounds/*.bin` (`bytesOf` in files.js reads them); the single page has them inside
+(`window.__models`, `window.__sounds`).
 Development / admin / hosting notes moved to `docs/DEVELOPMENT.md`. README text must not assume vkeq's pronouns.

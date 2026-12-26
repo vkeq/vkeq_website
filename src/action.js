@@ -8,8 +8,6 @@ import { haptic } from './device.js';
 // What happens when the katana cuts, and how much of it the visitor feels: sound, a jolt of the picture,
 // a moment in which the game stands still. The only place that slows the game down.
 
-const HEARD = 7; // tiles: farther creatures make no noise
-
 /** `changed`: still things are gone or back. `coins(n)`: how many the hero has now. `opened()`: the wall of the garden has fallen. */
 export function createAction({ scene, kit, grid, cut, player, hero, props, shrine, bursts, calm, changed, coins, opened }) {
   const shake = createShake();
@@ -28,7 +26,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
     coin(at) {
       row = performance.now() - last < 900 ? row + 1 : 0;
       last = performance.now();
-      sfx.coin(row);
+      sfx.coin(row, at);
       bursts.sparks(at.x, at.y, at.z, ['#fff6c0', '#ffd257'], 3, { force: 0.4, up: 0.5, spread: 0.05, long: 0.4 });
       coins(++purse);
     },
@@ -45,10 +43,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
     scene,
     grid,
     { mice: [...homes('bio', 2), ...homes('entrance', 2), ...homes('treasury', 1)], slimes: [...homes('entrance', 1), ...homes('social', 1)], perches: cut.tops().filter((p) => p.x < 30 || p.z > 13), bats: 5 },
-    (name, c) => {
-      const near = 1 - Math.hypot(c.x - hero.x, c.z - hero.z) / HEARD;
-      if (near > 0) sfx[name](near);
-    },
+    (name, c) => sfx[name](c),
     random,
   );
 
@@ -70,12 +65,12 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
     const felt = creatures.strike(hero, facing);
     const blow = shrine.strike(hero, facing);
     if (blow) {
-      sfx[shrine.open ? 'collapse' : 'crack']();
+      sfx[shrine.open ? 'collapse' : 'crack'](shrine.target(hero));
       haptic(shrine.open ? 60 : 25);
       feel(shrine.open ? 0.9 : 0.5, shrine.open ? 0.13 : 0.06);
       if (shrine.open) opened();
     } else if (broken.length) {
-      for (const kind of new Set(broken.map((b) => b.sound))) sfx.smash(kind);
+      for (const [kind, b] of new Map(broken.map((b) => [b.kind, b]))) sfx.smash(kind, b); // two barrels at once make one sound
       haptic(18);
       feel(0.38, 0.045);
     } else if (felt) feel(0.15);
@@ -85,7 +80,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
         const [x, z] = [hero.x + Math.sin(facing) * d, hero.z + Math.cos(facing) * d];
         if (!grid.isWall(Math.round(x), Math.round(z)) && !grid.hitsProp(x, z, 0.05)) continue;
         bursts.sparks(x, 0.6, z, ['#fff0c0', '#9fc4ff'], 6, { force: 0.6, up: 0.7, long: 0.5 });
-        sfx.clank();
+        sfx.clank({ x, z });
         haptic(8);
         return feel(0.18);
       }

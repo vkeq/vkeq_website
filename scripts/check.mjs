@@ -1,8 +1,9 @@
 // npm run check : what the browser may remember, the two languages of the legal texts, the camera and what it hides,
-// the hero and the katana, the creatures, the secret garden, the verses (no browser needed)
+// the hero and the katana, the creatures, the secret garden, the verses, the panels, the sounds (no browser needed)
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Matrix4, Vector3 } from 'three';
+import { AIR, ECHO, EVENTS, NOW_AND_THEN, PACKS, PLACES, heard, pick, sfx, takesOf } from '../src/audio.js';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
 import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
@@ -267,6 +268,35 @@ assert.deepEqual([ends('Jan 2024 – Oct 2026'), ends('Jan 2025 - Oct 2025'), en
 
 for (const [name, rows] of Object.entries(STAMPS)) assert.ok(rows.length === 8 && rows.every((row) => /^[.#]{8}$/.test(row)), `the stamp ${name} is not 8x8`);
 
+// the sounds: every take that is asked for is in one pack, with a real MP3, and none is there for nothing
+const packs = PACKS.map((name) => new Uint8Array(readFileSync(`public/sounds/${name}.bin`)));
+const takes = packs.flatMap(takesOf);
+const index = (pack) => 4 + new DataView(pack.buffer).getUint32(0, true);
+for (const pack of packs) assert.equal(takesOf(pack).reduce((sum, t) => sum + t.mp3.byteLength, index(pack)), pack.length, 'a pack ends with its last take');
+const asked = [...Object.values(EVENTS).flat().map(([name]) => name), ...Object.keys(PLACES), ...[AIR, NOW_AND_THEN].flatMap(Object.values).map(([name]) => name)];
+assert.deepEqual([...new Set(takes.map((t) => t.name))].sort(), [...new Set(asked)].sort());
+for (const { name, db, mp3 } of takes) assert.ok(db < 0 && new DataView(mp3).getUint16(0) >> 5 === 0x7ff, `${name} is not an MP3`);
+const loops = [...Object.keys(PLACES), ...new Set(Object.values(AIR).map(([name]) => name))];
+assert.deepEqual(takes.filter((t) => t.loop).map((t) => t.name).sort(), loops.sort(), 'only what sounds all the time turns around');
+assert.ok(takes.every((t) => !t.loop || t.loop >= 12), 'a short loop is heard turning');
+for (const name in EVENTS) if (name.startsWith('step-')) assert.ok(takes.filter((t) => t.name === name).length >= 6, name);
+for (const room of PACKS.slice(1)) assert.ok(EVENTS['room-' + room] && AIR[room] && ECHO[room], room);
+const kb = packs.map((pack) => pack.length / 1024);
+assert.ok(kb[0] <= 350 && Math.max(...kb) <= 400 && kb.reduce((a, b) => a + b) <= 2048, `light enough for a phone: ${kb.map(Math.round)}`);
+// never the same take twice in a row, and all of them have their turn
+for (const n of [2, 3, 7]) {
+  const picked = [0];
+  for (let i = 0; i < 300; i++) picked.push(pick(n, picked.at(-1), random));
+  assert.ok(picked.every((k, i) => k !== picked[i - 1]) && new Set(picked).size === n, `${n} takes`);
+}
+// what is on the right of the picture is heard on the right, and it turns with the camera
+const ear = { x: 10, z: 10, yaw: 0 };
+assert.ok(heard({ x: 13, z: 10 }, ear).pan > 0.4 && heard({ x: 7, z: 10 }, ear).pan < -0.4);
+assert.ok(heard({ x: 10, z: 7 }, { ...ear, yaw: Math.PI / 2 }).pan > 0.4, 'from the east, right is north');
+near(heard({ x: 10, z: 6 }, ear).pan, 0, 'in front');
+near(heard({ x: 13, z: 14 }, ear).far, 5, 'how far');
+assert.deepEqual(heard(undefined, ear), { far: 0, pan: 0 }, 'without a place it is right here');
+
 // slow machines: bigger pixels if they help, else as before
 const run = (seconds) => {
   const pace = createPace();
@@ -277,11 +307,14 @@ assert.deepEqual([run(() => 1 / 60), run((extra) => 0.05 / (extra + 1)), run((ex
 
 // the pieces of all the rooms share one list: with the same name twice, the second room gets the thing of the first
 const names = new Map();
-for (const file of readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.js')))
-  for (const [, name] of readFileSync(`src/${file}`, 'utf8').matchAll(/pieces\.(\w+) \?\?=/g)) {
+for (const file of readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.js'))) {
+  const code = readFileSync(`src/${file}`, 'utf8');
+  for (const [, name] of code.matchAll(/pieces\.(\w+) \?\?=/g)) {
     assert.ok(!names.has(name), `the piece "${name}" is in ${names.get(name)} and in ${file}`);
     names.set(name, file);
   }
+  for (const [, name] of code.matchAll(/\bsfx\.(\w+)/g)) assert.ok(sfx[name], `${file} asks for a sound that does not exist: ${name}`);
+}
 assert.ok(names.size > 20, 'they are found');
 
 // the flames of world.js stand on the wicks (strip 7) of the model

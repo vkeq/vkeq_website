@@ -40,7 +40,7 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # sito statico in dist/
-npm run check    # mappa, telecamera, katana, frasi, pannelli, memoria del browser e testi legali nelle due lingue
+npm run check    # mappa, telecamera, katana, frasi, pannelli, suoni, memoria del browser e testi legali nelle due lingue
 npm run icons    # logo in pixel: favicon.svg, favicon.ico, apple-touch-icon.png e icon-512.png in public/
 npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm run dev acceso)
 ```
@@ -52,6 +52,9 @@ da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia domi
 
 Con `npm run dev` acceso, `npm run qa:game`, `qa:legal`, `qa:devices` e `qa:worst` provano il sito vero su computer, telefono e
 tablet e lasciano le foto in `qa-shots/`. `npm run readme:images` rifà le immagini del README, mappa compresa.
+
+I suoni sono registrazioni vere, in sei pacchetti in `public/sounds/`: `scripts/sounds.mjs` li rifà da una cartella di registrazioni e
+scrive in `LICENSE.txt` autore, pagina e licenza di ognuna. Volume, eco e distanza si cambiano nelle tabelle di `src/audio.js`.
 
 Le frasi della Bibbia sono in `src/verses.js`, nelle due lingue: per aggiungerne una basta una riga in più.
 
