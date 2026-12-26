@@ -9,7 +9,7 @@ muove un piccolo eroe incappucciato tra le stanze. Ogni stanza mostra un pezzo d
 | Biblioteca | Leggio, scaffali, PC | Chi sono, citazioni di trading; sul PC il gioco "Leggi il nastro", il setup e aneddoti sui mercati |
 | Sala del Tesoro | Forziere, colonne di monete, oro | Statistiche, equity curve, payout (una colonna per ognuno, con mese e importo), aneddoti sull'oro |
 | Sala dei Portali | Portale, loghi 3D | Link ai social |
-| Giardino segreto | Katana d'oro, libro | Dietro un muro della Sala del Tesoro: tre colpi di katana per aprirlo. Il libro mostra ogni volta un'altra frase della Bibbia |
+| Giardino segreto | Katana d'oro, libro | Dietro un muro della Sala del Tesoro: tre colpi di katana per aprirlo. Il libro mostra ogni volta un'altra frase della Bibbia. La katana taglia l'erba, che ricresce dopo venti secondi, e il bambù, che torna quando si cambia stanza |
 
 ## Modificare i contenuti (pannello admin)
 

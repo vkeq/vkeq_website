@@ -96,13 +96,19 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `touch-action: none` (`manipulation` does not stop a double tap in Safari when the other thumb is down) and main.js stops `gesturestart`. Both
   once made the game coarse on the iPhone. Sparks are `speck` pixels wide, so they do not vanish.
 - `src/action.js` – what the katana does (`swing()`, Space, `#btn-strike`, or a tap on something that breaks): `src/stroke.js` says when it cuts and
-  what it `reaches`, then `breakables.js`, `creatures.js` and `rooms/shrine.js` answer. It alone slows the game for a blow (`pace()`) and shakes
+  what it `reaches`, then `breakables.js`, `creatures.js` and `rooms/shrine.js` (the wall, grass, bamboo) answer. It alone slows the game for a blow (`pace()`) and shakes
   the picture (`feel(trauma, seconds)`, never with reduced motion). `burst.js` = sparks, splinters, coins, all from pools made at the start.
 - `ctx.breakable(kind, x, z, turn)` in a room puts a barrel, a crate or a vase that breaks and comes back when the hero has been elsewhere for 25 s.
   Some free cell centre must be closer than 1.5 to it. Things to read and things to break are never the same object.
 - `src/rooms/shrine.js` – the secret garden behind the hollow wall of the Treasure Room (`shrine.open` after three strokes). `grid.seal()` takes it
-  out of map, minimap and paths, `grid.open()` puts it back. The golden katana, and the book: `src/verses.js` holds 30 verses in both languages
-  (Riveduta 1927, World English Bible, both public domain; the credits are in legal.js) and `createDeck`, which shuffles without repeating.
+  out of map, minimap and paths, `grid.open()` puts it back. What grows there has two files of its own. `src/meadow.js`: the ground, painted
+  once in cells of 1/16 of a tile together with the pond, and the grass, one draw call each. `field` says when each cell was cut, and the shaders
+  do the rest: what flies, the stubble, the growing back after `BACK` seconds. Its pixels tell render.js that they lie on the ground (`lie()`): so grass
+  has the light of the ground and no outline. `things` and `path` say where none may grow: whoever puts something in the garden adds it there.
+  `src/bamboo.js`: canes in two halves, cut at the slant of the stroke (`cut(lean)` in stroke.js), whole again like the vases. `shrine.canes`,
+  `shrine.mown` and `shrine.golden` say what has been cut and if the hero has the golden katana. The book: `src/verses.js` holds 30 verses in
+  both languages (Riveduta 1927, World English Bible, both public domain; the credits are in legal.js) and `createDeck`, which shuffles without
+  repeating.
 - `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `dress()` puts scarf, strap and scabbard in the same skin as the
   body: no draw call more, and `kit.hero` stays as it is for the statues. The eyes are a mesh of their own, they blink. `BACK` and `grip()` say where
   the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.

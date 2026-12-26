@@ -1,12 +1,17 @@
 import * as THREE from 'three';
 import { KitBatch, madeOf, palette } from '../kit.js';
-import { BAYER, LAYER, solid, speck, time } from '../render.js';
-import { Glows } from '../fx.js';
+import { LAYER, solid, time } from '../render.js';
+import { Glows, make } from '../fx.js';
 import { onWall } from '../cutaway.js';
 import { katana } from '../player.js';
 import { VoxBatch } from '../voxel.js';
 import { rng } from '../textures.js';
 import { clump, leaf, tube, turned } from '../shapes.js';
+import { BACK, BOX, createMeadow } from '../meadow.js';
+import { createBamboo } from '../bamboo.js';
+import { sfx } from '../audio.js';
+import { device } from '../device.js';
+import { REACH } from '../stroke.js';
 import { t as T } from '../i18n.js';
 
 // The secret room: x 31..38, z 2..11, behind the cracked wall of the treasury. A garden among ruins:
@@ -20,16 +25,19 @@ const BOOK = { x: 36.9, z: 9.9 };
 const TREE = { x: 36.9, z: 3.8 };
 const LANTERNS = [[32.1, 4.9], [32.1, 8.1], [35.2, 10.7], [33.6, 2.7]];
 const POND = { x: 33, z: 10, rx: 1.15, rz: 0.85 };
+const PATH = [[30.9, 6.35, 0.95], [31.75, 6.72, 0.8], [32.55, 6.4, 0.9], [33.3, 6.66, 0.72], [35.9, 8.35, 0.66], [36.3, 9.05, 0.7]]; // stepping stones: x, z, size
+const CANES = [[31.05, 3.25, 2.5], [31.42, 3.72, 2.1], [32.05, 1.98, 2.35], [38.12, 7.95, 2.6], [37.72, 8.4, 2.2], [38.18, 8.72, 2.35], [38.1, 11.05, 2.5], [37.5, 11.12, 2.15]]; // bamboo: x, z, how tall
+const ROCKS = [[31, 10.9, 0.5, 0], [34.5, 9.55, 0.34, 1], [31.75, 9.3, 0.42, 2], [38, 6, 0.6, 3], [38.1, 7, 0.4, 1], [31.2, 2.4, 0.62, 2], [34.9, 2.3, 0.44, 0]]; // x, z, size, which one
 
 // Colours of this room only (strips of the table in kit.js that nobody else uses)
-const [GRASS, BARK, BLOOM, MOSS, SLAB, BLADE] = [40, 41, 42, 43, 44, 45];
+const [CANE, BARK, BLOOM, MOSS, SLAB, LEAF] = [40, 41, 42, 43, 44, 45];
 const COLOURS = {
-  [GRASS]: ['#7ed873', '#43a867', '#23706a', '#1b4a5e'],
+  [CANE]: ['#e2ee9c', '#a8cc6a', '#6a9c5a', '#3f7055'],
   [BARK]: ['#9a6a74', '#6b4257', '#3d2440'],
   [BLOOM]: ['#fff2f7', '#ffc6dc', '#f78fb8', '#cf5a98', '#7c3a7e'],
   [MOSS]: ['#a6e07a', '#4f9e5c', '#24604f'],
   [SLAB]: ['#dcd6f2', '#a69fcb', '#6f6799', '#4b4474'],
-  [BLADE]: ['#b8f08a', '#5cc46c', '#2c8a6c'],
+  [LEAF]: ['#c8f09a', '#6cc47a', '#328068'],
 };
 
 export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
@@ -101,59 +109,9 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
 
   // ------------------------------------------------ the garden
   const still = new KitBatch(kit);
-  const flat = new KitBatch(kit);
-  // grass: half a tile at a time, lighter and darker in large patches
-  {
-    const faces = [];
-    const wave = (x, z) => Math.sin(x * 1.1 + z * 0.7) + Math.sin(x * 0.6 - z * 1.3 + 2) + (random() - 0.5) * 0.7;
-    // corners out of line, so that nobody sees a grid
-    const corner = (i, j) => {
-      const edge = i === 0 || j === 0 || i === 16 || j === 20;
-      const [a, b] = [Math.sin(i * 12.9 + j * 78.2) * 43758.5, Math.sin(i * 39.3 + j * 11.1) * 24634.6];
-      return [30.5 + (i + (edge ? 0 : (a - Math.floor(a) - 0.5) * 0.9)) * 0.5, 0, 1.5 + (j + (edge ? 0 : (b - Math.floor(b) - 0.5) * 0.9)) * 0.5];
-    };
-    for (let i = 0; i < 16; i++)
-      for (let j = 0; j < 20; j++) {
-        const [a, b, c, d] = [corner(i, j + 1), corner(i + 1, j + 1), corner(i + 1, j), corner(i, j)];
-        for (const points of (i + j) % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) faces.push({ points: points.map((p) => p.map((n) => n * 2)), strip: GRASS, shade: Math.round(120 - wave((points[0][0] + points[1][0] + points[2][0]) / 3, (points[0][2] + points[1][2] + points[2][2]) / 3) * 30) });
-      }
-    kit.pieces.lawn ??= madeOf(faces);
-    flat.add('lawn', 0, 0.004, 0);
-  }
-  const inPond = (x, z, more = 1.12) => ((x - POND.x) / POND.rx) ** 2 + ((z - POND.z) / POND.rz) ** 2 < more ** 2;
-  const taken = (x, z) => Math.hypot(x - SWORD.x, z - SWORD.z) < 1.4 || inPond(x, z) || (Math.abs(z - WALL_Z) < 0.55 && x < 34);
-  // tufts of grass and little flowers
-  {
-    const blade = (x, z, h, a, lean) => {
-      const [c, s] = [Math.cos(a) * 0.05, Math.sin(a) * 0.05];
-      const tip = [x + Math.cos(a * 3) * lean, h, z + Math.sin(a * 3) * lean];
-      return [[[x - c, 0, z - s], [x + c, 0, z + s], tip], [[x + c, 0, z + s], [x - c, 0, z - s], tip]].map((points) => ({ points, strip: BLADE, shade: Math.round(between(20, 200)) }));
-    };
-    const faces = [];
-    for (let i = 0; i < 95; i++) {
-      const [x, z] = [between(30.7, 38.3), between(1.7, 11.3)];
-      if (taken(x, z)) continue;
-      for (let k = 0; k < 5; k++) faces.push(...blade((x + between(-0.1, 0.1)) * 2, (z + between(-0.1, 0.1)) * 2, between(0.16, 0.42), random() * 6, between(0.02, 0.16)));
-      if (i % 3 === 0) {
-        const [fx, fz, h] = [(x + 0.08) * 2, z * 2, between(0.24, 0.36)];
-        for (const [k, strip, r] of [[0, i % 2 ? 8 : 20, 0.075], [0.03, i % 2 ? 23 : 8, 0.035]]) faces.push({ points: [[fx - r, h + k, fz + r], [fx + r, h + k, fz + r], [fx + r, h + k, fz - r], [fx - r, h + k, fz - r]], strip, shade: 30 });
-      }
-    }
-    // petals that have already fallen
-    for (let i = 0; i < 150; i++) {
-      const [a, d] = [random() * Math.PI * 2, Math.sqrt(random()) * 3.4];
-      const [x, z] = [TREE.x + Math.cos(a) * d, TREE.z + Math.sin(a) * d];
-      if (x < 30.7 || x > 38.3 || z < 1.7 || z > 11.3 || inPond(x, z, 0.9)) continue;
-      const y = Math.hypot(x - SWORD.x, z - SWORD.z) < 1.3 ? 0.32 : 0.03;
-      const [c, s] = [Math.cos(a * 7) * 0.07, Math.sin(a * 7) * 0.07];
-      faces.push({ points: [[x * 2 - c, y, z * 2 - s], [x * 2 + s, y, z * 2 - c], [x * 2 + c, y, z * 2 + s], [x * 2 - s, y, z * 2 + c]].reverse(), strip: BLOOM, shade: Math.round(between(20, 130)) });
-    }
-    kit.pieces.meadow ??= madeOf(faces);
-    flat.add('meadow', 0, 0.006, 0);
-  }
   // stepping stones up to the sword
   for (let i = 0; i < 3; i++) kit.pieces['step' + i] ??= turned([[0.8, 0, SLAB], [0.78, 0.1, SLAB], [0.7, 0.13, SLAB]], 7 + i);
-  for (const [x, z, s, r] of [[30.9, 6.35, 0.95, 0], [31.75, 6.72, 0.8, 1], [32.55, 6.4, 0.9, 2], [33.3, 6.66, 0.72, 3], [35.9, 8.35, 0.66, 4], [36.3, 9.05, 0.7, 5]]) flat.add('step' + (Math.round(x * 3) % 3), x, 0, z, { turn: r, scale: s });
+  PATH.forEach(([x, z, s], i) => still.add('step' + (Math.round(x * 3) % 3), x, 0, z, { turn: i, scale: s }));
 
   // the sword: two round steps of stone, a stand of dark wood
   kit.pieces.sword_steps ??= turned([[2.36, 0, SLAB], [2.36, 0.2, SLAB], [2.2, 0.28, 0], [1.72, 0.28, SLAB], [1.72, 0.5, SLAB], [1.58, 0.58, 0]], 12);
@@ -233,10 +191,8 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
     book.rotation.z = 0.36;
     garden.add(book);
     // a small cross of gold on the front
-    const cross = new VoxBatch(11);
-    cross.add(BOOK.x - 0.135, 0.36, BOOK.z, 0.03, 0.24, 0.045, '#ffd257', 0);
-    cross.add(BOOK.x - 0.135, 0.41, BOOK.z, 0.03, 0.045, 0.15, '#ffd257', 0);
-    cross.build(garden);
+    wood.add(BOOK.x - 0.135, 0.36, BOOK.z, 0.03, 0.24, 0.045, '#ffd257', 0);
+    wood.add(BOOK.x - 0.135, 0.41, BOOK.z, 0.03, 0.045, 0.15, '#ffd257', 0);
   }
   glows.halo(BOOK.x - 0.05, 0.86, BOOK.z, 1.9, '#ffe2a0', 0.4);
   glows.halo(SWORD.x, 0.85, SWORD.z, 2.6, '#ffc040', 0.3);
@@ -249,7 +205,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   grid.addCollider(BOOK.x + 0.2, BOOK.z, 0.36, 0.95);
 
   // stones, moss, a pond
-  for (const [x, z, s, i] of [[31, 10.9, 0.5, 0], [34.5, 9.55, 0.34, 1], [31.75, 9.3, 0.42, 2], [38, 6, 0.6, 3], [38.1, 7, 0.4, 1], [31.2, 2.4, 0.62, 2], [34.9, 2.3, 0.44, 0]]) {
+  for (const [x, z, s, i] of ROCKS) {
     still.add('rock' + i, x, 0.02, z, { turn: x * 7, scale: [s, s * 0.8, s], strips: { 27: SLAB } });
     if (s > 0.4) grid.addCollider(x, z, s * 0.42);
   }
@@ -259,69 +215,84 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
     kit.pieces.moss ??= madeOf(faces);
     still.add('moss', 0, 0, 0);
   }
+  // the shore of the pond, and lilies on the water
+  for (let i = 0; i < 17; i++) {
+    const a = (i / 17) * Math.PI * 2 + between(-0.08, 0.08);
+    const s = between(0.15, 0.27);
+    still.add('rock' + (i % 4), POND.x + Math.cos(a) * (POND.rx + 0.04), 0, POND.z + Math.sin(a) * (POND.rz + 0.04), { turn: random() * 6, scale: [s, s * between(0.5, 0.8), s], strips: { 27: SLAB } });
+  }
+  {
+    const faces = [];
+    for (const [x, z, r, turn] of [[-0.5, 0.3, 0.2, 0.4], [-0.24, 0.42, 0.14, 2.6], [0.52, -0.3, 0.17, 4]]) {
+      // round, with a notch
+      const rim = (a, k = 1) => [(x + Math.sin(turn + a) * r * k) * 2, 0.03 + (1 - k) * 0.02, (z + Math.cos(turn + a) * r * k) * 2];
+      for (let i = 0; i < 9; i++) faces.push({ points: [rim(0, 0), rim(0.35 + i * 0.62), rim(0.35 + (i + 1) * 0.62)], strip: MOSS, shade: 95 + (i % 3) * 28 });
+    }
+    for (let i = 0; i < 12; i++) {
+      const [a, out, up] = i < 7 ? [i * 0.9, 0.17, 0.1] : [i * 1.26, 0.09, 0.17];
+      const at = (d, side, y) => [-1 + Math.sin(a) * d + Math.cos(a) * side, 0.05 + y, 0.6 + Math.cos(a) * d - Math.sin(a) * side];
+      for (const points of [[at(0, 0, 0), at(out * 0.6, 0.055, up * 0.5), at(out, 0, up), at(out * 0.6, -0.055, up * 0.5)]]) faces.push({ points, strip: BLOOM, shade: i < 7 ? 90 : 25 }, { points: [...points].reverse(), strip: BLOOM, shade: 130 });
+    }
+    kit.pieces.lilies ??= madeOf(faces);
+    still.add('lilies', POND.x, 0, POND.z);
+  }
   grid.addCollider(SWORD.x, SWORD.z, 1.02, 0.6);
   grid.addCollider(SWORD.x, SWORD.z, 0.6, 1.02);
   grid.addCollider(TREE.x, TREE.z, 0.42);
   grid.addCollider(POND.x, POND.z, POND.rx * 0.72, POND.rz * 0.72);
   put(still, garden);
-  put(flat, garden, LAYER.flat);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bamboo = createBamboo({ parent: garden, kit, material: stone, spots: CANES, strips: { cane: CANE, leaf: LEAF, flesh: 24 }, grid, bursts, random, calm });
+  const meadow = createMeadow({
+    parent: garden,
+    many: device.phone ? 380 : 560,
+    random,
+    things: [[SWORD.x, SWORD.z, 1.18], [TREE.x, TREE.z, 0.36], [BOOK.x, BOOK.z, 0.31], [POND.x - 0.3, POND.z, 1], [POND.x + 0.3, POND.z, 1], ...LANTERNS.map(([x, z]) => [x, z, 0.22]), ...CANES.map(([x, z]) => [x, z, 0.05]), ...ROCKS.map(([x, z, s]) => [x, z, s * 0.4])],
+    path: PATH.map(([x, z, s]) => [x, z, s * 0.4]),
+    tree: [TREE.x, TREE.z],
+    lanterns: LANTERNS,
+    pond: POND,
+    calm,
+  });
   wood.build(garden);
   glows.build(garden);
 
-  const effect = (vertexShader, fragmentShader, blending, uniforms = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { time, ...uniforms }, vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader });
-  {
-    const pond = new THREE.Mesh(
-      new THREE.CircleGeometry(1, 22),
-      effect(
-        'out vec2 u; void main(){ u = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        `in vec2 u; uniform float time;
-        void main() {
-          float edge = length(u) + sin(atan(u.y, u.x) * 5.) * .05, b = bayer(ivec2(gl_FragCoord.xy));
-          if (edge > .97) discard;
-          float w = sin(u.x * 8. + time * .9 + sin(u.y * 6. + time * .6) * 1.3) * .5 + .5; w *= sin(u.y * 10. - time * .7 + u.x * 4.) * .5 + .5;
-          vec3 c = mix(vec3(.035, .09, .2), vec3(.09, .26, .42), floor(w * 4. + b) / 4.);
-          c = mix(c, vec3(.5, .75, 1.1), step(.9, w)); // the moon in the ripples
-          c = mix(c, vec3(.32, .5, .62), step(.86 + b * .05, edge)); // the shore
-          o = vec4(c, 1.);
-        }`,
-        THREE.NormalBlending,
-      ),
-    );
-    pond.rotation.x = -Math.PI / 2;
-    pond.scale.set(POND.rx, POND.rz, 1);
-    pond.position.set(POND.x, 0.012, POND.z);
-    pond.layers.set(LAYER.effect);
-    garden.add(pond);
-  }
-
-  // Petals that fall, fireflies, sparks over the sword and the book: single pixels moved by the graphics card.
+  // Petals that fall, fireflies, sparks over the sword and the book: small squares moved by the graphics card.
   const gold = { value: 1 };
+  const gleam = { value: [0, 1].map(() => new THREE.Vector4(0, 0, 0, -99)) }; // the last two strokes of the golden katana: where, which way, when
   const drift = (list, parent) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((p) => p.slice(0, 3)), 3));
-    g.setAttribute('kind', new THREE.Float32BufferAttribute(list.flatMap((p) => [p[3], random(), random()]), 3));
-    const p = new THREE.Points(
+    const square = new THREE.PlaneGeometry(1, 1);
+    const g = new THREE.InstancedBufferGeometry();
+    g.index = square.index;
+    g.setAttribute('position', square.attributes.position);
+    g.setAttribute('from', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((p) => p.slice(0, 3))), 3));
+    g.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((p) => [p[3], random(), random()])), 3));
+    const p = new THREE.Mesh(
       g,
-      effect(
-        `attribute vec3 kind; uniform float time, gold, speck; out vec3 c;
+      make(
+        `attribute vec3 from, kind; uniform float gold; uniform vec4 gleam[2]; out vec3 c;
         void main() {
-          vec3 w = position; float a = kind.y * 60., r = kind.z; int k = int(kind.x + .5); gl_PointSize = speck;
-          if (k == 0 || k == 3) { // a petal: down in 12 to 20 seconds, with the wind; k 3 comes out of the crack
+          vec3 w = from; vec2 size = vec2(.05); float a = kind.y * 60., r = kind.z; int k = int(kind.x + .5);
+          if (k == 0 || k == 3) { // a petal: down in 12 to 20 seconds, with the wind, tumbling; k 3 comes out of the crack
             float f = fract(time * (.05 + .035 * r) + kind.y), spin = sin(time * (2.5 + 2. * r) + a);
             w.y *= 1. - f; w += vec3(sin(time * .8 + a) * .3 + (k == 0 ? f * 1.4 - .7 : -f * 1.1), 0., cos(time * .6 + a * 2.) * .28);
-            c = spin > 0. ? vec3(1.15, .8, .95) : vec3(.95, .42, .66); gl_PointSize = speck * (spin > -.3 ? 2. : 1.);
+            c = spin > 0. ? vec3(.95, .5, .68) : vec3(.7, .24, .44); size = vec2(.06, .024 + .03 * abs(spin));
           } else if (k == 1) { // a firefly
-            w += vec3(sin(time * .35 + a) * .7 + sin(time * .9 + a * 3.) * .2, sin(time * .6 + a * 2.) * .3, cos(time * .3 + a) * .7);
-            float on = smoothstep(.1, .7, sin(time * (.9 + r) + a)); c = vec3(1.3, 1.7, .5) * on; gl_PointSize = speck * (on > .6 ? 2. : 1.);
+            w += vec3(sin(time * .35 + a) * .6 + sin(time * .9 + a * 3.) * .2, sin(time * .6 + a * 2.) * .3, cos(time * .3 + a) * .6);
+            float on = smoothstep(.1, .7, sin(time * (.9 + r) + a)); c = vec3(1.5, 1.9, .55) * on; size *= .7 + .6 * on;
+          } else if (k > 4) { // gold that the golden katana leaves on the grass
+            vec4 g = gleam[k - 5]; float s = time - g.w, b = g.z + kind.y * 2.4 - 1.2;
+            w = vec3(g.x, max(.06, .4 + (1. + r) * s - 3. * s * s), g.y) + vec3(sin(b), 0., cos(b)) * (.8 + .7 * r); c = vec3(3., 1.1, .08) * (1. - s / (1. + r)); size *= 1.3;
           } else { // a spark that rises
             float f = fract(time * (.2 + .22 * r) + kind.y); w += vec3(sin(a + f * 3.) * .1, f * 1.1, cos(a * 2. + f * 3.) * .1);
             c = vec3(2.2, 1.5, .4) * (1. - f) * (k == 2 ? gold : 1.);
           }
-          gl_Position = max(c.r, c.g) < .02 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(w, 1.);
+          vec4 v = viewMatrix * vec4(w, 1.); v.xy += position.xy * size * min(1., -v.z / 9.); // near us they do not grow
+          gl_Position = max(c.r, c.g) < .02 ? vec4(2., 2., 2., 1.) : projectionMatrix * v;
         }`,
         'in vec3 c; void main(){ o = vec4(c, 1.); }',
         THREE.NormalBlending,
-        { gold, speck },
+        { uniforms: { time, gold, gleam } },
       ),
     );
     p.frustumCulled = false;
@@ -333,9 +304,11 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   drift(
     [
       ...some(90, () => [between(31, 38), 3.3, between(2, 11), 0]),
-      ...some(16, () => [between(31, 38), between(0.4, 1.7), between(2, 11), 1]),
+      ...LANTERNS.flatMap(([x, z]) => some(3, () => [x + between(-0.8, 0.8), between(0.5, 1.5), z + between(-0.8, 0.8), 1])),
+      ...some(7, () => [between(31, 38), between(0.4, 1.7), between(2, 11), 1]),
       ...some(16, () => [SWORD.x + between(-0.1, 0.1), 0.7, SWORD.z + between(-0.6, 0.6), 2]),
       ...some(10, () => [BOOK.x + between(-0.2, 0.2), 0.85, BOOK.z + between(-0.3, 0.3), 4]),
+      ...some(28, (_, i) => [0, 0, 0, 5 + (i % 2)]),
     ],
     garden,
   );
@@ -347,6 +320,9 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   let mine = false; // the hero has the golden katana
   let lit = 0; // how much of the lights is on
   let shiver = 0;
+  let mown = 0;
+  let turn = 0; // which of the two strokes in `gleam` is the last one
+  let rustle = null; // where and when grass begins to grow back
   const box = ([x, y, z, w, h, d]) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
     m.position.set(x, y, z);
@@ -402,12 +378,41 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
       }
       return blows;
     },
+    /** The same stroke on what grows here. Returns the canes it has cut: the shadows must be drawn again. */
+    mow(hero, facing, lean, now) {
+      if (blows < BLOWS || hero.x < BOX.x0 - REACH) return [];
+      const cut = meadow.mow(hero, facing);
+      if (cut) {
+        sfx.grass(hero);
+        mown += cut;
+        rustle = { x: hero.x, z: hero.z, at: time.value + BACK };
+        if (mine) gleam.value[(turn = 1 - turn)].set(hero.x, hero.z, facing, time.value);
+      }
+      return bamboo.strike(hero, facing, lean, now);
+    },
+    canes: bamboo.canes, // { x, z, r, gone }: `gone` while they are cut
+    /** The hero is in another room. Returns true when canes have come back. */
+    restore: (room, now) => bamboo.restore(room, now),
+    /** How many tufts of grass have been cut since the start. */
+    get mown() {
+      return mown;
+    },
+    /** The hero has the golden katana with him. */
+    get golden() {
+      return mine;
+    },
     /** Shows everything, to draw it once while the game loads; then hides it again. */
     rehearse(on) {
       garden.visible = remains.visible = on;
     },
-    update(t, dt) {
+    update(t, dt, hero) {
       const open = blows >= BLOWS;
+      if (open) {
+        meadow.update(dt, hero);
+        bamboo.update(dt);
+        // one sound for all that was cut in a row, when it begins to grow again
+        if (rustle && t > rustle.at) rustle = (sfx.regrow(rustle), null);
+      }
       const flicker = 0.75 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 3.7 + 1);
       leak.intensity = open ? 6 * (1 - lit) : (1.6 + blows * 2.4) * flicker;
       if (!open) {

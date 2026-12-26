@@ -1,4 +1,4 @@
-// The katana and what it breaks, with mouse, keyboard and finger: barrels, coins, the wall of the garden, the golden katana, the book.
+// The katana and what it breaks, with mouse, keyboard and finger: barrels, coins, the wall of the garden, the golden katana, grass, bamboo, the book.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/game.cjs [outDir] [mouse,keys,finger,calm]
 const { chromium, devices } = require('playwright');
 const start = require('../start.cjs');
@@ -94,6 +94,12 @@ let bad = 0;
     await p.evaluate(() => window.__dungeon.action.swing());
     await p.waitForTimeout(260);
     await p.screenshot({ path: `${OUT}/game-${name}-3-gold.png` });
+    // grass and bamboo fall
+    await stand(36.9, 8.4, -1.2);
+    await p.evaluate(() => window.__dungeon.action.swing());
+    await until('the katana cuts grass and bamboo', () => window.__dungeon.shrine.mown && window.__dungeon.shrine.canes.some((c) => c.gone));
+    await p.waitForTimeout(700);
+    await p.screenshot({ path: `${OUT}/game-${name}-3-bamboo.png` });
     await p.evaluate(() => window.__dungeon.goTo('bible'));
     await until('the book opens', () => document.querySelector('.verse'));
     const verses = new Set();
@@ -121,7 +127,7 @@ let bad = 0;
       await stand(20, 20, 0);
       await p.waitForTimeout(25500);
       await stand(20, 8, 0);
-      await until('the barrel is back', () => window.__dungeon.action.things.every((t) => !t.gone));
+      await until('the barrel and the bamboo are back', () => window.__dungeon.action.things.every((t) => !t.gone));
     }
     console.log(name, `coins ${await coins()}`);
     await ctx.close();

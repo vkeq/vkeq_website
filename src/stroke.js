@@ -75,7 +75,7 @@ function crescent(R = 1.42, wide = 0.62, steps = 28) {
 }
 
 /**
- * `start()` is called when a stroke begins, `cut()` at the moment the blade passes.
+ * `start()` is called when a stroke begins, `cut(lean)` at the moment the blade passes: up on his left, down on his right by so much.
  * Ask with swing(): a stroke asked for too early waits for its turn.
  */
 export function createStroke(scene, player, { start, cut }) {
@@ -150,7 +150,7 @@ export function createStroke(scene, player, { start, cut }) {
         arc.rotation.set(0, player.root.rotation.y, move.lean);
         life.value = 0;
         arc.visible = true;
-        cut();
+        cut(move.lean);
       }
       if (arc.visible && (life.value += dt / 0.24) >= 1) arc.visible = false;
       if (waits && t >= AGAIN) begin();

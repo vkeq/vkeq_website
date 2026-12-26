@@ -34,7 +34,7 @@ function flee(c, most, hero, free, random) {
   return best;
 }
 
-export const newMouse = (x, z, random) => ({ kind: 'mouse', x, z, y: 0, r: 0.12, facing: random() * 6, wait: random() * 3, goal: null, scared: false, run: 0 });
+export const newMouse = (x, z, random) => ({ kind: 'mouse', x, z, y: 0, r: 0.12, facing: random() * 6, wait: random() * 3, goal: null, scared: false, run: 0, up: 0 });
 /** Returns 'squeak' when it is startled. */
 export function moveMouse(c, dt, hero, free, random) {
   const near = far(c, hero);
@@ -65,6 +65,8 @@ export function moveMouse(c, dt, hero, free, random) {
     if (d < 0.03 || !free(nx, nz, c.r)) c.goal = null;
     else [c.x, c.z, c.run] = [nx, nz, speed];
   }
+  // when nobody is near it sits up on its hind legs and cleans its nose
+  c.up += ((!c.goal && near > 3 && c.wait > 0.5 ? 1 : 0) - c.up) * Math.min(1, dt * 7);
   return said;
 }
 
@@ -155,49 +157,62 @@ export function moveBat(c, dt, hero, perches, taken, random, startle = false) {
 }
 
 // ------------------------------------------------------------------ what they look like
+const paint = (g, colourAt) => {
+  const p = g.deleteAttribute('uv').attributes.position;
+  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => new THREE.Color(colourAt(p.getX(i), p.getY(i), p.getZ(i))).toArray()).flat(), 3));
+  return g;
+};
 /** Coloured boxes joined in one shape: [x, y, z, width, height, depth, colour]. */
-function boxes(list) {
-  const c = new THREE.Color();
-  return mergeGeometries(
-    list.map(([x, y, z, w, h, d, hex]) => {
-      const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).deleteAttribute('uv');
-      c.set(hex);
-      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
-      return g;
-    }),
-  );
-}
+const boxes = (list) => mergeGeometries(list.map(([x, y, z, w, h, d, hex]) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), () => hex)));
+/** Made on a wheel, [radius, height] from the foot to the top. */
+const lathe = (profile, sides) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
+const blend = (low, high) => (k) => new THREE.Color(low).lerp(new THREE.Color(high), Math.max(0, Math.min(1, k)));
+/** An eye that looks along z, with its white dot. */
+const eye = (x, y, z, r, colour = '#12101c', spark = '#ffffff') => [paint(new THREE.SphereGeometry(r, 6, 4).translate(x, y, z), () => colour), boxes([[x, y + r * 0.4, z + r * 0.75, r * 0.7, r * 0.7, r * 0.6, spark]])];
+/** A thin round tail or finger through these points. */
+const cord = (points, r, colour) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length + 1, r, 3), () => colour);
+
 function slimeShape() {
-  const body = new THREE.LatheGeometry([[0, 0], [0.27, 0.01], [0.3, 0.08], [0.28, 0.19], [0.2, 0.3], [0.1, 0.355], [0, 0.365]].map(([x, y]) => new THREE.Vector2(x, y)), 12).deleteAttribute('uv');
-  const [low, high] = [new THREE.Color('#1f8f5c'), new THREE.Color('#b8f56a')];
-  const p = body.attributes.position;
-  body.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => low.clone().lerp(high, Math.min(1, p.getY(i) / 0.36) ** 1.4).toArray()).flat(), 3));
+  const tone = blend('#1f8f5c', '#b8f56a');
+  const body = paint(lathe([[0, 0], [0.27, 0.01], [0.3, 0.08], [0.28, 0.19], [0.2, 0.3], [0.1, 0.355], [0, 0.365]], 12), (x, y) => tone(Math.min(1, y / 0.36) ** 1.4));
   return mergeGeometries([body, boxes([[-0.09, 0.17, 0.255, 0.055, 0.085, 0.05, '#0c2418'], [0.09, 0.17, 0.255, 0.055, 0.085, 0.05, '#0c2418'], [-0.075, 0.195, 0.283, 0.022, 0.026, 0.01, '#ffffff'], [0.105, 0.195, 0.283, 0.022, 0.026, 0.01, '#ffffff'], [0, 0.11, 0.285, 0.07, 0.022, 0.02, '#0c2418'], [-0.1, 0.3, 0.1, 0.07, 0.02, 0.05, '#f4ffd8']])]);
 }
-const MOUSE = [
-  [0, 0.085, -0.02, 0.15, 0.13, 0.22, '#8d86a8'],
-  [0, 0.09, 0.13, 0.11, 0.1, 0.11, '#a49dc0'],
-  [0, 0.07, 0.195, 0.05, 0.05, 0.04, '#ff9fb4'],
-  [-0.055, 0.16, 0.1, 0.055, 0.06, 0.025, '#ff9fb4'],
-  [0.055, 0.16, 0.1, 0.055, 0.06, 0.025, '#ff9fb4'],
-  [-0.057, 0.105, 0.15, 0.014, 0.028, 0.028, '#12101c'],
-  [0.057, 0.105, 0.15, 0.014, 0.028, 0.028, '#12101c'],
-  [0, 0.05, -0.2, 0.028, 0.028, 0.16, '#d98aa0'],
-  [0, 0.075, -0.3, 0.026, 0.026, 0.07, '#d98aa0'],
-];
-const BAT = [
-  [0, 0.09, 0, 0.14, 0.16, 0.12, '#5a4a86'],
-  [0, 0.05, 0.05, 0.09, 0.07, 0.05, '#8f7cc0'],
-  [-0.045, 0.2, 0, 0.04, 0.07, 0.03, '#43366a'],
-  [0.045, 0.2, 0, 0.04, 0.07, 0.03, '#43366a'],
-  [-0.035, 0.12, 0.062, 0.03, 0.03, 0.012, '#ffe26a'],
-  [0.035, 0.12, 0.062, 0.03, 0.03, 0.012, '#ffe26a'],
-];
-const WING = [
-  [0.1, 0, 0, 0.13, 0.022, 0.15, '#6c5a9c'],
-  [0.2, 0, 0.01, 0.1, 0.02, 0.11, '#5a4a86'],
-  [0.28, 0, 0.03, 0.08, 0.02, 0.06, '#43366a'],
-];
+// a drop with a pointed nose, round ears, a curved tail. The nose is at z = 0.2
+function mouseShape() {
+  const [fur, ear] = [blend('#6f6890', '#c6bfdc'), blend('#ffb3c2', '#8f87ac')];
+  const body = lathe([[0, -0.15], [0.055, -0.145], [0.095, -0.1], [0.108, -0.03], [0.1, 0.04], [0.074, 0.11], [0.04, 0.165], [0.014, 0.195], [0, 0.2]], 10).rotateX(Math.PI / 2).scale(0.92, 1, 1).translate(0, 0.095, 0);
+  paint(body, (x, y, z) => (z > 0.185 ? '#ff9fb4' : y < 0.05 && z > -0.11 ? '#e2dcf0' : fur((y - 0.02) / 0.17))); // a light belly, for when it sits up
+  const ears = [-1, 1].map((side) => {
+    const g = lathe([[0, 0.012], [0.04, 0.012], [0.052, 0], [0.04, -0.01], [0, -0.01]], 9);
+    paint(g, (x, y) => ear(y > 0.005 ? 0 : 1));
+    return g.rotateX(Math.PI / 2 - 0.25).rotateY(side * 0.45).translate(side * 0.062, 0.195, 0.055);
+  });
+  const tail = cord([[0, 0.05, -0.13], [0.02, 0.035, -0.22], [0.055, 0.03, -0.29], [0.04, 0.03, -0.37], [-0.02, 0.045, -0.42]], 0.0135, '#e08aa2');
+  const feet = boxes([[-0.055, 0.014, 0.05, 0.035, 0.028, 0.06, '#ff9fb4'], [0.055, 0.014, 0.05, 0.035, 0.028, 0.06, '#ff9fb4'], [-0.065, 0.014, -0.07, 0.04, 0.028, 0.075, '#ff9fb4'], [0.065, 0.014, -0.07, 0.04, 0.028, 0.075, '#ff9fb4']]);
+  return mergeGeometries([body, ...ears, tail, feet, ...eye(-0.055, 0.128, 0.108, 0.02), ...eye(0.055, 0.128, 0.108, 0.02)]);
+}
+// a round furry body, pointed ears, two yellow eyes
+function batShape() {
+  const fur = blend('#46386f', '#8b78c4');
+  const body = paint(lathe([[0, 0], [0.05, 0.01], [0.085, 0.055], [0.09, 0.105], [0.075, 0.15], [0.04, 0.18], [0, 0.19]], 9), (x, y, z) => (z > 0.045 && y < 0.1 ? '#a996dc' : fur(y / 0.19)));
+  const ears = [-1, 1].map((side) => paint(new THREE.ConeGeometry(0.036, 0.1, 4).rotateZ(-side * 0.35).translate(side * 0.052, 0.205, 0), (x, y) => (y > 0.2 ? '#5a4a8c' : '#43366a')));
+  return mergeGeometries([body, ...ears, ...eye(-0.034, 0.125, 0.072, 0.021, '#ffe26a', '#1c1430'), ...eye(0.034, 0.125, 0.072, 0.021, '#ffe26a', '#1c1430'), boxes([[-0.012, 0.085, 0.09, 0.01, 0.022, 0.008, '#ffffff'], [0.012, 0.085, 0.09, 0.01, 0.022, 0.008, '#ffffff']])]);
+}
+// skin between three bent fingers, seen from both sides. It opens along x
+function wingShape() {
+  const [root, wrist, ends, dips] = [[0, 0, 0.02], [0.13, 0.03, 0.07], [[0.34, 0, 0.04], [0.29, 0, -0.08], [0.16, 0, -0.12], [0.02, 0, -0.07]], [[0.29, 0.005, -0.02], [0.21, 0.005, -0.07], [0.09, 0.005, -0.06]]];
+  const rim = ends.flatMap((p, i) => (dips[i] ? [p, dips[i]] : [p]));
+  const points = [];
+  for (const [a, b] of [...rim.slice(1).map((p, i) => [rim[i], p]), [rim.at(-1), root]]) points.push(...wrist, ...a, ...b, ...wrist, ...b, ...a);
+  const skin = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  skin.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((points.length / 3) * 2), 2)).setIndex(Array.from({ length: points.length / 3 }, (_, i) => i));
+  skin.computeVertexNormals();
+  const tone = blend('#6a4f9c', '#4a3a78');
+  const bones = mergeGeometries([cord([root, wrist, ends[0]], 0.012, '#8b78c4'), ...ends.slice(1, 3).map((e) => cord([wrist, [(wrist[0] + e[0]) / 2, 0.02, (wrist[2] + e[2]) / 2], e], 0.008, '#8b78c4'))]);
+  const index = [...bones.index.array];
+  bones.setIndex([...index, ...index.reverse()]); // the other wing is this one in a mirror
+  return mergeGeometries([paint(skin, (x) => tone(x / 0.3)), bones]);
+}
 
 /**
  * homes: { mice: [[x, z]], slimes: [[x, z]], perches: [{ x, y, z, slot }], bats: how many }.
@@ -219,9 +234,9 @@ export function createCreatures(scene, grid, homes, say, random = Math.random) {
     scene.add(mesh);
     return mesh;
   };
-  const drawn = { mouse: herd(boxes(MOUSE), mice.length), bat: herd(boxes(BAT), bats.length), wing: herd(boxes(WING), bats.length * 2), slime: herd(slimeShape(), slimes.length * 2) };
+  const drawn = { mouse: herd(mouseShape(), mice.length), bat: herd(batShape(), bats.length), wing: herd(wingShape(), bats.length * 2), slime: herd(slimeShape(), slimes.length * 2) };
   const [m, body, q, e, at, size] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Euler(0, 0, 0, 'YXZ'), new THREE.Vector3(), new THREE.Vector3()];
-  const pose = (c, w = 1, h = 1, lean = 0) => m.compose(at.set(c.x, c.y, c.z), q.setFromEuler(e.set(lean, c.facing, 0)), size.set(w, h, w));
+  const pose = (c, w = 1, h = 1, lean = 0, sway = 0) => m.compose(at.set(c.x, c.y, c.z), q.setFromEuler(e.set(lean, c.facing + sway, 0)), size.set(w, h, w));
 
   let startled = 0;
   return {
@@ -258,8 +273,9 @@ export function createCreatures(scene, grid, homes, say, random = Math.random) {
       mice.forEach((c, i) => {
         const said = moveMouse(c, dt, hero, free, random);
         if (said) say(said, c);
-        c.y = c.run ? Math.abs(Math.sin(time * (c.run > 2 ? 26 : 13) + i)) * 0.035 : 0;
-        drawn.mouse.setMatrixAt(i, pose(c, 1, c.run ? 1 : 1 + Math.sin(time * 9 + i * 2) * 0.05));
+        const step = Math.sin(time * (c.run > 2 ? 26 : 13) + i);
+        c.y = c.run ? Math.abs(step) * 0.035 : c.up * 0.08;
+        drawn.mouse.setMatrixAt(i, pose(c, 1, c.run ? 1 : 1 + Math.sin(time * 9 + i * 2) * 0.05, c.up * (Math.sin(time * 21) * 0.07 - 0.95), c.run ? step * 0.14 : 0)); // the tail swings with the steps
       });
       const taken = new Set(bats.map((c) => c.at));
       bats.forEach((c, i) => {
@@ -268,7 +284,7 @@ export function createCreatures(scene, grid, homes, say, random = Math.random) {
         taken.add(c.at);
         drawn.bat.setMatrixAt(i, body.copy(pose(c, 1, 1, c.fly ? 0.5 : 0)));
         const open = c.fly ? Math.sin(c.flap * 26) * 0.85 + 0.15 : -1.25;
-        for (const side of [0, 1]) drawn.wing.setMatrixAt(i * 2 + side, m.compose(at.set(side ? -0.06 : 0.06, 0.1, 0), q.setFromEuler(e.set(0, side ? Math.PI : 0, open)), size.set(c.fly ? 1 : 0.62, 1, 1)).premultiply(body));
+        for (const side of [0, 1]) drawn.wing.setMatrixAt(i * 2 + side, m.compose(at.set(side ? -0.06 : 0.06, c.fly ? 0.12 : 0.16, 0), q.setFromEuler(e.set(0, 0, side ? -open : open)), size.set((side ? -1 : 1) * (c.fly ? 1 : 0.5), 1, 1)).premultiply(body));
       });
       startled = 0;
       slimes.forEach((s, i) => {

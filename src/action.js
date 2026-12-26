@@ -32,6 +32,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
     },
   });
   breakables.build(props.breakables);
+  const all = [...breakables.things, ...shrine.canes];
 
   // creatures live on tiles that nothing takes, far from the door where the hero starts
   const homes = (room, n) => {
@@ -50,7 +51,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
   let goal = null; // what the visitor has touched
   const stroke = createStroke(scene, player, {
     start() {
-      const to = goal ? Math.atan2(goal.x - hero.x, goal.z - hero.z) : aim(hero, player.facing, [...breakables.things.filter((t) => !t.gone), ...creatures.around(), ...(shrine.open ? [] : [shrine.target(hero)])]);
+      const to = goal ? Math.atan2(goal.x - hero.x, goal.z - hero.z) : aim(hero, player.facing, [...(shrine.open ? all : [...breakables.things, shrine.target(hero)]).filter((t) => !t.gone), ...creatures.around()]);
       goal = null;
       player.face(Math.sin(to), Math.cos(to));
       sfx.slash();
@@ -59,11 +60,13 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
   });
   stroke.colour('silver');
 
-  function strike() {
+  function strike(lean) {
     const { facing } = player;
-    const broken = breakables.strike(hero, facing, performance.now() / 1000);
+    const now = performance.now() / 1000;
+    const broken = breakables.strike(hero, facing, now);
     const felt = creatures.strike(hero, facing);
     const blow = shrine.strike(hero, facing);
+    const canes = shrine.mow(hero, facing, lean, now);
     if (blow) {
       sfx[shrine.open ? 'collapse' : 'crack'](shrine.target(hero));
       haptic(shrine.open ? 60 : 25);
@@ -73,6 +76,11 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
       for (const [kind, b] of new Map(broken.map((b) => [b.kind, b]))) sfx.smash(kind, b); // two barrels at once make one sound
       haptic(18);
       feel(0.38, 0.045);
+    } else if (canes.length) {
+      changed();
+      sfx.cane(canes[0]);
+      haptic(18);
+      feel(0.25, 0.045);
     } else if (felt) feel(0.15);
     else {
       // steel on a wall, or on something that does not break
@@ -88,7 +96,9 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
   }
 
   return {
-    things: breakables.things,
+    get things() {
+      return shrine.open ? all : breakables.things;
+    },
     /** 1, or almost 0 for the moment of a blow. */
     pace: () => (performance.now() < still ? 0.04 : 1),
     get busy() {
@@ -107,7 +117,10 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
       player.gild(on);
     },
     /** The hero is in another room: what he broke elsewhere comes back. */
-    moved: (room) => breakables.restore(room, performance.now() / 1000),
+    moved(room) {
+      breakables.restore(room, performance.now() / 1000);
+      if (shrine.restore(room, performance.now() / 1000)) changed();
+    },
     rehearse(on) {
       stroke.rehearse(on);
       shrine.rehearse(on);
@@ -118,7 +131,7 @@ export function createAction({ scene, kit, grid, cut, player, hero, props, shrin
       creatures.update(dt, hero, time);
       breakables.update(dt, hero);
       bursts.update(dt);
-      shrine.update(time, dt);
+      shrine.update(time, dt, hero);
       const jolt = shake.update(real);
       return calm.matches ? [0, 0] : jolt;
     },

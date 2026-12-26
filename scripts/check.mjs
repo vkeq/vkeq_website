@@ -2,11 +2,12 @@
 // the hero and the katana, the creatures, the secret garden, the verses, the panels, the sounds, the tape on the PC (no browser needed)
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { Matrix4, Vector3 } from 'three';
+import { Group, Matrix4, Vector3 } from 'three';
 import { AIR, ECHO, EVENTS, NOW_AND_THEN, PACKS, PLACES, heard, pick, sfx, takesOf } from '../src/audio.js';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
 import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
+import { falling, wayDown } from '../src/bamboo.js';
 import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
 import { byFirm, columns, ends } from '../src/figures.js';
@@ -15,10 +16,12 @@ import { STAMPS } from '../src/icons.js';
 import { forThumb } from '../src/joystick.js';
 import { unpackKit } from '../src/kit.js';
 import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
+import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
 import { createPlayer } from '../src/player.js';
-import { createTrial, pixelSize } from '../src/render.js';
+import { createTrial, pixelSize, time } from '../src/render.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
+import { rng } from '../src/textures.js';
 import { VERSES, createDeck } from '../src/verses.js';
 import { WICKS } from '../src/world.js';
 
@@ -426,6 +429,46 @@ for (let n = 0; n < 15; n++) {
   const many = columns(Array.from({ length: n }, (_, i) => ({ date: `2025-${10 + i}`, amount: i % 4 ? i * 1000 : 'none' })).reverse());
   assert.deepEqual(many.map((c) => c.payout.date), Array.from({ length: Math.min(n, 12) }, (_, i) => `2025-${10 + i + Math.max(0, n - 12)}`), 'the last twelve');
   assert.ok(many.every((c, i) => c.tall >= 0 && c.note >= 0 && c.note <= 12 && Math.abs(c.x) < 4.1 && !(i && c.x - many[i - 1].x < c.wide)), `${n} payouts`);
+}
+
+// the living garden
+{
+  // the grass of the garden stands inside its walls, never in the pond, in a stone or on the path
+  const dice = () => rng(5);
+  const [things, path] = [[[34, 6, 1.2], [33, 10, 1]], [[31.5, 6.5, 0.4], [32.5, 6.5, 0.4]]];
+  const tufts = sow(300, dice(), things, path);
+  assert.equal(tufts.length, 300, 'there is room for all');
+  assert.ok(tufts.every(([x, z]) => x > BOX.x0 && x < BOX.x1 && z > BOX.z0 && z < BOX.z1 && [...things, ...path].every(([a, b, r]) => Math.hypot(x - a, z - b) > r)), 'and only where it grows');
+  // what the katana has mown is gone until it has grown back
+  const meadow = createMeadow({ parent: new Group(), many: 300, random: dice(), things, path, tree: [37, 4], lanterns: [[32, 5], [32, 8]], pond: { x: 33, z: 10, rx: 1, rz: 1 } });
+  const mower = { x: 31.6, z: 3.4 };
+  time.value = 100;
+  const gone = meadow.mow(mower, Math.PI);
+  assert.ok(gone > 5 && gone === meadow.tufts.filter(([x, z]) => reaches(mower, Math.PI, x, z, 0)).length, `a stroke mows what it reaches: ${gone}`);
+  assert.equal(meadow.mow(mower, Math.PI), 0, 'nothing is left to mow');
+  time.value += BACK + GROWS;
+  assert.equal(meadow.mow(mower, Math.PI), gone, 'it is back');
+  // it opens where he passes, and swings back when he has gone: no number may run away
+  const [bend] = meadow.tufts.flatMap(([x, z], i) => (Math.hypot(x - mower.x, z - mower.z) < 0.4 ? [i * 3] : []));
+  const bent = () => Math.hypot(meadow.bend[bend], meadow.bend[bend + 1]);
+  for (let i = 0; i < 100; i++) meadow.update(0.05, mower);
+  assert.ok(bent() > 0.2 && bent() < 1.1, `pushed aside: ${bent()}`);
+  for (let i = 0; i < 100; i++) meadow.update(0.05, { x: 20, z: 20 });
+  assert.ok(bent() < 0.01, 'upright again');
+  // a cane that is cut drops, lies down and stays there. It never falls through a wall
+  assert.deepEqual(falling(0), { slid: 0, foot: 0.52, lean: 0 });
+  const down = falling(20);
+  assert.ok(down.slid === 1 && down.foot === 0 && Math.abs(down.lean - Math.PI / 2) < 1e-6, 'on the ground');
+  for (let t = 0; t < 3; t += 0.02) assert.ok(falling(t).foot >= 0 && falling(t).lean <= Math.PI / 2 + 1e-9, 'never below it');
+  const inside = (x, z) => grid.isFloor(Math.round(x), Math.round(z));
+  for (const wish of [0, 1, 2, 3, 4, 5]) assert.ok(inside(38 + Math.sin(wayDown(38, 8, wish, 1.8, inside)) * 1.8, 8 + Math.cos(wayDown(38, 8, wish, 1.8, inside)) * 1.8), 'towards the garden');
+
+  // a mouse sits up when it is alone, not while somebody is near
+  for (const [x, up] of [[60, 1], [22, 0]]) {
+    const mouse = Object.assign(newMouse(20, 20, dice()), { wait: 1e3 });
+    for (let i = 0; i < 60; i++) moveMouse(mouse, 0.05, { x, z: 20 }, () => true, dice());
+    assert.equal(Math.round(mouse.up), up, `a hero at ${x}`);
+  }
 }
 
 console.log('check ok');

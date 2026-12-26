@@ -38,6 +38,7 @@ export const EVENTS = {
   crack: [['crack', -17], ['rubble', -23, { wait: 0.18 }]],
   collapse: [['crack', -17], ['fall', -13], ['rubble', -22, { wait: 1.7, pan: 0.3 }], ['chimes', -24, { wait: 1.1, echo: 1.5 }]],
   grass: [['mow', -19]],
+  cane: [['block', -19, { speed: 1.35 }], ['leaves', -24, { wait: 0.25 }], ['bits-wood', -23, { wait: 0.95, speed: 1.25 }]], // cut, the leaves, the ground
   regrow: [['regrow', -31]],
   snuff: [['steam', -21]],
   kindle: [['light', -20]],
