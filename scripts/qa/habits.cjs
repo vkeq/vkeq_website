@@ -1,5 +1,5 @@
 // Habits of real people that broke something once: a tap that closes a panel, a key held down, a trackpad, a window that
-// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall.
+// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/habits.cjs [phone,desk]
 const { chromium, devices } = require('playwright');
 const start = require('../start.cjs');
@@ -41,8 +41,88 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     await p.touchscreen.tap(...(await middle(p, '#btn-sfx'))); // where the menu will be, the first screen has a flag
     await p.waitForTimeout(350);
     ok(!(await p.$('#btn-sfx.off')), 'the tap that enters the game also presses the key below it');
+
+    // for fingers the board stays shut: three hints, one at a time, each until it is done
+    const hint = (name) =>
+      p.waitForFunction((name) => { const h = document.querySelector('#hint'); return h.hidden ? !name : h.dataset.hint === name; }, name, { timeout: 15000 }).catch(() => ok(false, `the hint "${name}" does not come`));
+    const stand = async (x, z) => {
+      await p.evaluate(([x, z]) => window.__dungeon.teleport(x, z), [x, z]);
+      await p.waitForTimeout(500);
+    };
+    await hint('walk');
+    ok(await shut(p), 'the notice board opens by itself over the hints');
+    await stand(18, 19);
+    await hint('board');
+    await p.evaluate(() => window.__dungeon.goTo('welcome'));
     await opened(p);
+    ok(await p.isHidden('#hint'), 'a hint under a panel');
+    await p.tap('.menu [data-go="chest"]');
+    ok(await shut(p), 'the board leads to the rooms');
+    const barrel = await p.evaluate(() => {
+      const { action, grid } = window.__dungeon;
+      const t = action.things.find((t) => grid.roomAt(Math.round(t.x), Math.round(t.z)) === 'entrance');
+      return [[0, 1.4], [1.4, 0], [0, -1.4], [-1.4, 0]].map(([a, b]) => [t.x + a, t.z + b]).find(([x, z]) => !grid.isBlocked(Math.round(x), Math.round(z)));
+    });
+    await stand(...barrel);
+    await hint('strike');
+    await p.tap('#btn-strike');
+    await hint(null);
+
+    // the prompt never covers a key, whatever the object and wherever the visitor looks
+    const covered = await p.evaluate(async () => {
+      const d = window.__dungeon;
+      const bad = [];
+      for (const it of d.items.filter((i) => d.grid.roomAt(Math.round(i.x), Math.round(i.z)) !== 'shrine'))
+        for (const [yaw, pitch] of [[0, 0.36], [0, 0.9], [1.2, 0.6]]) {
+          const spot = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [it.x + Math.cos(k * 0.785) * it.radius * 0.8, it.z + Math.sin(k * 0.785) * it.radius * 0.8]).find(([x, z]) => !d.grid.isBlocked(Math.round(x), Math.round(z)));
+          if (!spot) continue;
+          d.teleport(...spot);
+          Object.assign(d.view, { yaw, pitch });
+          for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+          const box = (q) => document.querySelector(q).getBoundingClientRect();
+          const a = box('#prompt');
+          for (const q of ['.hud-id', '#lang', '.hud-buttons', '#minimap', '#btn-strike', '#btn-action', '#stick']) {
+            const b = box(q);
+            if (a.width && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom) bad.push(`${it.id} ${q}`);
+          }
+        }
+      Object.assign(d.view, { yaw: 0, pitch: 0.36 });
+      return [...new Set(bad)];
+    });
+    ok(!covered.length, `the prompt covers a key: ${covered}`);
+
+    // the chest opens before its panel: a second press is for who is in a hurry, and who leaves gets no panel
+    const chest = () => stand(20, 8.4);
+    await chest();
+    await p.tap('#btn-action');
+    ok(await shut(p), 'the panel hides the chest that opens');
+    await p.tap('#btn-action');
+    await p.waitForTimeout(60);
+    ok(!(await shut(p)), 'a second press does not open the panel at once');
+    await opened(p);
+    await p.keyboard.press('Escape');
+    for (const [what, leave] of [
+      ['Escape', () => p.keyboard.press('Escape')],
+      ['walking away', () => p.evaluate(() => window.__dungeon.goTo('gold-bars-e'))],
+      ['a stroke', () => p.tap('#btn-strike')],
+    ]) {
+      await chest();
+      await p.tap('#btn-action');
+      await leave();
+      await p.waitForTimeout(900);
+      ok(await shut(p), `${what} does not stop the panel of the chest`);
+      if (!(await shut(p))) await p.keyboard.press('Escape');
+    }
+    await chest();
+    await p.tap('#btn-action');
+    await p.tap('#btn-menu');
+    await p.waitForTimeout(900);
+    ok(await p.isVisible('.map'), 'the panel of the chest opens over the menu');
+    await p.tap('.menu [data-go="admin"]');
+    ok(await p.isVisible('#admin-login'), 'the last line of the menu does not open the admin form');
     await p.tap('#panel-close');
+    ok(await shut(p), 'the admin form does not close');
+
     await oil(p); // a short sheet: the menu button is behind the dark part above it
     await p.touchscreen.tap(...menu);
     await p.waitForTimeout(350);

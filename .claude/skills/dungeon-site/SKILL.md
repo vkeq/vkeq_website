@@ -13,7 +13,7 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   Edited by the owner through `/admin.html` (`src/admin.js`): Preview stores a draft in localStorage and opens `/?draft=1`;
   Save (dev only) POSTs to the `/__admin/save` middleware in `vite.config.js`; Publish commits the file through the GitHub contents API.
 - Admin login on the static site: `src/adminkey.js`. The GitHub token is committed only encrypted with the admin password
-  (`public/admin-key.json`, PBKDF2 600k + AES-GCM). The lock button (bottom right, `showAdminLogin` in ui.js) decrypts it,
+  (`public/admin-key.json`, PBKDF2 600k + AES-GCM). "Admin", the last line of the Menu (`showAdminLogin` in ui.js), decrypts it,
   puts it in sessionStorage and opens admin.html. Never commit a key file made with a test password.
 - Hosting: GitHub Pages via `.github/workflows/deploy.yml` on every push to `main`; domain `vkeq.trade` from `public/CNAME`
   (base path `/`; without CNAME the build uses `/<repo>/`). Pushes to `main` are authorised by the owner.
@@ -59,13 +59,19 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - `src/audio.js` – everything synthesised: cave ambience (pads, drone, drips, wind), per-room / per-object sfx with stone reverb + echo,
   footsteps by surface, torch crackle and portal hum by distance. Add a sound by adding a function to `sfx`.
   `radius` must be reachable: some free cell centre must be closer than `radius - 0.15`, or click-to-walk fails.
-- `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. `src/voxel.js` – `VoxBatch` (many boxes, one draw call), `label()` (HTML labels anchored to 3D objects).
+- `src/ui.js` – HTML panels (`openPanel`), HUD, minimap, pixel equity chart. A panel has an `icon` and a `skin`: `paper` (what is written: notice
+  board, books, verses), `screen` (the trading PC) or `stone` (the rest). A skin is only a set of CSS variables on `#panel[data-skin]` in style.css.
+  `src/hud.js` (where the prompt can stand, which hint comes next) and `src/figures.js` (payouts by firm) are the plain maths that check.mjs tests.
+- `src/voxel.js` – `VoxBatch` (many boxes, one draw call), `label()` (HTML labels anchored to 3D objects).
 - `src/device.js` – device detection: sets `<html data-device="phone|tablet|desktop" data-input="touch|mouse" data-orient>`
   (UA + pointer/hover media + screen short side; `?device=phone` forces one). Input switches live on hybrids.
   All device layouts are CSS rules on those attributes at the end of `style.css`; JS reads `device.touch/phone/tablet`.
   Never use `matchMedia('(pointer: coarse)')` directly in game code — use `device`.
 - `src/joystick.js` – on-screen joystick (`#stick`, touch input only), read in the main loop; full push = run.
-  The floating `#prompt` is clickable (interacts with the nearest object); it shows `A` on touch, `E` with a keyboard.
+  The floating `#prompt` is clickable (interacts with the nearest object); it shows `A` on touch, `E` with a keyboard, and stays clear of
+  keys and minimap (`clearOf`). On touch the notice board does not open by itself: three hints, one at a time, say how to walk, read and strike.
+- An object answers in two steps: sound, gesture and the object itself at once, the panel a moment later (`after(ms, show)` in main.js), with the camera a
+  little closer. A second press opens it now, Escape or a step away cancels it (`letGo`), reduced motion has no wait.
   Phone portrait panels are bottom sheets (drag the header down to close, `initSheetSwipe` in ui.js).
   In the game a phone shows one row of small keys at the top right (28 x 26, `::after` gives a finger 44px) with the map under it;
   its only flag is the language in use, and a tap on it goes to the other one. Tablets and computers keep the larger keys under the map.
@@ -83,13 +89,16 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
   the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.
   `play('use' | 'cheer' | 'stroke' | 'stroke2')`, `hold(true)` puts the katana in his hand, `gild(true)` makes it golden, with its scabbard.
   Where something hides him, his shape shows through.
-- Labels over objects (`updateLabels` in main.js) disappear where buttons and minimap are (`hudBoxes` in ui.js); the signs over the doors say the
-  room behind them, taken from `rooms` in i18n.js.
+- Labels over objects (`updateLabels` in main.js) disappear where buttons and minimap are (`hudBoxes` in ui.js), otherwise they are whole and never
+  pale; the signs over the doors say the room behind them, taken from `rooms` in i18n.js.
+- Minimap and Menu show the rooms not visited yet as a dotted outline, and the secret garden only once it is open. In the Menu the map is made of
+  buttons that walk there (`roomButton`); its places come from `ROOMS` and `CORRIDORS`, the object a room leads to from `PLACES` in ui.js.
 
 ## Adding a room
 1. Add a rect to `ROOMS` (with minimap `color`) and a `CORRIDORS` rect joining it; enlarge `W`/`H` if needed. Then its walls, colours and torches
    in the tables at the top of `world.js`, and its best side in `BEST` (camera.js).
-2. Add props + interactables in `props.js`, a panel function in `ui.js`, wire it through `actions` in `main.js`, optionally a `showMenu` button.
+2. Add props + interactables in `props.js`, a panel function in `ui.js`, wire it through `actions` in `main.js`. For the Menu: a line in `PLACES`
+   (ui.js) and one in `menuItems` (i18n.js).
 
 ## Budget
 Whole dungeon: about 70 draw calls and 250k triangles in a frame (`engine.stats`). Used now: 36 of 40 lamps (`LIGHTS`: one too many stays dark
@@ -116,10 +125,11 @@ Press Enter to leave the intro; `window.__dungeon.teleport(x, z)` jumps the play
 Check desktop 1280x800, a phone in portrait AND landscape, and a tablet: use Playwright `devices['iPhone 13']`,
 `devices['iPhone 13 landscape']`, `devices['iPad (gen 7)']` so `isMobile`/`hasTouch`/UA are emulated and device.js
 picks the right layout (portrait uses a different camera). Touch drags on the joystick need CDP `Input.dispatchTouchEvent`.
-Every script enters with `await start(page, { touch })` from `scripts/start.cjs` and reads the address from `SITE_URL`. The dev server reloads the
-page whenever a file changes: for long tests build a copy and use `vite preview`. `npm run qa:game` plays for real: it breaks, opens, takes, reads. Then `scripts/qa/habits.cjs` does what people do: it taps
-beside a panel, holds a key down, scrolls with a trackpad, resizes the window, walks against a wall. What closes or starts something listens to
-`click`, not `pointerdown`: otherwise the click that follows presses what was underneath.
+Every script enters with `await start(page, { touch })` from `scripts/start.cjs` (with `leave: false` the notice board stays open: on touch the hero
+walks to it) and reads the address from `SITE_URL`. The dev server reloads the page whenever a file changes: for long tests build a copy and use
+`vite preview`. `npm run qa:game` plays for real: it breaks, opens, takes, reads. Then `scripts/qa/habits.cjs` does what people do: it taps beside a
+panel, holds a key down, scrolls with a trackpad, resizes the window, walks against a wall, changes idea while the chest opens. What closes or
+starts something listens to `click`, not `pointerdown`: otherwise the click that follows presses what was underneath.
 
 ## UI polish rules (from the impeccable / mobile-native / review-animations / break-ui passes)
 - No emoji as icons: panel icons are 12x12 pixel maps in `src/icons.js` (`iconHTML(name)`); add new ones there.

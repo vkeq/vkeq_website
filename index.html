@@ -51,10 +51,10 @@
         </div>
       </div>
       <div id="room-toast"></div>
+      <div id="hint" role="status" hidden></div>
       <div id="stick" aria-hidden="true"><div class="stick-base"><div class="stick-knob"></div></div></div>
       <button id="btn-action" hidden aria-label="Interact">A</button>
       <button id="btn-strike"></button>
-      <button id="btn-admin" title="Admin" aria-label="Admin"><i class="lock"></i></button>
     </div>
 
     <div id="prompt" hidden role="button"><kbd>E</kbd><span></span></div>
@@ -89,8 +89,9 @@
     <div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title">
       <div class="panel-box" tabindex="-1">
         <div class="panel-head">
+          <span id="panel-icon"></span>
           <h2 id="panel-title"></h2>
-          <button id="panel-close" aria-label="Close">&#10005;</button>
+          <button id="panel-close" aria-label="Close"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h1v1h1v-1h1v-1h2v2h-1v1h-1v1h1v1h1v2h-2v-1h-1v-1h-1v1h-1v1h-2v-2h1v-1h1v-1h-1v-1h-1z" /></svg></button>
         </div>
         <div id="panel-body"></div>
       </div>

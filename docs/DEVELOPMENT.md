@@ -16,7 +16,7 @@ muove un piccolo eroe incappucciato tra le stanze. Ogni stanza mostra un pezzo d
 Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano dal pannello admin
 (payout, statistiche, social, bio, equity curve), senza toccare il codice.
 
-- **Dal sito**: lucchetto in basso a destra → password admin → si apre il pannello.
+- **Dal sito**: **Menu → Admin** (l'ultima riga) → password admin → si apre il pannello.
 - **Prima volta** (per creare la password): apri `https://vkeq.trade/admin.html`, accedi con un token GitHub
   *fine-grained* (permesso *Contents: Read and write* solo su questo repository), poi menu **⋮ → Imposta password**.
   Il token viene salvato nel repo solo cifrato con la password (`public/admin-key.json`, AES-GCM + PBKDF2):
@@ -40,7 +40,7 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # sito statico in dist/
-npm run check    # mappa, telecamera, katana, frasi, memoria del browser e testi legali nelle due lingue
+npm run check    # mappa, telecamera, katana, frasi, pannelli, memoria del browser e testi legali nelle due lingue
 npm run icons    # logo in pixel: favicon.svg, favicon.ico, apple-touch-icon.png e icon-512.png in public/
 npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm run dev acceso)
 ```

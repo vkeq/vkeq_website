@@ -9,11 +9,19 @@
   --cell: #170f32; /* what is sunk into a panel */
   --edge: #715cb4;
   --line: #150a2b; /* the dark line around everything */
+  --up: #6a56ac; /* the two edges of a key, light above and dark below */
+  --down: #21164a;
+  --plate: rgba(21, 10, 43, 0.76); /* under words that stand on the scene */
+  /* or a line all around the letters, where there is no plate */
+  --outline:
+    2px 0 0 var(--line), -2px 0 0 var(--line), 0 2px 0 var(--line), 0 -2px 0 var(--line),
+    2px 2px 0 var(--line), -2px -2px 0 var(--line), 2px -2px 0 var(--line), -2px 2px 0 var(--line);
   --gold: #ffd257;
   --green: #3ddc84;
   --red: #ff5470;
   --pixel: 'Press Start 2P', monospace;
   --body: 'Pixelify Sans', monospace;
+  --key: 72px; /* A and katana */
 }
 
 * {
@@ -74,16 +82,16 @@ kbd {
   margin: 0 2px;
   color: var(--bg);
   background: var(--ink);
-  box-shadow: inset -2px -2px 0 #b4a8d4, 0 2px 0 var(--line);
+  box-shadow: inset -2px -2px 0 var(--muted), 0 2px 0 var(--line);
 }
 
-/* Two frames. Gold with a gem in each corner for the panels (16 x 16 pixels, cut in nine)... */
+/* The frame of a panel: 16 x 16 pixels, cut in nine. Each skin has its own (see "Panel") */
 .panel-box {
   border: 18px solid transparent;
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%23150a2b' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23ffd257' d='M1 1h14v2H1zM1 1h2v14H1z'/%3E%3Cpath fill='%23b4622a' d='M1 13h14v2H1zM13 1h2v14h-2z'/%3E%3Cpath fill='%23ffeeb0' d='M1 1h14v1H1zM1 1h1v14H1z'/%3E%3Cpath fill='%23e2952b' d='M3 13h10v1H3zM13 3h1v10h-1z'/%3E%3Cpath fill='%23150a2b' d='M3 3h10v10H3zM0 0h6v6H0zM10 0h6v6h-6zM0 10h6v6H0zM10 10h6v6h-6z'/%3E%3Cpath fill='%23ffd257' d='M1 1h4v4H1zM11 1h4v4h-4zM1 11h4v4H1zM11 11h4v4h-4z'/%3E%3Cpath fill='%23ffeeb0' d='M1 1h4v1H1zM11 1h4v1h-4zM1 11h4v1H1zM11 11h4v1h-4zM1 1h1v4H1zM11 1h1v4h-1zM1 11h1v4H1zM11 11h1v4h-1z'/%3E%3Cpath fill='%23b4622a' d='M2 4h3v1H2zM12 4h3v1h-3zM2 14h3v1H2zM12 14h3v1h-3zM4 2h1v3H4zM14 2h1v3h-1zM4 12h1v3H4zM14 12h1v3h-1z'/%3E%3Cpath fill='%238f5cff' d='M2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2z'/%3E%3Cpath fill='%23d9c2ff' d='M2 2h1v1H2zM12 2h1v1h-1zM2 12h1v1H2zM12 12h1v1h-1z'/%3E%3C/svg%3E") 6;
+  border-image: var(--frame) 6;
   box-shadow: 0 12px 0 -4px rgba(5, 2, 14, 0.5);
 }
-/* ...and a violet line for small things */
+/* small things have a violet line */
 #prompt,
 .hud-buttons button,
 #ask {
@@ -112,10 +120,11 @@ kbd {
 .btn-row,
 .social-list a,
 .pair button,
+#panel-close,
 #panel-body .tabs a {
   background: var(--panel-2);
   border: 2px solid var(--line);
-  box-shadow: inset 2px 2px 0 #6a56ac, inset -2px -2px 0 #21164a;
+  box-shadow: inset 2px 2px 0 var(--up), inset -2px -2px 0 var(--down);
 }
 
 /* ---------------- HUD ---------------- */
@@ -131,7 +140,9 @@ kbd {
   position: absolute;
   top: max(16px, env(safe-area-inset-top, 0px));
   left: max(16px, env(safe-area-inset-left, 0px));
-  text-shadow: 2px 0 0 var(--line), -2px 0 0 var(--line), 0 2px 0 var(--line), 0 -2px 0 var(--line), 2px 2px 0 var(--line); /* the rooms behind are bright */
+  padding: 10px 12px;
+  background: var(--plate);
+  border: 2px solid var(--edge);
 }
 #hud-name {
   font-family: var(--pixel);
@@ -142,10 +153,10 @@ kbd {
 }
 #hud-tag {
   color: #d8cdf2;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .hud-room {
-  margin-top: 4px;
+  margin-top: 6px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -158,7 +169,8 @@ kbd {
   background: no-repeat center / contain;
   image-rendering: pixelated;
 }
-.pin {
+.pin,
+.map [aria-current]::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff5470' d='M1 0h4v1h1v3h-1v1h-1v1h-1v1h-0v-1h-1v-1h-1v-1h-1v-3h1z'/%3E%3Cpath fill='%23fff' d='M2 2h2v1h-2z'/%3E%3C/svg%3E");
 }
 .note {
@@ -191,7 +203,7 @@ kbd {
   width: 164px;
   height: 108px;
   image-rendering: pixelated;
-  background: rgba(16, 9, 38, 0.78);
+  background: #120a28;
   border: 3px solid var(--edge);
   outline: 3px solid var(--line);
 }
@@ -240,24 +252,33 @@ kbd {
   height: 18px;
 }
 
+/* the name of the room, for a moment, between the plate and the keys */
 #room-toast {
   position: absolute;
   left: 50%;
-  bottom: 16%;
+  top: 72px;
   transform: translate(-50%, 0);
+  max-width: calc(100% - 32px);
   font-family: var(--pixel);
   font-size: 16px;
-  line-height: 16px;
+  line-height: 24px;
+  text-align: center;
+  text-wrap: balance;
   color: var(--gold);
-  text-shadow: 2px 2px 0 var(--line), -2px 0 0 var(--line), 0 -2px 0 var(--line);
-  white-space: nowrap;
+  text-shadow: var(--outline);
+  width: max-content;
   opacity: 0;
 }
+@media (max-width: 900px) {
+  #room-toast {
+    top: 140px; /* no room beside the plate: under it */
+  }
+}
 #room-toast.show {
-  animation: toast 2.6s steps(12) forwards;
+  animation: toast 1.6s steps(12) forwards;
 }
 @keyframes toast {
-  0% { opacity: 0; transform: translate(-50%, 12px); }
+  0% { opacity: 0; transform: translate(-50%, -12px); }
   15% { opacity: 1; transform: translate(-50%, 0); }
   80% { opacity: 1; }
   100% { opacity: 0; }
@@ -278,16 +299,73 @@ kbd {
 #prompt span {
   margin-left: 6px;
 }
+#prompt.spent {
+  opacity: 0;
+}
 @keyframes bob {
   50% { translate: 0 -4px; }
 }
 
+/* What a finger can do, said once: a gold sign with an arrow towards the joystick, the board or the katana */
+#hint {
+  position: absolute;
+  padding: 5px 9px 6px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #2a1036;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--line);
+  animation: bob 1s steps(2) infinite;
+}
+#hint[hidden] {
+  display: none;
+}
+#hint::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 12px;
+  height: 8px;
+  margin-left: -6px;
+  background: linear-gradient(var(--gold) 0 0) top / 12px 3px, linear-gradient(var(--gold) 0 0) center / 8px 3px, linear-gradient(var(--gold) 0 0) bottom / 4px 3px;
+  background-repeat: no-repeat;
+}
+#hint[data-hint='walk'] {
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--stick) + 16px);
+}
+#hint[data-hint='strike'] {
+  right: calc(max(24px, env(safe-area-inset-right, 0px)) + var(--key) + 20px);
+  bottom: calc(max(40px, env(safe-area-inset-bottom, 0px) + 24px) + var(--key) / 2 - 15px);
+}
+#hint[data-hint='strike']::after {
+  left: 100%;
+  top: 50%;
+  margin: -4px 0 0 -2px;
+  rotate: -90deg;
+}
+/* the thing itself shows how */
+#hint[data-hint='walk']:not([hidden]) ~ #stick:not(.active) .stick-knob {
+  animation: nudge 1.6s steps(8) infinite;
+}
+#hint[data-hint='strike']:not([hidden]) ~ #btn-strike {
+  animation: beat 0.8s steps(4) infinite;
+}
+@keyframes nudge {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -24px; }
+}
+@keyframes beat {
+  50% { scale: 1.08; }
+}
+
 #btn-action {
   position: absolute;
-  right: 28px;
-  bottom: 56px;
-  width: 72px;
-  height: 72px;
+  width: var(--key);
+  height: var(--key);
   border: 0;
   background: var(--gold);
   color: var(--bg);
@@ -299,10 +377,8 @@ kbd {
 #btn-strike {
   display: none;
   position: absolute;
-  right: 28px;
-  bottom: 56px;
-  width: 72px;
-  height: 72px;
+  width: var(--key);
+  height: var(--key);
   padding: 0;
   border: 0;
   place-items: center;
@@ -559,7 +635,20 @@ html[data-input='touch'] #btn-strike {
   text-decoration: none;
 }
 /* ---------------- Panel ---------------- */
+/* One HTML, three skins: stone and gold (chest, menu, portal)... */
 #panel {
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%23150a2b' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23ffd257' d='M1 1h14v2H1zM1 1h2v14H1z'/%3E%3Cpath fill='%23b4622a' d='M1 13h14v2H1zM13 1h2v14h-2z'/%3E%3Cpath fill='%23ffeeb0' d='M1 1h14v1H1zM1 1h1v14H1z'/%3E%3Cpath fill='%23e2952b' d='M3 13h10v1H3zM13 3h1v10h-1z'/%3E%3Cpath fill='%23150a2b' d='M3 3h10v10H3zM0 0h6v6H0zM10 0h6v6h-6zM0 10h6v6H0zM10 10h6v6h-6z'/%3E%3Cpath fill='%23ffd257' d='M1 1h4v4H1zM11 1h4v4h-4zM1 11h4v4H1zM11 11h4v4h-4z'/%3E%3Cpath fill='%23ffeeb0' d='M1 1h4v1H1zM11 1h4v1h-4zM1 11h4v1H1zM11 11h4v1h-4zM1 1h1v4H1zM11 1h1v4h-1zM1 11h1v4H1zM11 11h1v4h-1z'/%3E%3Cpath fill='%23b4622a' d='M2 4h3v1H2zM12 4h3v1h-3zM2 14h3v1H2zM12 14h3v1h-3zM4 2h1v3H4zM14 2h1v3h-1zM4 12h1v3H4zM14 12h1v3h-1z'/%3E%3Cpath fill='%238f5cff' d='M2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2z'/%3E%3Cpath fill='%23d9c2ff' d='M2 2h1v1H2zM12 2h1v1h-1zM2 12h1v1H2zM12 12h1v1h-1z'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48' viewBox='0 0 32 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23241e33' d='M0 7h32v1H0zM0 15h32v1H0zM11 0h1v7h-1zM27 8h1v7h-1z'/%3E%3Cpath fill='%232c253d' d='M0 0h11v1H0zM12 0h20v1H12zM0 8h27v1H0zM28 8h4v1h-4z'/%3E%3C/svg%3E");
+  --panel: #292239;
+  --panel-2: #3b3251;
+  --cell: #17112a;
+  --edge: #796b9e;
+  --line: #120b20;
+  --up: #6f6294;
+  --down: #211a33;
+  --accent: var(--gold);
+  --title: color-mix(in srgb, var(--accent) 72%, #fff); /* some brands are too dark for a title */
+  --under: var(--line);
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -567,13 +656,48 @@ html[data-input='touch'] #btn-strike {
   place-items: center;
   background: rgba(10, 5, 28, 0.5);
   padding: 16px;
-  --accent: var(--gold);
+}
+/* ...paper in a wooden frame (notice board, books)... */
+#panel[data-skin='paper'] {
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%232a1710' d='M0 0h16v16H0z'/%3E%3Cpath fill='%238a5230' d='M1 1h14v14H1z'/%3E%3Cpath fill='%23b87a48' d='M1 1h14v1H1zM1 1h1v14H1zM5 11h6v1H5zM11 5h1v6h-1z'/%3E%3Cpath fill='%235e331b' d='M4 4h8v1H4zM4 4h1v8H4zM1 14h14v1H1zM14 1h1v14h-1z'/%3E%3Cpath fill='%232a1710' d='M5 5h6v1H5zM5 5h1v6H5zM5 10h6v1H5zM10 5h1v6h-1z'/%3E%3Cpath fill='%232a1710' d='M0 0h6v6H0zM10 0h6v6h-6zM0 10h6v6H0zM10 10h6v6h-6z'/%3E%3Cpath fill='%23d99a3c' d='M1 1h4v4H1zM11 1h4v4h-4zM1 11h4v4H1zM11 11h4v4h-4z'/%3E%3Cpath fill='%23ffdf94' d='M1 1h4v1H1zM11 1h4v1h-4zM1 11h4v1H1zM11 11h4v1h-4zM1 1h1v4H1zM11 1h1v4h-1zM1 11h1v4H1zM11 11h1v4h-1z'/%3E%3Cpath fill='%238f5a1e' d='M2 4h3v1H2zM12 4h3v1h-3zM2 14h3v1H2zM12 14h3v1h-3zM4 2h1v3H4zM14 2h1v3h-1zM4 12h1v3H4zM14 12h1v3h-1z'/%3E%3Cpath fill='%235e331b' d='M2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2z'/%3E%3Cpath fill='%23ffdf94' d='M2 2h1v1H2zM12 2h1v1h-1zM2 12h1v1H2zM12 12h1v1h-1z'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Cpath fill='%23f1e3c4' d='M3 5h3v1H3zM19 2h1v1h-1zM13 14h4v1h-4zM27 11h1v1h-1zM6 23h1v1H6zM22 20h3v1h-3zM30 27h1v1h-1z'/%3E%3Cpath fill='%23faf1dc' d='M10 9h2v1h-2zM24 6h1v1h-1zM2 17h1v1H2zM17 25h3v1h-3zM28 30h2v1h-2z'/%3E%3C/svg%3E");
+  --bg: #fff6de;
+  --panel: #f6ead0;
+  --panel-2: #ecd9b0;
+  --cell: #ecdcb8;
+  --edge: #c4a26a;
+  --line: #4a2a1a;
+  --ink: #33203f;
+  --muted: #6b4f63;
+  --up: #fff6de;
+  --down: #c9a76b;
+  --gold: #8a4f00; /* the ring of the focus too: the bright one is lost on paper */
+  --accent: #8a3418;
+  --title: #5a2413;
+  --under: #d8bd8a;
+}
+/* ...and the screen of the trading PC */
+#panel[data-skin='screen'] {
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath fill='%2302060a' d='M0 0h16v16H0z'/%3E%3Cpath fill='%232a3a47' d='M1 1h14v14H1z'/%3E%3Cpath fill='%2356707f' d='M1 1h14v1H1zM1 1h1v14H1z'/%3E%3Cpath fill='%23141f28' d='M1 14h14v1H1zM14 1h1v14h-1z'/%3E%3Cpath fill='%235ad1ff' d='M4 4h8v1H4zM4 4h1v8H4zM4 11h8v1H4zM11 4h1v8h-1z'/%3E%3Cpath fill='%2302060a' d='M5 5h6v6H5z'/%3E%3Cpath fill='%238fb0c0' d='M2 2h1v1H2zM13 2h1v1h-1zM2 13h1v1H2z'/%3E%3Cpath fill='%233ddc84' d='M13 13h1v1h-1z'/%3E%3C/svg%3E");
+  --grain: repeating-linear-gradient(rgba(90, 209, 255, 0.06) 0 2px, transparent 2px 4px);
+  --panel: #07121b;
+  --panel-2: #0f2734;
+  --cell: #04090f;
+  --edge: #2f6f86;
+  --line: #02060a;
+  --ink: #d9f4ff;
+  --muted: #8fb9c9;
+  --up: #2c6680;
+  --down: #06151e;
+  --accent: #5ad1ff;
 }
 #panel[hidden] {
   display: none;
 }
 .panel-box {
-  background: var(--panel);
+  color: var(--ink);
+  background: var(--panel) var(--grain);
+  image-rendering: pixelated;
   width: min(520px, 100%);
   max-height: min(84vh, 760px);
   display: flex;
@@ -589,27 +713,43 @@ html[data-input='touch'] #btn-strike {
 .panel-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 8px 14px 12px;
   background: linear-gradient(var(--line), var(--line)) bottom / 100% 4px no-repeat, var(--panel-2);
-  background-color: color-mix(in srgb, var(--accent) 14%, var(--panel-2));
+}
+#panel-icon .px-ico {
+  width: 36px;
+  height: 36px;
 }
 .panel-head h2 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font-family: var(--pixel);
   font-size: 16px;
-  line-height: 16px;
-  color: var(--accent);
-  color: color-mix(in srgb, var(--accent) 72%, #fff); /* some brands are too dark for a title */
-  text-shadow: 2px 2px 0 var(--line);
+  line-height: 20px;
+  color: var(--title);
+  text-shadow: 2px 2px 0 var(--under);
 }
 #panel-close {
-  background: none;
-  border: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   color: var(--ink);
-  font-size: 16px;
-  line-height: 16px;
-  padding: 4px 6px;
+}
+/* a finger has 44px */
+#panel-close::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+#panel-close svg {
+  width: 14px;
+  height: 14px;
 }
 #panel-close:focus-visible {
   color: var(--accent);
@@ -633,7 +773,7 @@ html[data-input='touch'] #btn-strike {
   margin: 18px 0 8px;
 }
 .lead {
-  font-size: 22px;
+  font-size: 19px;
 }
 .muted {
   color: var(--muted);
@@ -643,20 +783,49 @@ html[data-input='touch'] #btn-strike {
   font-size: 16px;
   line-height: 24px;
 }
-.rooms {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 16px;
+/* the three rooms of the notice board: side by side where there is room */
+@media (min-width: 560px) {
+  .rooms {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .menu.rooms button {
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 6px;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .rooms .px-ico {
+    width: 36px;
+    height: 36px;
+  }
 }
-.rooms li {
-  padding: 4px 0;
+/* the line that leads to the secret garden: gold leaf */
+#panel-body .rumour {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 8px 12px;
+  font-weight: 600;
+  text-wrap: balance;
+  color: #33203f;
+  background: #ffd257;
+  box-shadow: inset 0 3px 0 #ffeeb0, inset 0 -3px 0 #dd952f;
 }
 .controls {
   background: var(--cell);
-  padding: 10px 12px;
-  display: grid;
-  gap: 8px;
+  padding: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   border: 2px solid var(--edge);
+}
+html[data-input='touch'] .controls div {
+  width: 100%;
+  padding-left: 14px; /* the second line starts under the first, not under its arrow */
+  text-indent: -14px;
+  text-wrap: pretty;
 }
 
 .bio-head {
@@ -702,8 +871,24 @@ html[data-input='touch'] #btn-strike {
   font-weight: normal;
   color: var(--ink);
 }
-.period {
-  margin-bottom: 10px;
+/* the number that matters: all that has been paid out */
+.sum {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.sum .px-ico {
+  width: 48px;
+  height: 48px;
+}
+.sum b {
+  display: block;
+  margin-top: 4px;
+  font: 400 32px/36px var(--pixel);
+  overflow-wrap: anywhere;
+  color: var(--gold);
+  text-shadow: 3px 3px 0 var(--line);
 }
 .stats {
   display: grid;
@@ -722,51 +907,76 @@ html[data-input='touch'] #btn-strike {
 .stat.bad b {
   color: var(--red);
 }
+/* the curve is drawn from left to right; its highest value, first and last date are written on it */
+.curve {
+  margin: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.drawn {
+  position: relative;
+  background: #0b0f14;
+  border: 2px solid var(--edge);
+}
 canvas.equity {
+  animation: draw 0.7s steps(48) backwards;
+  display: block;
   width: 100%;
   aspect-ratio: 300 / 110;
   image-rendering: pixelated;
-  border: 2px solid var(--edge);
-  display: block;
-  margin-bottom: 4px;
 }
-.payouts {
-  display: grid;
-  gap: 6px;
+.drawn b {
+  position: absolute;
+  top: 2px;
+  left: calc(var(--at) * 1%);
+  animation: draw 0.2s steps(6) calc(var(--at) * 7ms) backwards; /* when the line gets there */
+  padding: 0 8px;
+  font-weight: 600;
+  color: #ffe9a8;
+  text-shadow: 1px 1px 0 #0b0f14, -1px -1px 0 #0b0f14, 1px -1px 0 #0b0f14, -1px 1px 0 #0b0f14;
 }
-/* one row: pixel coin, month, firm, amount. The firm name wraps; month and amount never do. */
-.payouts > div {
-  display: grid;
-  grid-template-columns: 24px 82px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  background: var(--cell);
+.drawn .before {
+  transform: translateX(-100%);
 }
-.p-date {
+@keyframes draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.curve figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
   color: var(--muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
-.p-firm {
-  min-width: 0;
+#panel-body h4 {
+  margin: 10px 0 4px;
+  font: 600 17px/1.25 var(--body);
   overflow-wrap: anywhere;
 }
-.p-amt {
-  color: var(--green);
-  font-weight: normal;
-  white-space: nowrap;
+.payouts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--cell);
+}
+/* one line: the month and the amount */
+.payouts li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 10px;
   font-variant-numeric: tabular-nums;
 }
-.payouts > .total {
-  background: #10202a;
-  box-shadow: inset 0 2px 0 var(--edge);
+.payouts li + li {
+  border-top: 2px solid var(--panel);
 }
-@media (max-width: 640px) {
-  .payouts > div {
-    grid-template-columns: 24px 70px minmax(0, 1fr) auto;
-    gap: 8px;
-  }
+.payouts span {
+  flex: 1;
+  color: var(--muted);
+}
+.payouts b {
+  font-weight: 600;
+  color: var(--green);
 }
 .disclaimer {
   margin-top: 16px !important;
@@ -841,34 +1051,80 @@ canvas.equity {
 }
 .menu {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-bottom: 12px;
 }
 .menu button {
   color: var(--ink);
-  padding: 12px 10px;
-  font-family: var(--body);
-  font-size: 18px;
-  font-weight: 600;
+  padding: 10px;
+  font: 600 18px/1.15 var(--body);
   text-align: left;
   display: flex;
   align-items: center;
   gap: 10px;
 }
-@media (max-width: 340px) {
-  .menu button {
-    gap: 6px;
-    padding-inline: 6px;
-  }
+#panel-body .menu p {
+  margin: 0;
 }
-/* the last one of an odd number takes the whole row */
-.menu button:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
+.menu small {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
 }
 .menu button:focus-visible {
   border-color: var(--gold);
-  color: var(--gold);
+}
+/* the map: every room is a key, in its place and in its colour */
+.map {
+  position: relative;
+}
+.map > * {
+  position: absolute;
+}
+.map i {
+  background: var(--edge);
+}
+.menu .map button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 4px;
+  font-size: 16px;
+  line-height: 1.05;
+  text-align: center;
+  background: color-mix(in srgb, var(--c) 38%, var(--cell));
+}
+.map small {
+  font-size: 14px;
+  color: inherit;
+}
+/* not visited yet: only its outline */
+.menu .map .new {
+  background: var(--cell);
+  border: 2px dashed var(--edge);
+  box-shadow: none;
+}
+/* the visitor is here */
+.map [aria-current]::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 12px;
+  height: 14px;
+  background-repeat: no-repeat;
+}
+/* one quiet word under the others: it is for the owner only */
+.menu .quiet {
+  justify-content: center;
+  padding: 4px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 
 /* ---------------- Privacy, terms, cookies, contacts ---------------- */
@@ -931,13 +1187,12 @@ canvas.equity {
   #minimap { width: 123px; height: 81px; }
   .stat b { font-size: 19px; }
   .facts { grid-template-columns: 1fr; }
-  #room-toast { font-size: 8px; line-height: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   /* the room name still fades in and out, it just does not slide */
-  #room-toast.show { animation: toast-fade 2.6s steps(12) forwards !important; }
+  #room-toast.show { animation: toast-fade 1.6s steps(12) forwards !important; }
 }
 @keyframes toast-fade {
   0% { opacity: 0; }
@@ -962,10 +1217,12 @@ canvas.equity {
   font-family: var(--body);
   font-weight: 600;
   font-size: 17px;
-  letter-spacing: 1px;
+  line-height: 1.2;
+  padding: 2px 8px 3px;
   white-space: nowrap;
-  text-shadow: 2px 0 0 var(--line), -2px 0 0 var(--line), 0 2px 0 var(--line), 0 -2px 0 var(--line), 2px 2px 0 var(--line);
+  background: var(--plate);
   opacity: 0;
+  transition: opacity 0.15s;
 }
 
 /* Language switch */
@@ -1047,17 +1304,6 @@ canvas.equity {
 }
 
 /* Anecdote panel */
-.fact {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-}
-.fact-ico {
-  flex: none;
-  padding: 8px;
-  background: var(--cell);
-  border: 2px solid var(--edge);
-}
 .fact p {
   margin: 0 !important;
   font-size: 19px;
@@ -1096,33 +1342,6 @@ canvas.equity {
   display: none;
 }
 
-/* Small admin lock, bottom right */
-#btn-admin {
-  position: absolute;
-  right: max(12px, env(safe-area-inset-right, 0px));
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  width: 24px;
-  height: 24px;
-  border: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  background: var(--panel);
-  box-shadow: 0 0 0 2px var(--edge), 0 0 0 4px var(--line);
-  opacity: 0.55;
-  pointer-events: auto;
-}
-#btn-admin:focus-visible {
-  opacity: 1;
-}
-.lock {
-  display: block;
-  width: 10px;
-  height: 12px;
-  image-rendering: pixelated;
-  background: no-repeat center / contain;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23f5c542' d='M1 0h3v1h-3z M0 1h1v2h-1z M4 1h1v2h-1z M0 3h5v3h-5z'/%3E%3Cpath fill='%230b0814' d='M2 4h1v1h-1z'/%3E%3C/svg%3E");
-}
 .admin-login label {
   display: block;
   color: var(--muted);
@@ -1235,25 +1454,27 @@ html[data-input='touch'] #lang button {
 html[data-input='touch'] #btn-action,
 html[data-input='touch'] #btn-strike {
   right: max(24px, env(safe-area-inset-right, 0px));
-  bottom: max(64px, calc(env(safe-area-inset-bottom, 0px) + 48px));
+  bottom: max(40px, calc(env(safe-area-inset-bottom, 0px) + 24px));
 }
 html[data-input='touch'] #btn-action {
   margin-bottom: var(--above, 92px); /* over the katana */
 }
-html[data-input='touch'] #btn-admin {
-  width: 30px;
-  height: 30px;
-}
+/* the yellow A says it already: a small sign, but a finger has its 44px */
 html[data-input='touch'] #prompt {
-  padding: 10px 14px;
+  padding: 5px 9px;
+  font-size: 15px;
+  box-shadow: 0 0 0 2px var(--edge), 0 0 0 4px var(--line);
 }
-html[data-input='touch'] #panel-close {
-  min-width: 40px;
-  min-height: 40px;
-  margin: -8px -8px -8px 0;
+html[data-input='touch'] #prompt::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
 }
 html[data-input='touch'] .menu button {
   min-height: 56px;
+}
+html[data-input='touch'] .menu .quiet {
+  min-height: 44px;
 }
 html[data-input='touch'] .btn-row,
 html[data-input='touch'] .btn {
@@ -1281,6 +1502,7 @@ html[data-input='touch'] #game {
 /* --- phone --- */
 html[data-device='phone'] {
   --stick: 116px;
+  --key: 68px;
 }
 /* In the game: one row of small keys, flag, sounds, music, menu, with the map under it. A finger can press 44px around each. */
 html[data-device='phone'] :is(#lang, .hud-buttons) button {
@@ -1342,9 +1564,14 @@ html[data-device='phone'] #btn-menu::before {
   height: 12px;
   background: linear-gradient(var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 7px, transparent 7px 10px, var(--ink) 10px);
 }
+/* the trade is on the first screen and in "About me": here there is only room for name and room, beside the row of keys */
 html[data-device='phone'] #hud-tag {
-  font-size: 14px;
-  margin-top: 14px; /* under the row of keys, so it can be as long as the map allows */
+  display: none;
+}
+html[data-device='phone'] .hud-id {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  padding: 8px 10px;
 }
 html[data-device='phone'] .hud-room {
   font-size: 16px;
@@ -1358,34 +1585,35 @@ html[data-device='phone'] #minimap {
 html[data-device='phone'] .wlabel {
   font-size: 14px;
 }
-html[data-device='phone'] #prompt {
-  font-size: 16px;
-}
-html[data-device='phone'] #room-toast {
-  font-size: 16px;
-  line-height: 16px;
-}
-html[data-device='phone'] :is(#btn-action, #btn-strike) {
-  width: 68px;
-  height: 68px;
-}
 html[data-device='phone'] .stat b {
-  font-size: 19px;
+  font-size: clamp(16px, 5.2vw, 19px);
+}
+@media (max-width: 389px) {
+  .sum b {
+    font-size: 24px; /* six figures beside the coin, on one line */
+    line-height: 28px;
+  }
+  .stat {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 340px) {
+  .menu .map button {
+    gap: 2px;
+    font-size: 13px;
+  }
+  .map .px-ico {
+    width: 18px;
+    height: 18px;
+  }
 }
 html[data-device='phone'] .facts {
   grid-template-columns: 1fr;
 }
 
-/* phone held upright: toast above the joystick, panels as bottom sheets */
+/* phone held upright: the name of the room under the map, panels as bottom sheets */
 html[data-device='phone'][data-orient='portrait'] #room-toast {
-  left: calc(50% - 48px); /* the column of the A button (96px) stays free */
-  width: max-content;
-  max-width: calc(100% - 112px);
-  line-height: 24px;
-  white-space: normal;
-  text-align: center;
-  text-wrap: balance;
-  bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--stick) + 28px);
+  top: calc(max(16px, env(safe-area-inset-top, 0px)) + 124px);
 }
 html[data-device='phone'][data-orient='portrait'] #panel {
   place-items: end stretch;
@@ -1397,20 +1625,20 @@ html[data-device='phone'][data-orient='portrait'] .panel-box.wide {
   width: 100%;
   max-height: 88dvh;
   animation: sheet 0.22s steps(4);
-  border-width: 18px 0 0; /* only the upper side of the frame */
+  border-width: 18px 0 0; /* only the upper side of the frame, with its two corners */
+  border-image-width: 18px 18px 0;
   box-shadow: none;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 html[data-device='phone'][data-orient='portrait'] .panel-head {
   position: relative;
-  padding-top: 22px;
+  padding-top: 18px;
   touch-action: none;
 }
 html[data-device='phone'][data-orient='portrait'] .panel-head::before {
   /* grab handle: drag down to close */
   content: '';
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 50%;
   width: 40px;
   height: 4px;
@@ -1418,7 +1646,8 @@ html[data-device='phone'][data-orient='portrait'] .panel-head::before {
   background: var(--edge);
 }
 html[data-device='phone'][data-orient='portrait'] #panel-body {
-  padding: 14px 16px 22px;
+  padding: 14px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  background: var(--panel) var(--grain); /* over the two sides of the frame */
 }
 @keyframes sheet {
   from { transform: translateY(40%); opacity: 0; }
@@ -1427,21 +1656,10 @@ html[data-device='phone'][data-orient='portrait'] #panel-body {
 /* phone held sideways: very little height, so everything gets compact */
 html[data-device='phone'][data-orient='landscape'] {
   --stick: 100px;
-}
-html[data-device='phone'][data-orient='landscape'] #hud-tag {
-  display: none;
-}
-html[data-device='phone'][data-orient='landscape'] .hud-room {
-  margin-top: 8px;
+  --key: 60px;
 }
 html[data-device='phone'][data-orient='landscape'] #room-toast {
   top: max(20px, env(safe-area-inset-top, 0px));
-  bottom: auto;
-}
-html[data-device='phone'][data-orient='landscape'] :is(#btn-action, #btn-strike) {
-  width: 60px;
-  height: 60px;
-  bottom: max(56px, calc(env(safe-area-inset-bottom, 0px) + 44px));
 }
 html[data-device='phone'][data-orient='landscape'] #btn-action {
   margin: 0 80px 0 0; /* beside it: there is no height */
@@ -1463,6 +1681,19 @@ html[data-device='phone'][data-orient='landscape'] .panel-head {
 html[data-device='phone'][data-orient='landscape'] #panel-body {
   padding: 10px 16px 14px;
 }
+/* the whole map in sight, and the other lines beside it */
+html[data-device='phone'][data-orient='landscape'] .panel-box:has(.map) {
+  width: min(640px, 100%);
+}
+html[data-device='phone'][data-orient='landscape'] .menu:has(.map) {
+  grid-template: 1fr auto auto / auto minmax(0, 1fr);
+  column-gap: 16px;
+}
+html[data-device='phone'][data-orient='landscape'] .map {
+  grid-area: 1 / 1 / 4;
+  height: max(180px, calc(100dvh - 142px));
+}
+
 /* the question takes the place of the hint */
 html[data-device='phone'][data-orient='landscape'] #intro {
   padding-top: max(8px, env(safe-area-inset-top, 0px));
@@ -1497,6 +1728,7 @@ html[data-device='phone'][data-orient='landscape'] #legal a {
 /* --- tablet: roomy, bigger targets, centred panels --- */
 html[data-device='tablet'] {
   --stick: 148px;
+  --key: 84px;
 }
 html[data-device='tablet'] body {
   font-size: 19px;
@@ -1511,9 +1743,7 @@ html[data-input='touch'][data-device='tablet'] .hud-buttons button {
   padding: 0 12px;
   font-size: 19px;
 }
-html[data-device='tablet'] :is(#btn-action, #btn-strike) {
-  width: 84px;
-  height: 84px;
+html[data-device='tablet'] #btn-action {
   font-size: 24px;
 }
 html[data-device='tablet'] #btn-action {
@@ -1522,15 +1752,15 @@ html[data-device='tablet'] #btn-action {
 html[data-device='tablet'] .wlabel {
   font-size: 18px;
 }
+html[data-device='tablet'] :is(#prompt, #hint) {
+  font-size: 17px;
+}
 html[data-device='tablet'] .panel-box {
   width: min(580px, 100%);
   max-height: min(84dvh, 860px);
 }
 html[data-device='tablet'] .panel-box.wide {
   width: min(720px, 100%);
-}
-html[data-device='tablet'][data-orient='portrait'] #room-toast {
-  bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--stick) + 32px);
 }
 
 
@@ -1581,9 +1811,6 @@ html[data-device='phone'] #panel {
   }
   .btn-row:hover {
     border-color: var(--accent);
-  }
-  #btn-admin:hover {
-    opacity: 1;
   }
   #prompt:hover {
     background: var(--panel-2);
@@ -1662,7 +1889,6 @@ a,
 #lang button:active,
 #btn-action:active,
 #btn-strike:active,
-#btn-admin:active,
 #panel-close:active,
 .menu button:active,
 .btn-row:active,
@@ -1690,10 +1916,6 @@ a,
   image-rendering: pixelated;
   flex: none;
 }
-.fact-ico .px-ico {
-  width: 36px;
-  height: 36px;
-}
 
 /* =====================================================================
    Worst-case content (long names, links, handles): wrap or truncate, never overflow
@@ -1703,10 +1925,7 @@ a,
   max-width: calc(100vw - 230px);
 }
 html[data-device='phone'] .hud-id {
-  max-width: calc(100vw - 130px);
-}
-html[data-device='phone'] #hud-name {
-  max-width: calc(100vw - 206px);
+  max-width: calc(100vw - 196px); /* the row of keys */
 }
 html[data-device='tablet'] .hud-id {
   max-width: calc(100vw - 260px);
@@ -1743,33 +1962,4 @@ html[data-device='phone'] .facts {
 .social-one .btn {
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-/* small screens: payout rows go on two lines (month + amount, then the firm), so a long firm
-   name gets the full width instead of a sliver between the columns */
-@media (max-width: 480px) {
-  .payouts > div {
-    grid-template-columns: 24px minmax(0, 1fr) auto;
-    grid-template-areas: 'ico date amt' 'ico firm firm';
-    row-gap: 2px;
-  }
-  .payouts > div > .px-ico {
-    grid-area: ico;
-    align-self: start;
-    margin-top: 2px;
-  }
-  .p-date {
-    grid-area: date;
-  }
-  .p-amt {
-    grid-area: amt;
-  }
-  .p-firm {
-    grid-area: firm;
-  }
-  .payouts > .total {
-    grid-template-areas: 'ico firm amt';
-  }
-  .payouts > .total .p-date {
-    display: none;
-  }
 }

@@ -76,6 +76,24 @@ const ICONS = {
       '............',
     ],
   },
+  // map with a way on it: the menu
+  map: {
+    pal: { k: K, p: '#efe0bc', s: '#c9a46a', d: '#8a4a2a', r: '#e0263a', g: '#2e8b57' },
+    rows: [
+      '............',
+      'kkkkkkkkkkkk',
+      'kpppspppsppk',
+      'kprrspppsppk',
+      'kprrspppsggk',
+      'kpppdpppsppk',
+      'kpppsdppsppk',
+      'kpppspddsppk',
+      'kggpspppdppk',
+      'kpppspppsppk',
+      'kkkkkkkkkkkk',
+      '............',
+    ],
+  },
   // shield: privacy, terms, cookies, contacts
   shield: {
     pal: { k: K, s: '#9aa4c8', b: '#3a6fd8', w: '#efe6ff' },
@@ -157,9 +175,9 @@ const ICONS = {
       '..kkooookk..',
       '.koyyyyyyok.',
       '.koyYYyyyok.',
-      'koyYyyoyyyok',
-      'koyYyoooyyok',
-      'koyyyyoyyyok',
+      'koyYyooyyyok',
+      'koyYyooyyyok',
+      'koyyyooyyyok',
       '.koyyyyyyok.',
       '..kkooookk..',
       '....kkkk....',
@@ -223,6 +241,16 @@ const ICONS = {
 };
 
 export const ICON_NAMES = Object.keys(ICONS);
+
+// The same things as 8x8 stamps of one colour, for the small map: there a room is 20 of these pixels wide.
+export const STAMPS = {
+  scroll: ['########', '#......#', '#.####.#', '#......#', '#.###..#', '########', '.#....#.', '.#....#.'],
+  chest: ['.######.', '########', '........', '###..###', '###..###', '########', '########', '........'],
+  book: ['.###.##.', '###.####', '#.#.#..#', '###.####', '#.#.#..#', '###.####', '###.####', '...#....'],
+  portal: ['..####..', '.######.', '###..###', '##....##', '##....##', '###..###', '.######.', '..####..'],
+  cherry: ['..####..', '.######.', '########', '##.#####', '.####.#.', '...##...', '...##...', '..####..'],
+  unknown: ['..####..', '.##..##.', '.....##.', '....##..', '...##...', '........', '...##...', '........'],
+};
 
 const cache = new Map();
 

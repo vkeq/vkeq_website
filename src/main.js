@@ -9,6 +9,7 @@ import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
 import { createPlayer } from './player.js';
 import { iconHTML } from './icons.js';
+import { createHints } from './hud.js';
 import { buildShrine } from './rooms/shrine.js';
 import { createBursts } from './burst.js';
 import { createAction } from './action.js';
@@ -29,6 +30,7 @@ const RUN_SPEED = 5.6;
 const ENTER = 1.6; // seconds from the first screen to the game
 const LUNGE = 1.6; // tiles a second, until the blade passes: a small step into each stroke
 const LABEL_FAR = 7.5; // tiles: farther than this a label is not shown
+const LEAN = 0.15; // how much closer the camera comes while something opens
 const PORTAL_POS = { x: 33.5, z: 15.5 };
 // which sound a category of anecdotes makes when you ask for "another one"
 const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shelf', trading: 'pc' };
@@ -122,15 +124,36 @@ async function boot() {
   const pos = new THREE.Vector3(SPAWN.x, 0, SPAWN.z);
   player.root.position.copy(pos);
 
+  // First the gesture, the sound and the lid that lifts, then the panel. One at most is on its way: { it, at, open, drop }.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let coming = null;
+  const after = (ms, show) => (...args) => {
+    if (calm.matches) return show(...args);
+    coming = { at: performance.now() + ms, open: () => show(...args), drop: args[0] };
+  };
+  function openNow() {
+    const { open } = coming;
+    coming = null;
+    open();
+  }
+  /** Whoever walks away wants no panel. The chest hears it as if its panel had been closed. */
+  function letGo() {
+    if (typeof coming?.drop === 'function') coming.drop();
+    coming = null;
+  }
+
   const verse = createDeck();
   const actions = {
-    welcome: UI.showWelcome,
-    bio: UI.showBio,
-    performance: UI.showPerformance,
-    social: UI.showSocial,
-    allSocials: UI.showAllSocials,
+    welcome() {
+      hints.done('board');
+      UI.showWelcome(goTo);
+    },
+    bio: after(250, UI.showBio),
+    performance: after(650, UI.showPerformance),
+    social: after(250, UI.showSocial),
+    allSocials: after(250, UI.showAllSocials),
     fact: (cat) => UI.showFact(cat, () => sfx[FACT_SOUND[cat]]?.()),
-    verse: () => UI.showVerse(verse(), verse),
+    verse: after(250, () => UI.showVerse(verse(), verse)),
     // the golden katana: taken, or put back
     gild(on) {
       action.gild(on);
@@ -142,7 +165,6 @@ async function boot() {
   const items = props.items;
   const bursts = createBursts(scene);
   const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const action = createAction({
     scene, kit, grid, cut, player, hero: pos, props, shrine, bursts, calm,
     changed: () => engine.recast(scene),
@@ -204,11 +226,10 @@ async function boot() {
   labelTexts();
   onLangChange(labelTexts);
   const lv = new THREE.Vector3();
-  let taken = []; // where buttons and minimap are: no label goes there
+  let taken = []; // where buttons and minimap are: no label and no prompt goes there
   function updateLabels() {
     labelLayer.hidden = !started || photo.hideUI;
     if (!started) return;
-    if (frames % 20 === 0) taken = UI.hudBoxes();
     const room = grid.roomAt(Math.round(pos.x), Math.round(pos.z)) ?? inside;
     if (room !== inside) {
       inside = room;
@@ -221,16 +242,19 @@ async function boot() {
       o.getWorldPosition(lv);
       const dist = Math.hypot(lv.x - pos.x, lv.z - pos.z);
       lv.project(camera);
-      let a = THREE.MathUtils.clamp((LABEL_FAR - dist) / 1.5, 0, 1);
+      let shown = lv.z < 1 && dist < LABEL_FAR;
       // the "press E" prompt replaces the label of the object you are standing at
-      if (nearest && !UI.isPanelOpen() && Math.hypot(o.position.x - nearest.x, o.position.z - nearest.z) < 1.3) a = 0;
-      const [x, y] = [Math.round((lv.x * 0.5 + 0.5) * window.innerWidth), Math.round((-lv.y * 0.5 + 0.5) * window.innerHeight)];
+      if (nearest && !UI.isPanelOpen() && Math.hypot(o.position.x - nearest.x, o.position.z - nearest.z) < 1.3) shown = false;
       const [w, h] = labelSizes[i];
-      if (taken.some((b) => x + w > b.left - 8 && x - w < b.right + 8 && y + h > b.top - 8 && y - h < b.bottom + 8)) a = 0;
-      // only touch the DOM when something actually changed
-      const op = lv.z > 1 || a <= 0 ? '0' : String(Math.round(a * 20) / 20);
+      const y = Math.round((-lv.y * 0.5 + 0.5) * window.innerHeight);
+      const there = (lv.x * 0.5 + 0.5) * window.innerWidth;
+      const x = Math.round(THREE.MathUtils.clamp(there, w + 8, window.innerWidth - w - 8)); // whole at the edge of the screen
+      if (Math.abs(there - x) > w || taken.some((b) => x + w > b.left - 8 && x - w < b.right + 8 && y + h > b.top - 8 && y - h < b.bottom + 8)) shown = false;
+      // A sign that is there can be read: it comes and goes (style.css), but does not get paler with the distance.
+      // Only touch the DOM when something actually changed.
+      const op = shown ? '1' : '0';
       if (el.style.opacity !== op) el.style.opacity = op;
-      if (op === '0') return;
+      if (!shown) return;
       // signs: the arrow says where the passage is on the screen now
       const { label } = o.userData;
       if (label.arrow) {
@@ -312,9 +336,12 @@ async function boot() {
     initAudio();
     stopPath();
     action.swing(at);
+    hints.done('strike');
   }
   function interact(it) {
     if (it.breaks) return swing(it);
+    if (coming?.it === it) return openNow(); // a second press is for who is in a hurry
+    letGo();
     initAudio();
     haptic(12);
     keys.clear();
@@ -325,6 +352,7 @@ async function boot() {
     player.play('use', 1.4);
     playItemSound(it);
     it.action();
+    if (coming) coming.it = it;
   }
   function arrive() {
     const it = pendingItem;
@@ -359,6 +387,7 @@ async function boot() {
       UI.showMenu(goTo, shrine.open);
       return;
     }
+    if (k === 'escape') return letGo();
     keys.add(k);
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) stopPath();
   });
@@ -421,17 +450,14 @@ async function boot() {
   const btnAction = $('#btn-action');
   btnAction.addEventListener('click', () => nearest && interact(nearest));
   // the floating "press E" prompt is a button too (handy on touch screens)
-  $('#prompt').addEventListener('click', () => nearest && !UI.isPanelOpen() && interact(nearest));
+  const prompt = $('#prompt');
+  prompt.addEventListener('click', () => nearest && !UI.isPanelOpen() && interact(nearest));
   // the stroke answers when the finger comes down, not when it leaves
   $('#btn-strike').addEventListener('pointerdown', () => !UI.isPanelOpen() && swing());
   $('#btn-strike').addEventListener('click', (e) => !e.detail && swing()); // chosen with a key or a screen reader
   $('#btn-menu').addEventListener('click', () => {
     sfx.ui();
     UI.showMenu(goTo, shrine.open);
-  });
-  $('#btn-admin').addEventListener('click', () => {
-    sfx.ui();
-    UI.showAdminLogin();
   });
   const btnMusic = $('#btn-music');
   const btnSfx = $('#btn-sfx');
@@ -457,13 +483,13 @@ async function boot() {
     $('#hud').hidden = false;
     UI.roomToast('entrance');
     minimap.revealRoom('entrance');
-    // open the notice board right away so visitors learn how to play
-    setTimeout(() => {
-      if (!UI.isPanelOpen()) {
+    // the notice board opens by itself where there is room for it; fingers get the hints, one at a time
+    if (!device.touch)
+      setTimeout(() => {
+        if (UI.isPanelOpen() || coming) return;
         sfx.board();
-        UI.showWelcome();
-      }
-    }, calm.matches ? 300 : ENTER * 1000 + 200);
+        actions.welcome();
+      }, calm.matches ? 300 : ENTER * 1000 + 200);
     player.face(-Math.sin(view.view.yaw), -Math.cos(view.view.yaw)); // from the visitor to the dungeon
   }
   $('#start').addEventListener('click', (e) => {
@@ -479,11 +505,20 @@ async function boot() {
   const camTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   let entering = 0; // 0 = the view of the intro, 1 = the one of the game
+  let lean = 0; // 1 = as close as it comes to what is opening
+  const hints = createHints();
+  const board = items.find((it) => it.id === 'welcome');
   let shown = { x: pos.x, z: pos.z }; // where the hero is drawn
   let frames = 0;
   const timer = new THREE.Timer();
   let stepAcc = 0;
   let stuckFrames = 0;
+
+  /** Where a point of the dungeon is on the screen. `tmp.z` over 1: behind the camera. */
+  function onScreen(x, y, z) {
+    tmp.set(x, y, z).project(camera);
+    return { x: (tmp.x * 0.5 + 0.5) * window.innerWidth, y: (-tmp.y * 0.5 + 0.5) * window.innerHeight };
+  }
 
   function surfaceAt(x, z) {
     const cx = Math.round(x);
@@ -579,6 +614,10 @@ async function boot() {
     }
     minimap.reveal(Math.round(pos.x), Math.round(pos.z), 4);
 
+    // ---- the panel on its way ----
+    if (coming && (speed || striking || UI.isPanelOpen())) letGo();
+    else if (coming && performance.now() >= coming.at) openNow();
+
     // ---- nearest interactable + prompt ----
     let best = null;
     let bestD = Infinity;
@@ -603,7 +642,8 @@ async function boot() {
       v = enter({ ...title, yaw: title.yaw + sway }, v, entering * entering * (3 - 2 * entering));
       if (!started) player.facing = title.yaw + 0.25;
     }
-    const { eye, target, distance } = place(v, shown.x, shown.z, farther);
+    lean += ((coming || (lean > 0.5 && UI.isPanelOpen()) ? 1 : 0) - lean) * (1 - Math.exp(-real * 6));
+    const { eye, target, distance } = place({ ...v, zoom: v.zoom * (1 - LEAN * lean) }, shown.x, shown.z, farther);
     const pixel = (2 * (distance - 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight; // its size where the hero is
     // While he walks the hero moves by whole pixels, and the camera with him: what is near him does not shimmer.
     if (speed || Math.hypot(shown.x - pos.x, shown.z - pos.z) > 0.2) {
@@ -626,16 +666,28 @@ async function boot() {
     lantern.position.set(shown.x + tmp.x, 2.6, shown.z + tmp.z);
     cut.update(real, pos, camera.position, calm.matches || !!photo.camera || !frames);
 
-    // prompt is placed after the camera moved, so it never lags one frame behind
-    if (started && nearest && !UI.isPanelOpen()) {
-      tmp.set(nearest.x, 2.1, nearest.z).project(camera);
+    // prompt and hints are placed after the camera moved, so they never lag one frame behind
+    if (started && frames % 20 === 0) taken = UI.hudBoxes();
+    const playing = started && !UI.isPanelOpen();
+    if (playing && nearest) {
       const text = typeof nearest.prompt === 'function' ? nearest.prompt() : nearest.prompt;
-      UI.setPrompt(text, { x: (tmp.x * 0.5 + 0.5) * window.innerWidth, y: (-tmp.y * 0.5 + 0.5) * window.innerHeight }, device.touch);
+      UI.setPrompt(text, onScreen(nearest.x, 2.1, nearest.z), device.touch, taken);
+      prompt.classList.toggle('spent', !!coming); // out of sight, but a second press still finds it
       btnAction.hidden = !device.touch;
     } else {
       UI.setPrompt(null);
       btnAction.hidden = true;
     }
+    if (playing && device.touch && entering === 1 && !coming) {
+      if (Math.hypot(pos.x - SPAWN.x, pos.z - SPAWN.z) > 1) hints.done('walk');
+      const over = onScreen(board.x, 2.7, board.z);
+      const hint = hints.update(real, {
+        walk: true,
+        board: currentRoom === 'entrance' && tmp.z < 1, // not behind the visitor
+        strike: action.things.some((o) => !o.gone && Math.hypot(o.x - pos.x, o.z - pos.z) < 2.2),
+      });
+      UI.setHint(hint, hint === 'board' && over, taken);
+    } else UI.setHint(null);
 
     if (marker.visible) {
       marker.userData.t += dt;

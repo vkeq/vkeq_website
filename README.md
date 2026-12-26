@@ -57,13 +57,15 @@ each one a gateway to the keeper's world beyond the dungeon.
 | Look around | Drag with the mouse, or <kbd>Q</kbd> <kbd>R</kbd>; the wheel zooms | Drag with a finger anywhere else; two fingers zoom |
 | Interact | Walk up to an object and press <kbd>E</kbd>, or click it or its prompt | Tap the object, its prompt or the **A** button |
 | Strike with the katana | <kbd>Space</kbd>, or click a barrel, a crate or a vase | The katana button, or tap a barrel, a crate or a vase |
-| Jump to a room | **Menu** (or <kbd>M</kbd>) | **Menu** |
-| Close a panel | <kbd>Esc</kbd> or ✕ | ✕ |
+| Go to a room | **Menu** (or <kbd>M</kbd>), then the room on the map | **Menu**, then the room on the map |
+| Close a panel | <kbd>Esc</kbd> or ✕ | ✕, or pull the panel down |
 
-- **The notice board** opens as soon as you enter and explains everything.
+- **The notice board** explains everything. On a computer it opens as soon as you enter; on a phone or a tablet three small hints
+  show how to walk, read and strike, and the board waits on its wall.
 - **Turn the view** as you like: walls and pillars that would hide you sink into the ground.
 - **Break things**: coins jump out, and barrels, crates and vases are back when you return. The animals are safe, they run away.
-- **The minimap** (top right) fills in as you explore. Your own pixel face shows where you are, and a beam where you are looking.
+- **The minimap** (top right) fills in as you explore: a dotted room with a question mark is still to be found. Your own pixel face
+  (an arrow on a phone) shows where you are, and a beam where you are looking.
 - **Glowing objects** open panels: the book (about me), the chest (performance), the portal and altars (socials).
   The big barrels, the stacked crates, the gold, the shelves and the PC tell a different market anecdote every time.
 - **Pixel flags** (top right) switch between English and Italian. Two small buttons toggle music and sound effects.

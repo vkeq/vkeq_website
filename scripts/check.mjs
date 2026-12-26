@@ -8,6 +8,9 @@ import { createStore } from '../src/store.js';
 import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
 import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
+import { byFirm, ends } from '../src/figures.js';
+import { clearOf, createHints } from '../src/hud.js';
+import { STAMPS } from '../src/icons.js';
 import { unpackKit } from '../src/kit.js';
 import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { createPlayer } from '../src/player.js';
@@ -224,6 +227,45 @@ assert.ok(flights > 2, 'the bat flies');
 const deck = createDeck();
 assert.equal(new Set(Array.from({ length: VERSES.length }, deck)).size, 30);
 for (const [where, ...texts] of VERSES) assert.ok(/^\d+:\d+(-\d+)?$/.test(where) && texts.length === 4 && texts.every((x) => x.trim() === x && x), where);
+
+// the prompt over an object: always whole, never over a key, and where it wants to be when it can
+const phoneHud = [[12, 12, 170, 61], [214, 16, 28, 26], [290, 16, 86, 96], [16, 528, 116, 116], [298, 556, 68, 68], [298, 464, 68, 68]];
+const sidewaysHud = [[12, 12, 170, 61], [574, 16, 28, 26], [618, 16, 116, 96], [16, 222, 100, 100], [666, 242, 60, 60], [586, 242, 60, 60]];
+const deskHud = [[16, 16, 210, 92], [1100, 16, 164, 30], [1100, 64, 170, 152]];
+for (const [hud, w, h] of [[phoneHud, 390, 664], [sidewaysHud, 750, 342], [deskHud, 1280, 800]]) {
+  const taken = hud.map(([left, top, width, height]) => ({ left, top, right: left + width, bottom: top + height }));
+  for (let x = -200; x < w + 200; x += 13)
+    for (let y = -200; y < h + 200; y += 11) {
+      const [i, j] = clearOf(taken, x, y, 160, 32, w, h);
+      const over = taken.find((b) => i + 160 > b.left && i < b.right && j + 32 > b.top && j < b.bottom);
+      assert.ok(!over && i >= 0 && j >= 0 && i + 160 <= w && j + 32 <= h, `the prompt for ${x},${y} ends at ${i},${j}`);
+    }
+  assert.deepEqual(clearOf(taken, 100, h / 2, 160, 32, w, h), [100, h / 2], 'nothing in the way, nothing moves');
+}
+
+// three hints, one at a time: each until it is done or for a while, then never again
+const hints = createHints();
+const wait = (seconds, here) => {
+  let name;
+  for (let i = 0; i < seconds * 60; i++) name = hints.update(1 / 60, here);
+  return name;
+};
+assert.deepEqual([wait(0.5, { walk: true }), wait(1, { walk: true, board: true }), wait(5, { walk: true, board: true })], [null, 'walk', 'walk']);
+hints.done('walk');
+assert.deepEqual([wait(0.1, { walk: true, board: true }), wait(1, { walk: true, board: true })], [null, 'board'], 'done: the next one, after a breath');
+assert.deepEqual([wait(1, { walk: true }), wait(1.5, { walk: true, board: true })], [null, 'board'], 'it goes when the board is far, and comes back with it');
+assert.equal(wait(12, { walk: true, board: true, strike: false }), null, 'nobody read it: it does not insist');
+assert.equal(wait(1, { board: true, strike: true }), 'strike');
+assert.equal(wait(30, { walk: true, board: true, strike: true }), null, 'none is said twice');
+
+// the payouts by firm lose nothing, and the two ends of the curve are in the text of the period
+const { payouts } = content.performance;
+const groups = byFirm(payouts);
+assert.equal(new Set(groups.map(([firm]) => firm)).size, groups.length);
+assert.deepEqual(groups.flatMap(([, list]) => list).sort((a, b) => payouts.indexOf(a) - payouts.indexOf(b)), payouts);
+assert.deepEqual([ends('Jan 2024 – Oct 2026'), ends('Jan 2025 - Oct 2025'), ends('since 2024-01'), ends()], [['Jan 2024', 'Oct 2026'], ['Jan 2025', 'Oct 2025'], ['since 2024-01', ''], ['', '']]);
+
+for (const [name, rows] of Object.entries(STAMPS)) assert.ok(rows.length === 8 && rows.every((row) => /^[.#]{8}$/.test(row)), `the stamp ${name} is not 8x8`);
 
 // slow machines: bigger pixels if they help, else as before
 const run = (seconds) => {

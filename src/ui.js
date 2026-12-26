@@ -1,12 +1,14 @@
 import { CONFIG, money, payoutsTotal, monthLabel, statValue } from './config.js';
-import { W, H, ROOMS, FLOOR, WALL } from './map.js';
+import { W, H, ROOMS, CORRIDORS, FLOOR, WALL } from './map.js';
 import { sfx } from './audio.js';
 import { t, tr, getLang, setLang, onLangChange } from './i18n.js';
 import { FACTS, randomFact } from './facts.js';
 import { logoDataURL } from './logos.js';
 import { loadKey, decryptToken, setSessionToken } from './adminkey.js';
 import { device, onDeviceChange } from './device.js';
-import { iconHTML } from './icons.js';
+import { iconHTML, STAMPS } from './icons.js';
+import { clearOf } from './hud.js';
+import { byFirm, ends } from './figures.js';
 import { LEGAL, PAGES } from './legal.js';
 import { store } from './store.js';
 
@@ -27,14 +29,17 @@ export function isPanelOpen() {
   return !$('#panel').hidden;
 }
 
-function openPanel(title, html, { onClose, wide = false, accent = '#f5c542', after } = {}) {
+/** `skin`: 'paper' for what is written, 'screen' for the PC, 'stone' for the rest. Their colours are at "Panel" in style.css. */
+function openPanel(title, html, { onClose, wide = false, icon, skin = 'stone', accent = '', after } = {}) {
   const p = $('#panel');
   const box = p.querySelector('.panel-box');
   if (p.hidden) lastFocus = document.activeElement;
   $('#panel-title').textContent = title;
+  $('#panel-icon').innerHTML = iconHTML(icon);
   $('#panel-body').innerHTML = html;
   box.classList.toggle('wide', wide);
-  p.style.setProperty('--accent', accent);
+  p.dataset.skin = skin;
+  p.style.setProperty('--accent', accent); // none: the one of the skin
   if (p.hidden) resetSheet();
   $('#panel-close').setAttribute('aria-label', t('close'));
   if (p.hidden) {
@@ -183,23 +188,43 @@ export function controlsHTML() {
   const c = t('controls');
   return `<div class="controls">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>←</kbd><kbd>→</kbd> ${c[0]}</div>
+      <div><kbd>SHIFT</kbd> ${c[3]}</div>
+      <div><kbd>M</kbd> ${c[4]}</div>
       <div><kbd>CLICK</kbd> ${c[1]}</div>
-      <div><kbd>E</kbd> ${c[2]} &nbsp; <kbd>${c[10]}</kbd> ${c[9]}</div>
-      <div><kbd>SHIFT</kbd> ${c[3]} &nbsp; <kbd>M</kbd> ${c[4]}</div>
-      <div><kbd>${c[7]}</kbd> <kbd>Q</kbd><kbd>R</kbd> ${c[5]} &nbsp; <kbd>${c[8]}</kbd> ${c[6]}</div>
+      <div><kbd>E</kbd> ${c[2]}</div>
+      <div><kbd>${c[10]}</kbd> ${c[9]}</div>
+      <div><kbd>${c[7]}</kbd> <kbd>Q</kbd><kbd>R</kbd> ${c[5]}</div>
+      <div><kbd>${c[8]}</kbd> ${c[6]}</div>
     </div>`;
 }
 
-export const showWelcome = panel(() => {
+// each room: the object a visitor is taken to, and its icon
+const PLACES = { entrance: ['welcome', 'scroll'], treasury: ['chest', 'chest'], bio: ['bio', 'book'], social: ['portal', 'portal'], shrine: ['sword', 'cherry'] };
+const roomButton = (id, small, attributes = '') =>
+  `<button data-go="${PLACES[id][0]}"${attributes}>${iconHTML(PLACES[id][1])}<span>${t('rooms')[id]}<small>${small}</small></span></button>`;
+/** The buttons of the open panel that lead somewhere: to another panel, or on foot to an object. */
+const leads = (go) =>
+  $('#panel-body')
+    .querySelectorAll('[data-go]')
+    .forEach((b) =>
+      b.addEventListener('click', () => {
+        if (b.dataset.go === 'legal') return showLegal(PAGES[0]);
+        if (b.dataset.go === 'admin') return showAdminLogin();
+        closePanel();
+        go(b.dataset.go);
+      }),
+    );
+
+export const showWelcome = panel((go) => {
   openPanel(
     t('welcomeTitle'),
     `<p class="lead">${t('welcomeLead')(esc(CONFIG.name))}</p>
-     <p>${t('welcomeBody')}</p>
-     <ul class="rooms">${t('welcomeRooms')
-       .map(([c, name, d]) => `<li><span style="color:${c}">${name}</span> ${d}</li>`)
-       .join('')}</ul>
-     <p class="muted">${t('welcomeRumour')}</p>
+     <div class="menu rooms">${Object.entries(t('welcomeRooms'))
+       .map(([id, what]) => roomButton(id, what))
+       .join('')}</div>
+     <p class="rumour">${iconHTML('katana')}${t('welcomeRumour')}</p>
      ${controlsHTML()}`,
+    { icon: 'scroll', skin: 'paper', after: () => leads(go) },
   );
 });
 
@@ -213,53 +238,60 @@ export const showBio = panel(() => {
      </div>
      ${(tr(b.paragraphs) || []).map((p) => `<p>${esc(p)}</p>`).join('')}
      <div class="facts">${b.facts.map((f) => `<div><span>${esc(tr(f.label))}</span><b>${esc(tr(f.value))}</b></div>`).join('')}</div>`,
-    { accent: '#e0a96d' },
+    { icon: 'book', skin: 'paper' },
   );
 });
 
 export const showPerformance = panel((onClose) => {
   const p = CONFIG.performance;
-  const hasCurve = (p.equity || []).length > 1;
+  const curve = p.equity || [];
+  const hasCurve = curve.length > 1;
+  const highest = Math.max(...curve);
+  const at = (curve.indexOf(highest) / (curve.length - 1)) * 100;
+  const [from, to] = ends(tr(p.period));
   const payouts = p.payouts || [];
   openPanel(
     t('performanceTitle'),
-    `<div class="muted period">${esc(tr(p.period))}</div>
+    `${payouts.length ? `<div class="sum">${iconHTML('coin')}<div>${t('payoutsTotal')}<b>${esc(money(payoutsTotal()))}</b></div></div>` : ''}
      <div class="stats" style="--cols:${p.stats.length % 3 === 0 || p.stats.length > 4 ? 3 : Math.min(p.stats.length, 2)}">${p.stats
        .map((s) => `<div class="stat ${esc(s.tone || '')}"><span>${esc(tr(s.label))}</span><b>${esc(statValue(s.value))}</b></div>`)
        .join('')}</div>
-     ${hasCurve ? `<canvas class="equity" width="300" height="110" role="img" aria-label="${t('equityAria')}"></canvas>` : ''}
+     <figure class="curve">${
+       hasCurve
+         ? `<div class="drawn"><canvas class="equity" width="300" height="110" role="img" aria-label="${t('equityAria')}, ${t('highest')} ${esc(money(highest))}"></canvas>
+           <b class="${at > 50 ? 'before' : ''}" style="--at:${at.toFixed(1)}" aria-hidden="true">${esc(money(highest))}</b></div>`
+         : ''
+     }<figcaption><span>${esc(from)}</span><span>${esc(to)}</span></figcaption></figure>
      <h3>${t('payoutsTitle')}</h3>
      ${
        payouts.length
-         ? `<div class="payouts">${payouts
-       .map(
-         (x) =>
-           `<div>${iconHTML('coin')}<span class="p-date">${esc(monthLabel(x.date))}</span><span class="p-firm">${esc(x.firm)}</span><b class="p-amt">${esc(money(x.amount))}</b></div>`,
-       )
-       .join('')}
-       <div class="total">${iconHTML('chest')}<span class="p-date"></span><span class="p-firm">${t('payoutsTotal')}</span><b class="p-amt">${esc(money(payoutsTotal()))}</b></div>
-     </div>`
+         ? byFirm(payouts)
+             .map(
+               ([firm, rows]) =>
+                 `<h4>${esc(firm)}</h4><ul class="payouts">${rows
+                   .map((x) => `<li><span>${esc(monthLabel(x.date))}</span><b>${esc(money(x.amount))}</b></li>`)
+                   .join('')}</ul>`,
+             )
+             .join('')
          : `<p class="muted empty">${t('payoutsEmpty')}</p>`
      }
      <p class="disclaimer">${esc(tr(p.disclaimer))}</p>`,
-    { onClose, wide: true, after: () => hasCurve && drawEquity($('#panel-body canvas.equity'), p.equity) },
+    { onClose, wide: true, icon: 'chest', after: () => hasCurve && drawEquity($('#panel-body canvas.equity'), curve) },
   );
 });
 
 // Random market anecdote from an object in the world
-const FACT_TINT = { gold: '#ffd257', oil: '#ff9a5c', books: '#e8b478' };
+const FACT_SKIN = { books: 'paper', trading: 'screen' };
 export const showFact = (cat, onAnother) => drawFact(cat, randomFact(cat), onAnother);
 const drawFact = panel((cat, fact, onAnother) => {
   const c = FACTS[cat];
   openPanel(
     tr(c.title),
-    `<div class="fact">
-       <div class="fact-ico">${iconHTML(c.icon)}</div>
-       <p>${esc(tr(fact))}</p>
-     </div>
+    `<div class="fact"><p>${esc(tr(fact))}</p></div>
      <button class="btn-row" id="fact-next">${t('another')} &raquo;</button>`,
     {
-      accent: FACT_TINT[cat] ?? '#5ad1ff',
+      icon: c.icon,
+      skin: FACT_SKIN[cat],
       after: () =>
         $('#fact-next').addEventListener('click', () => {
           onAnother?.();
@@ -280,7 +312,8 @@ export const showVerse = panel(([where, en, it, textEn, textIt], another) => {
      </blockquote>
      <button class="btn-row" id="verse-next">${t('anotherVerse')} &raquo;</button>`,
     {
-      accent: '#ffd257',
+      icon: 'book',
+      skin: 'paper',
       after: () =>
         $('#verse-next').addEventListener('click', () => {
           sfx.verse();
@@ -309,7 +342,7 @@ export const showSocial = panel((s) => {
        <div class="big">${esc(s.handle)}</div>
        <a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener">${t('open')} ${esc(s.label)} ↗</a>
      </div>`,
-    { accent: s.color },
+    { icon: 'portal', accent: s.color },
   );
 });
 
@@ -324,33 +357,33 @@ export const showAllSocials = panel(() => {
        )
        .join('')}</div>
      ${CONFIG.contactEmail ? `<p class="muted">${t('contact')}: <a href="mailto:${esc(CONFIG.contactEmail)}">${esc(CONFIG.contactEmail)}</a></p>` : ''}`,
-    { accent: '#b48cff' },
+    { icon: 'portal', accent: '#b48cff' },
   );
 });
 
-// `garden`: the visitor has found the secret garden
+// The map as buttons: a tap on a room walks there. `garden`: the visitor has found the secret garden.
+const plan = ROOMS.reduce((a, r) => ({ x0: Math.min(a.x0, r.x0), z0: Math.min(a.z0, r.z0), x1: Math.max(a.x1, r.x1), z1: Math.max(a.z1, r.z1) }));
+const onPlan = ({ x0, z0, x1, z1 }) => {
+  const [w, h] = [plan.x1 - plan.x0 + 1, plan.z1 - plan.z0 + 1].map((n) => 100 / n);
+  return `left:${(x0 - plan.x0) * w}%;top:${(z0 - plan.z0) * h}%;width:${(x1 - x0 + 1) * w}%;height:${(z1 - z0 + 1) * h}%`;
+};
 export const showMenu = panel((go, garden) => {
   const m = t('menuItems');
-  const icons = { bio: 'book', chest: 'chest', portal: 'portal', welcome: 'scroll', ...(garden && { sword: 'cherry' }), legal: 'shield' };
+  const found = (r) => garden || !r.secret;
   openPanel(
     t('menuTitle'),
-    `<p>${t('menuBody')}</p>
-     <div class="menu">${Object.keys(icons)
-       .map((k) => `<button data-go="${k}">${iconHTML(icons[k])}${m[k]}</button>`)
-       .join('')}</div>
-     <p class="muted">${t('menuHint')}</p>`,
-    {
-      after: () =>
-        $('#panel-body')
-          .querySelectorAll('button[data-go]')
-          .forEach((b) =>
-            b.addEventListener('click', () => {
-              if (b.dataset.go === 'legal') return showLegal(PAGES[0]);
-              closePanel();
-              go(b.dataset.go);
-            }),
-          ),
-    },
+    `<div class="menu">
+       <p>${t('menuBody')}</p>
+       <div class="map" style="aspect-ratio:${plan.x1 - plan.x0 + 1}/${plan.z1 - plan.z0 + 1}">
+         ${CORRIDORS.filter(found).map((c) => `<i style="${onPlan(c)}"></i>`).join('')}
+         ${ROOMS.filter(found)
+           .map((r) => roomButton(r.id, m[r.id], ` class="${visited.has(r.id) ? '' : 'new'}"${r.id === currentRoomId ? ' aria-current="location"' : ''} style="${onPlan(r)};--c:${r.color}"`))
+           .join('')}
+       </div>
+       <button data-go="legal">${iconHTML('shield')}${m.legal}</button>
+       <button data-go="admin" class="quiet">${m.admin}</button>
+     </div>`,
+    { icon: 'map', after: () => leads(go) },
   );
 });
 
@@ -369,7 +402,7 @@ export const showLegal = panel((page) => {
     l.names[page],
     `<nav class="tabs" aria-label="${t('legal')}">${legalLinks(page)}</nav>
      <div class="legal">${l[page]}<p class="muted">${l.updated}</p></div>`,
-    { wide: true, after: showAnswer },
+    { wide: true, icon: 'shield', after: showAnswer },
   );
 });
 
@@ -424,7 +457,7 @@ export const showAdminLogin = panel(() => {
        <button class="btn-row" type="submit">${t('adminEnter')} &raquo;</button>
      </form>`,
     {
-      accent: '#f5c542',
+      icon: 'shield',
       after: () => {
         const input = $('#admin-pass');
         setTimeout(() => input.focus(), 50);
@@ -551,6 +584,7 @@ export function initLangSwitch() {
 
 // ---------------- HUD ----------------
 let currentRoomId = 'entrance';
+const visited = new Set();
 export function initHUD() {
   const render = () => {
     $('#hud-name').textContent = CONFIG.name;
@@ -575,10 +609,11 @@ export function toast(text) {
   void el.offsetWidth;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
 }
 export function roomToast(id) {
   currentRoomId = id;
+  visited.add(id);
   toast(t('rooms.' + id));
   $('#hud-room').textContent = t('rooms.' + id);
 }
@@ -592,10 +627,24 @@ export function setCoins(n) {
 }
 
 /** The parts of the screen that the HUD takes now. */
-export const hudBoxes = () => ['.hud-id', '.hud-right', '#lang', '#stick', '#btn-strike', '#btn-action'].map((s) => $(s)?.getBoundingClientRect()).filter((b) => b?.width);
+export const hudBoxes = () =>
+  ['.hud-id', '.hud-right', '#lang', '#stick', '#btn-strike', '#btn-action', '#room-toast.show'].map((s) => $(s)?.getBoundingClientRect()).filter((b) => b?.width);
 
-let promptSize = [0, 0];
-export function setPrompt(text, screen, touch) {
+const sizes = new Map(); // measured only when the words change
+/** Writes a small sign near a point of the screen: always whole, and never over the keys (`taken`, from hudBoxes). */
+function hang(el, words, text, at, taken) {
+  if (el.hidden || words.textContent !== text) {
+    el.hidden = false;
+    words.textContent = text;
+    sizes.set(el, [el.offsetWidth, el.offsetHeight]);
+  }
+  const [w, h] = sizes.get(el);
+  const [x, y] = clearOf(taken, at.x - w / 2, at.y - h, w, h, window.innerWidth, window.innerHeight);
+  const tr = `translate(${x}px, ${y}px)`;
+  if (el.style.transform !== tr) el.style.transform = tr;
+}
+
+export function setPrompt(text, at, touch, taken) {
   const p = $('#prompt');
   if (!text) {
     p.hidden = true;
@@ -604,18 +653,25 @@ export function setPrompt(text, screen, touch) {
   const kbd = p.querySelector('kbd');
   const key = touch ? 'A' : 'E';
   if (kbd.textContent !== key) kbd.textContent = key;
-  const span = p.querySelector('span');
-  if (p.hidden || span.textContent !== text) {
-    p.hidden = false;
-    span.textContent = text;
-    promptSize = [p.offsetWidth, p.offsetHeight]; // measured only when it changes
+  hang(p, p.querySelector('span'), text, at, taken);
+}
+
+/** Shows one of the hints for fingers: beside its key (style.css), or over a point of the screen. */
+export function setHint(name, at, taken) {
+  const el = $('#hint');
+  if (!name) {
+    el.hidden = true;
+    return;
   }
-  // always whole, also when the object is near the edge of the screen
-  const [w, h] = promptSize;
-  const x = Math.round(Math.max(12, Math.min(window.innerWidth - w - 12, screen.x - w / 2)));
-  const y = Math.round(Math.max(12, Math.min(window.innerHeight - h - 12, screen.y - h)));
-  const tr = `translate(${x}px, ${y}px)`;
-  if (p.style.transform !== tr) p.style.transform = tr;
+  const text = t('hints.' + name);
+  if (el.dataset.hint !== name) {
+    el.dataset.hint = name;
+    el.style.transform = '';
+    el.hidden = true; // to be measured again: each has its own shape
+  }
+  if (at) return hang(el, el, text, at, taken);
+  el.hidden = false;
+  if (el.textContent !== text) el.textContent = text;
 }
 
 // ---------------- Minimap (fog of war) ----------------
@@ -649,6 +705,13 @@ export function createMinimap(grid, items) {
     const r = ROOMS.find((q) => q.id === id);
     if (!r) return;
     for (let z = r.z0 - 1; z <= r.z1 + 1; z++) for (let x = r.x0 - 1; x <= r.x1 + 1; x++) see(x, z);
+    dirty = true; // its stamp
+  }
+  /** One of the 8x8 stamps in the middle of a room. */
+  function stamp(name, r, colour) {
+    const [left, top] = [((r.x0 + r.x1 + 1) * S) / 2 - 8, ((r.z0 + r.z1 + 1) * S) / 2 - 8];
+    bg.fillStyle = colour;
+    STAMPS[name].forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && bg.fillRect(left + x * 2, top + y * 2, 2, 2)));
   }
   function redrawBase() {
     bg.clearRect(0, 0, base.width, base.height);
@@ -658,15 +721,25 @@ export function createMinimap(grid, items) {
         const v = grid.cells[z][x];
         if (v === FLOOR) {
           const rid = grid.room[z][x];
-          bg.fillStyle = rid ? roomColor[rid] : '#55506e';
-          bg.globalAlpha = 0.55;
+          bg.fillStyle = rid ? roomColor[rid] : '#7a7394';
           bg.fillRect(x * S, z * S, S, S);
-          bg.globalAlpha = 1;
         } else if (v === WALL) {
-          bg.fillStyle = '#211c30';
+          bg.fillStyle = '#3a3157';
           bg.fillRect(x * S, z * S, S, S);
         }
       }
+    for (const r of ROOMS) {
+      if (grid.roomAt(r.x0, r.z0) !== r.id) continue; // nobody hears of the garden before its wall falls
+      if (visited.has(r.id)) {
+        stamp(PLACES[r.id][1], r, '#1d1236');
+        continue;
+      }
+      stamp('unknown', r, '#c9bdea');
+      bg.strokeStyle = '#8f7dc9';
+      bg.lineWidth = 2;
+      bg.setLineDash([2, 2]);
+      bg.strokeRect(r.x0 * S + 1, r.z0 * S + 1, (r.x1 - r.x0 + 1) * S - 2, (r.z1 - r.z0 + 1) * S - 2);
+    }
     bg.fillStyle = '#ffe9a8';
     for (const it of items) if (seen[Math.round(it.z)]?.[Math.round(it.x)]) bg.fillRect(Math.round(it.x * S + 1), Math.round(it.z * S + 1), 2, 2);
     dirty = false;
@@ -683,12 +756,29 @@ export function createMinimap(grid, items) {
     g.moveTo(ex, ez);
     g.arc(ex, ez, 34, way - 0.55, way + 0.55);
     g.fill();
+    // on a phone a face would be one millimetre wide: an arrow says more
+    if (device.phone) {
+      g.save();
+      g.translate(ex, ez);
+      g.rotate(way);
+      g.beginPath();
+      for (const [x, z] of [[9, 0], [-6, 7], [-3, 0], [-6, -7]]) g.lineTo(x, z);
+      g.closePath();
+      g.lineWidth = 4;
+      g.strokeStyle = '#150a2b';
+      g.stroke();
+      g.fillStyle = '#ffd257';
+      g.fill();
+      return g.restore();
+    }
     // player marker: the hero's face in the hood, seen from the front
     const P = 2; // canvas pixels per face pixel
     const fx = Math.round(px * S + S / 2 - 4 * P);
     const fy = Math.round(pz * S + S / 2 - 4 * P) + (Math.floor(t * 2) % 2 ? 0 : -1);
-    g.fillStyle = '#000';
-    g.fillRect(fx - 1, fy - 1, 8 * P + 2, 8 * P + 2);
+    for (const [colour, line] of [['#150a2b', 4], ['#ffd257', 2]]) {
+      g.fillStyle = colour;
+      g.fillRect(fx - line, fy - line, 8 * P + line * 2, 8 * P + line * 2);
+    }
     FACE.forEach((row, y) =>
       [...row].forEach((ch, x) => {
         g.fillStyle = FACE_COLORS[ch];
