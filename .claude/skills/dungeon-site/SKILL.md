@@ -76,8 +76,11 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - `src/rooms/shrine.js` – the secret garden behind the hollow wall of the Treasure Room (`shrine.open` after three strokes). `grid.seal()` takes it
   out of map, minimap and paths, `grid.open()` puts it back. The golden katana, and the book: `src/verses.js` holds 30 verses in both languages
   (Riveduta 1927, World English Bible, both public domain; the credits are in legal.js) and `createDeck`, which shuffles without repeating.
-- `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `play('use' | 'cheer' | 'stroke' | 'stroke2')`, `hold(true)` puts
-  the katana in his hand, `gild(true)` makes it golden. Where something hides him, his shape shows through.
+- `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `dress()` puts scarf, strap and scabbard in the same skin as the
+  body: no draw call more, and `kit.hero` stays as it is for the statues. The eyes are a mesh of their own, they blink. `BACK` and `grip()` say where
+  the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.
+  `play('use' | 'cheer' | 'stroke' | 'stroke2')`, `hold(true)` puts the katana in his hand, `gild(true)` makes it golden, with its scabbard.
+  Where something hides him, his shape shows through.
 - Labels over objects (`updateLabels` in main.js) disappear where buttons and minimap are (`hudBoxes` in ui.js); the signs over the doors say the
   room behind them, taken from `rooms` in i18n.js.
 

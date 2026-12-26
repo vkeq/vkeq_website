@@ -619,8 +619,8 @@ export function setPrompt(text, screen, touch) {
 }
 
 // ---------------- Minimap (fog of war) ----------------
-const FACE = ['DDHHHHDD', 'DHHHHHHD', 'HHDDDDHH', 'HDSSSSDH', 'HDESSEDH', 'HDSSSSDH', 'HHDDDDHH', 'WWHHHHWW'];
-const FACE_COLORS = { H: '#5d60a0', D: '#23254c', S: '#e7a878', E: '#0a0a10', W: '#e6ecff' };
+const FACE = ['DDHHHHDD', 'DHHHHHHD', 'HHDDDDHH', 'HDSSSSDH', 'HDWSSWDH', 'HDCCCCDH', 'HHCCCCHH', 'WWHHHHWW'];
+const FACE_COLORS = { H: '#5d60a0', D: '#23254c', S: '#80594f', C: '#363c72', W: '#e6ecff' };
 export function createMinimap(grid, items) {
   const c = $('#minimap');
   const S = 4;

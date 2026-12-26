@@ -1,7 +1,8 @@
 // npm run check : what the browser may remember, the two languages of the legal texts, the camera and what it hides,
-// the katana, the creatures, the secret garden, the verses (no browser needed)
+// the hero and the katana, the creatures, the secret garden, the verses (no browser needed)
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { Matrix4, Vector3 } from 'three';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
 import { PITCH, TITLE, enter, glide, heading, place, snap, turn } from '../src/camera.js';
@@ -9,6 +10,7 @@ import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../sr
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
 import { unpackKit } from '../src/kit.js';
 import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
+import { createPlayer } from '../src/player.js';
 import { createPace } from '../src/render.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { VERSES, createDeck } from '../src/verses.js';
@@ -136,6 +138,34 @@ const o = { x: 0, z: 0 };
 assert.deepEqual([reaches(o, 0, 0, 1.2), reaches(o, 0, 0, -1.2), reaches(o, Math.PI, 0, -1.2), reaches(o, 0, 0, REACH + 0.5)], [true, false, true, false]);
 near(aim(o, 0, [{ x: 1, z: 0.2 }]), Math.atan2(1, 0.2), 'towards the barrel');
 assert.equal(aim(o, 0, [{ x: 0, z: -1.2 }]), 0, 'not towards the one behind');
+// in every move the katana stays off the ground and out of the hood, on the back and in the hand, and his eyes blink
+const ninja = createPlayer(unpackKit(new Uint8Array(readFileSync(new URL('../public/models/kaykit.bin', import.meta.url)))));
+const clear = (what) => {
+  ninja.root.updateMatrixWorld(true);
+  const head = ninja.bone('head');
+  const sword = [...ninja.bone('chest').children, ...ninja.bone('handslotr').children].find((o) => o.isGroup);
+  for (const mesh of sword.children)
+    for (let i = 0; i < mesh.count * 8; i++) {
+      // every corner of every box
+      const p = new Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1).subScalar(0.5).applyMatrix4(mesh.getMatrixAt(i >> 3, new Matrix4()).premultiply(mesh.matrixWorld));
+      assert.ok(p.y > 0, `${what}: the katana is in the ground, ${p.y}`);
+      head.worldToLocal(p).sub(new Vector3(0, 0.48, 0));
+      assert.ok(p.length() > 0.5, `${what}: the katana goes through the hood`);
+    }
+};
+for (const held of [false, true]) {
+  for (const pace of [0, 1.5, 4.2]) for (let i = 0; i < 80; i++) ninja.hold(held), ninja.animate(1 / 30, pace, 0, 1), clear(`${held ? 'hand' : 'back'}, speed ${pace}`);
+  for (const move of ['stroke', 'stroke2', 'use', 'cheer']) for (let i = 60 * ninja.play(move); i > 0; i--) ninja.animate(1 / 60, 0, 0, 1), clear(move);
+}
+const eyes = ninja.bone('head').children.find((o) => o.isMesh);
+let blinks = 0;
+for (let i = 0, shut = false; i < 3600; i++) {
+  ninja.animate(1 / 60, 0, 0, 1);
+  if (eyes.scale.y < 1 && !shut) blinks++;
+  shut = eyes.scale.y < 1;
+}
+assert.ok(blinks > 9 && blinks < 16, `a blink every 4 to 6 seconds, not ${blinks} in a minute`);
+
 const shake = createShake();
 shake.add(1);
 let jolt;
