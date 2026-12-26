@@ -35,7 +35,8 @@ with outlines, steps of light, real shadows and glow. The camera turns all aroun
 - `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 215 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
   paints them. `new KitBatch(kit).add('barrel_large', x, y, z, { turn, lean, scale, slot, strips })`, then `world.put(batch)`: one draw call.
   `madeOf(faces)` makes a piece of ours. New models: add the name in models.mjs and run it on a KayKit download.
-- `src/cutaway.js` – what stands between the camera and the hero sinks: walls by side, pillars when in the way. Whatever hangs on a wall must
+- `src/cutaway.js` – what stands between the camera and the hero sinks: walls by side, pillars and the walls of a passage when in the way.
+  What is cut away takes the dark of the night and keeps a thin light on its outline (`gone` in render.js). Whatever hangs on a wall must
   carry its slot (`ctx.on(side.slot, () => …)`, `{ slot: side.slot }`, `cut.follow(object, slot)`), or it stays in the air when the wall goes.
   `cut.add(x, z, r, h)` for tall things inside a room, `cut.like([side], depth)` for what goes with a wall. `castFloor` = where a tap falls.
 - `src/camera.js` – one finger or the mouse turns, two fingers or the wheel zoom, Q and R; `heading()` makes joystick and WASD follow it.

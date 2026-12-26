@@ -204,6 +204,7 @@ const LIGHT = `
       else if (dot(n, m) < .72 && distance(P, Q) < px * 7. && i % 2 == 0) { if (dot(m, P - Q) + behind > 0.) crease = 1.; else dent = 1.; }
     }
 
+    float gone = 0.; // how much of a thing is cut away
     if (a.a >= 0.) {
       float ao = 0.; const float R = .5;
       for (int i = 0; i < 32; i++) {
@@ -217,11 +218,11 @@ const LIGHT = `
 
       vec3 W = (back * vec4(P, 1.)).xyz, N = mat3(back) * n;
       eye = normalize(back[3].xyz - W); if (a.a > 6.) { metal = 1.; a.a -= 8.; }
-      W.y += a.a; // light falls as if nothing was sunk
+      W.y += a.a; gone = smoothstep(.2, .8, a.a); // light falls as if nothing was sunk
       vec3 L = mix(below, above, N.y * .5 + .5);
       float sun = dot(N, moonWay);
       if (sun > 0.) { vec3 at = W + N * .03; float lit = min(shade(tMoon, moonAt, at), shade(tHero, heroAt, at)); L += moon * sun * lit; if (metal > 0.) glint += moon * lit * pow(max(dot(N, normalize(moonWay + eye + 1e-4)), 1e-3), 16.); }
-      L += shine(ownAt, own, W, N);
+      L += shine(ownAt, own, W, N) * (1. - gone); // the lantern of the hero hangs on our side: near it a wall that is cut away would be the lightest thing
       ivec2 cell = ivec2(floor(W.xz + .5)) + ${MARGIN};
       if (cell.x >= 0 && cell.y >= 0 && cell.x < ${CELLS[0]} && cell.y < ${CELLS[1]}) for (int k = 0; k < 2; k++) {
         vec4 ids = texelFetch(tCells, ivec2(cell.x, cell.y + k * ${CELLS[1]}), 0) * 255. + .5;
@@ -236,7 +237,9 @@ const LIGHT = `
       c *= 1. + .45 * crease * smoothstep(.12, .6, m); c *= 1. - .38 * dent * (1. - crease);
       if (metal > 0.) { float k = max(glint.r, max(glint.g, glint.b)); c += (c + vec3(.1, .075, .03)) * floor(min(k * 1.2, 1.2) * 4. + bayer(p) * .7) / 4.; }
     } else c *= 1. + .3 * crease;
-    c = mix(c, c * vec3(.2, .17, .3), edge);
+    // what is cut away is "not here": the dark of the night lies on it, and of its outline only a thin light is left
+    c = mix(c, c * .22 + haze * vec3(.1, .08, .16), gone);
+    c = mix(c, c * vec3(.2, .17, .3), edge * (1. - gone)); c += haze * edge * gone;
     c = mix(c, haze * vec3(.3, .4, .5), smoothstep(17., 38., deep) * (a.a < 0. ? .3 : .85));
     o = vec4(c, 1.);
   }`;

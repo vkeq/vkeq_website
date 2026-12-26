@@ -122,6 +122,10 @@ const cut = createCutaway();
 cut.update(0.016, { x: 20, y: 0, z: 21 }, { x: 14, y: 4, z: 28 }, true);
 assert.deepEqual([[17, 14], [17, 25], [14, 17], [26, 17]].map(([x, z]) => cut.tall(x, z) > 1), [true, false, false, true], 'seen from the south-west the north and east walls stand');
 
+// the walls of a passage: up beyond the hero and around him, down when it lies between him and the camera
+const passage = (hero, eye) => (cut.update(0.016, { x: 20, y: 0, z: hero }, { x: 20, y: 4, z: eye }, true), [18, 22].map((x) => cut.tall(x, 13) > 1));
+assert.deepEqual([passage(18, 25), passage(13, 20), passage(10, 17), passage(16, 9)], [[true, true], [true, true], [false, false], [false, false]], 'from the hall, inside, from the treasury, from the hall looking back');
+
 // lamps do not shine through walls
 assert.ok(sees(grid, 17.75, 15.05, 17, 18) && sees(grid, 17.75, 15.05, 17, 14), 'the floor and the wall it hangs on');
 assert.ok(!sees(grid, 17.75, 15.05, 17, 11) && !sees(grid, 17.75, 15.05, 9, 16), 'not the rooms behind');

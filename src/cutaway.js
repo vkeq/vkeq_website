@@ -3,6 +3,7 @@ import { drops } from './render.js';
 
 // The camera turns all around, so what stands between it and the hero sinks into the ground:
 // - a wall stands only while the camera and the hero are both on the side it faces, else a low stub is left;
+//   the two of a passage go also when the passage lies between hero and camera: they would fill the corners of the picture;
 // - a pillar (or anything given to `add`) sinks while it covers the hero, or while it is so near that it covers the room.
 // Each of them has a slot: the shader lowers every point that carries that number (see drops in render.js).
 // Nothing here draws, so scripts/check.mjs can test it.
@@ -13,10 +14,10 @@ export const GONE = 3.4; // what hangs over a passage sinks completely, or it wo
 
 const TURN = { north: 0, south: Math.PI, west: Math.PI / 2, east: -Math.PI / 2 }; // how to turn a model that looks south
 
-/** The four walls of each room and the two of each corridor. `at` is where the face is, `inside` which way it looks. */
+/** The four walls of each room and the two of each corridor. `at` is where the face is, `inside` which way it looks, `way` where a corridor goes. */
 export function wallSides() {
   const sides = [];
-  const add = (room, name, axis, at, inside, from, to) => sides.push({ room, name, axis, at, inside, from, to, turn: TURN[name] });
+  const add = (room, name, axis, at, inside, from, to, way) => sides.push({ room, name, axis, at, inside, from, to, way, turn: TURN[name] });
   for (const r of ROOMS) {
     add(r.id, 'north', 'z', r.z0 - 0.5, 1, r.x0 - 0.5, r.x1 + 0.5);
     add(r.id, 'south', 'z', r.z1 + 0.5, -1, r.x0 - 0.5, r.x1 + 0.5);
@@ -26,11 +27,11 @@ export function wallSides() {
   CORRIDORS.forEach((c, i) => {
     if (c.z1 - c.z0 >= c.x1 - c.x0) {
       // runs north-south: its walls are at its sides, between the walls of the two rooms
-      add('passage' + i, 'west', 'x', c.x0 - 0.5, 1, c.z0, c.z1);
-      add('passage' + i, 'east', 'x', c.x1 + 0.5, -1, c.z0, c.z1);
+      add('passage' + i, 'west', 'x', c.x0 - 0.5, 1, c.z0, c.z1, 'z');
+      add('passage' + i, 'east', 'x', c.x1 + 0.5, -1, c.z0, c.z1, 'z');
     } else {
-      add('passage' + i, 'north', 'z', c.z0 - 0.5, 1, c.x0, c.x1);
-      add('passage' + i, 'south', 'z', c.z1 + 0.5, -1, c.x0, c.x1);
+      add('passage' + i, 'north', 'z', c.z0 - 0.5, 1, c.x0, c.x1, 'x');
+      add('passage' + i, 'south', 'z', c.z1 + 0.5, -1, c.x0, c.x1, 'x');
     }
   });
   return sides;
@@ -40,7 +41,9 @@ export function wallSides() {
 export const onWall = (side, along, out = 0) => (side.axis === 'z' ? [along, side.at + side.inside * out] : [side.at + side.inside * out, along]);
 
 /** Does this wall stay up? `slack` keeps it from changing its mind at every step along the line. */
-export const stands = (side, hero, eye, slack = 0) => (hero[side.axis] - side.at) * side.inside > -slack && (eye[side.axis] - side.at) * side.inside > -slack;
+export const stands = (side, hero, eye, slack = 0) =>
+  (hero[side.axis] - side.at) * side.inside > -slack && (eye[side.axis] - side.at) * side.inside > -slack && !(side.way && between(side, hero[side.way], eye[side.way], slack));
+const between = ({ from, to }, hero, eye, slack) => (hero < from - 0.5 - slack && eye > from) || (hero > to + 0.5 + slack && eye < to);
 
 /** Is a round thing (radius r, height h) in the way, seen from `eye`? */
 export function covers(thing, hero, eye) {
