@@ -246,8 +246,6 @@ export const showPerformance = panel((onClose) => {
   const p = CONFIG.performance;
   const curve = p.equity || [];
   const hasCurve = curve.length > 1;
-  const highest = Math.max(...curve);
-  const at = (curve.indexOf(highest) / (curve.length - 1)) * 100;
   const [from, to] = ends(tr(p.period));
   const payouts = p.payouts || [];
   openPanel(
@@ -258,8 +256,7 @@ export const showPerformance = panel((onClose) => {
        .join('')}</div>
      <figure class="curve">${
        hasCurve
-         ? `<div class="drawn"><canvas class="equity" width="300" height="110" role="img" aria-label="${t('equityAria')}, ${t('highest')} ${esc(money(highest))}"></canvas>
-           <b class="${at > 50 ? 'before' : ''}" style="--at:${at.toFixed(1)}" aria-hidden="true">${esc(money(highest))}</b></div>`
+         ? `<div class="drawn"><canvas class="equity" width="300" height="110" role="img" aria-label="${t('equityAria')}"></canvas></div>`
          : ''
      }<figcaption><span>${esc(from)}</span><span>${esc(to)}</span></figcaption></figure>
      <h3>${t('payoutsTitle')}</h3>

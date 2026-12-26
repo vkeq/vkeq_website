@@ -911,14 +911,13 @@ html[data-input='touch'] .controls div {
 .stat.bad b {
   color: var(--red);
 }
-/* the curve is drawn from left to right; its highest value, first and last date are written on it */
+/* the curve is drawn from left to right, with its first and last date under it */
 .curve {
   margin: 0;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 .drawn {
-  position: relative;
   background: #0b0f14;
   border: 2px solid var(--edge);
 }
@@ -928,19 +927,6 @@ canvas.equity {
   width: 100%;
   aspect-ratio: 300 / 110;
   image-rendering: pixelated;
-}
-.drawn b {
-  position: absolute;
-  top: 2px;
-  left: calc(var(--at) * 1%);
-  animation: draw 0.2s steps(6) calc(var(--at) * 7ms) backwards; /* when the line gets there */
-  padding: 0 8px;
-  font-weight: 600;
-  color: #ffe9a8;
-  text-shadow: 1px 1px 0 #0b0f14, -1px -1px 0 #0b0f14, 1px -1px 0 #0b0f14, -1px 1px 0 #0b0f14;
-}
-.drawn .before {
-  transform: translateX(-100%);
 }
 @keyframes draw {
   from { clip-path: inset(0 100% 0 0); }
