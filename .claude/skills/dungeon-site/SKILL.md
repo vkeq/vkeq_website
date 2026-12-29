@@ -15,7 +15,7 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
 - Admin login on the static site: `src/adminkey.js`. The GitHub token is committed only encrypted with the admin password
   (`public/admin-key.json`, PBKDF2 600k + AES-GCM). "Admin", the last line of the Menu (`showAdminLogin` in ui.js), decrypts it,
   puts it in sessionStorage and opens admin.html. Never commit a key file made with a test password.
-- Hosting: GitHub Pages via `.github/workflows/deploy.yml` on every push to `main`; domain `vkeq.trade` from `public/CNAME`
+- Hosting: GitHub Pages via `.github/workflows/deploy.yml` on every push to `main`; domain `play.vkeq.trade` from `public/CNAME`
   (base path `/`; without CNAME the build uses `/<repo>/`). Pushes to `main` are authorised by the owner.
 - `src/config.js` – loads content (or the draft), money/month formatting, `auto:payouts` / `auto:payoutsTotal` stat values.
 - `src/i18n.js` – UI strings (`t('key')`), content picker `tr(field)`, `setLang`/`onLangChange`. English default, Italian alternative.

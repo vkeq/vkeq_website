@@ -14,7 +14,7 @@ The whole dungeon is real-time 3D drawn in chunky pixels, with real light and sh
 around the hero. It plays in the browser on desktop and mobile, in English or Italian, with recorded
 sounds and its own quiet music.
 
-**Enter the dungeon → [vkeq.trade](https://vkeq.trade)**
+**Enter the dungeon → [play.vkeq.trade](https://play.vkeq.trade)**
 
 ## The map
 

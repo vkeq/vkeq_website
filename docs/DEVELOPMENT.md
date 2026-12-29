@@ -17,7 +17,7 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 (payout, statistiche, social, bio, equity curve), senza toccare il codice.
 
 - **Dal sito**: **Menu → Admin** (l'ultima riga) → password admin → si apre il pannello.
-- **Prima volta** (per creare la password): apri `https://vkeq.trade/admin.html`, accedi con un token GitHub
+- **Prima volta** (per creare la password): apri `https://play.vkeq.trade/admin.html`, accedi con un token GitHub
   *fine-grained* (permesso *Contents: Read and write* solo su questo repository), poi menu **⋮ → Imposta password**.
   Il token viene salvato nel repo solo cifrato con la password (`public/admin-key.json`, AES-GCM + PBKDF2):
   usa una password lunga e unica. Se il token scade, rifai questo passaggio con un token nuovo.
@@ -67,16 +67,14 @@ Setup arrivano da `src/content.json`: si cambiano dal pannello admin.
 Il sito si pubblica da solo con GitHub Actions (`.github/workflows/deploy.yml`) a ogni push su `main`,
 compresi i salvataggi fatti con **Pubblica** dal pannello admin.
 
-Il dominio è **vkeq.trade** (file `public/CNAME`; con il CNAME la build usa il percorso `/`).
+Il dominio è **play.vkeq.trade** (file `public/CNAME`; con il CNAME la build usa il percorso `/`). `vkeq.trade` e `www` aprono la home, che sta su Vercel.
 
 Da fare una volta sola:
 1. GitHub → *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
-2. Namecheap → *Domain List → vkeq.trade → Manage → Advanced DNS*: elimina i record di parcheggio
-   e aggiungi
-   - 4 record **A**, host `@`: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
-   - 1 record **CNAME**, host `www`, valore `vkeq.github.io.`
-3. GitHub → *Settings → Pages → Custom domain*: `vkeq.trade` → Save, poi spunta **Enforce HTTPS**
-   quando diventa disponibile (il certificato arriva da solo, di solito in meno di un'ora).
+2. Namecheap → *Domain List → vkeq.trade → Manage → Advanced DNS*: 1 record **CNAME**, host `play`, valore `vkeq.github.io.`
+3. GitHub → *Settings → Pages → Custom domain*: `play.vkeq.trade` → Save, poi spunta **Enforce HTTPS**
+   quando diventa disponibile (il certificato arriva da solo, di solito in meno di un'ora). Se non arriva: **Remove**,
+   riscrivi il dominio e **Save**, così GitHub ricomincia da capo.
 
 ## Comandi di gioco
 

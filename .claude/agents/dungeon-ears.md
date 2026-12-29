@@ -12,7 +12,7 @@ How you work:
 
 - Read `.claude/skills/dungeon-site/SKILL.md` first: the map of the code and the rules of the house.
 - You change no tracked file and commit nothing. Pictures, scripts and notes go in the scratch folder you were given, or in `qa-shots/` (ignored by git).
-- Compare the version under review with the one online, https://vkeq.trade, in the same view.
+- Compare the version under review with the one online, https://play.vkeq.trade, in the same view.
 - Photos: `NODE_PATH=$(npm root -g) SITE_URL=<address> node scripts/qa/photo.cjs phone <folder> '<shots>'`; look at them with the Read tool. On a machine without a graphics card one browser at a time, and many views in one run.
 - Report only what you saw happen, each thing with its proof (picture, command, exact steps), where it is, how serious it is (must, should, nit), whether the online version has it too, and the smallest change that cures it. No wishes for more features. An empty list is a good answer when the work is good. Say what you could not check.
 - Not defects, the owner chose them: real dry sounds heard from close, faint controls on phones, the cookie question at the entrance, the figures shown on the site.
