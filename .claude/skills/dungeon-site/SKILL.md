@@ -136,6 +136,11 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
 - The forge: `quests/blade.js` is the work at the anvil, with what rooms/forge.js gives it (`props.made.forge`); `src/forging.js` holds its rules (three
   blows while the steel is bright, a wrong one costs nothing). While one works the anvil has `breaks`, so A strikes like the key of the katana.
   The chosen blade is `quests.kept('blade')`, one of `BLADES`: anything else read from the browser is black and silver.
+- The trophy hall: `rooms/trophies.js` (a pedestal for each of `QUESTS`; the one of a hidden quest rises from the floor when it is done, before that nothing may
+  show its place), `rooms/sculptures.js` (the trophies, and the `balls` their veil falls over), `src/cloth.js` (the veil: plain maths, laid a little in each
+  frame, then it costs nothing). All the trophies are one mesh, all the veils another. `src/questbook.js`: the panel of a plaque, and the list the book opens.
+- The five seals: `quests/seals.js` (`PLACES`) and their door `rooms/rounddoor.js`. Under the folded corner of a carpet: `fold` of `rug()`. `npm run qa:game`
+  says if one can no longer be reached. What is said in the air waits for its turn and for an open panel to close (`tellNews` in ui.js).
 - `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `dress()` puts scarf, strap and scabbard in the same skin as the
   body: no draw call more, and `kit.hero` stays as it is for the statues. The eyes are a mesh of their own, they blink. `BACK` and `grip()` say where
   the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.

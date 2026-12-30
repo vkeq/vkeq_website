@@ -117,10 +117,12 @@ function draw() {
 
 // ---------------- the round ----------------
 let play; // the sounds that main.js lets it use
+let flawless; // and what it wants to know
 let round = null; // the scene on the screen, how far it is (`t`), the answer and the seconds `since` then
 let frame = 0;
 let eye = null;
-export const score = { right: 0, all: 0 }; // the readings of this visit, kept nowhere else
+export const score = { right: 0, all: 0, row: 0 }; // the readings of this visit, kept nowhere else. `row`: how many right ones since the last mistake
+const FLAWLESS = 5; // so many in a row are a trophy
 
 const deal = () => (round = { scene: createScene(Math.floor(Math.random() * 2 ** 32)), t: reducedMotion() ? STOP : 0 });
 
@@ -150,6 +152,8 @@ function answer(side) {
   Object.assign(round, { answer: side, left: t, since: reducedMotion() ? Infinity : 0 });
   score.all++;
   score.right += right;
+  score.row = right ? score.row + 1 : 0;
+  if (score.row === FLAWLESS) flawless();
   right ? play.right() : play.wrong();
   haptic(12);
   if (reducedMotion()) round.t = END;
@@ -173,7 +177,7 @@ function talk() {
   const w = words();
   const { scene, answer: given } = round;
   const { kind, winner } = scene;
-  const count = score.all ? w.score(score.right, score.all) : w.hint;
+  const count = score.all ? w.score(score.right, score.all, score.row) : w.hint;
   $('#tape-facts').innerHTML = tell(scene, given ? END : STOP).map((x) => `<li>${w.step(x)}</li>`).join('');
   $('.said').innerHTML = given
     ? `<p class="big-line">${w[given === winner ? 'right' : 'wrong'][winner]}</p>${w.why[kind][winner](signOf(scene)).map((x) => `<p>${x}</p>`).join('')}`
@@ -265,8 +269,9 @@ const show = panel((page, fact) => {
   );
 });
 
-/** Opens the PC, on the game. `sounds`: tick, right, wrong and pc (keys that are pressed). */
-export function showPC(sounds) {
+/** Opens the PC, on the game. `sounds`: tick, right, wrong and pc (keys that are pressed). `won`: what happens after five right answers in a row. */
+export function showPC(sounds, won) {
   play = sounds;
+  flawless = won;
   show('tape');
 }

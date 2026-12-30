@@ -6,7 +6,7 @@ import { turned } from '../shapes.js';
 
 // What more than one room uses. Every builder draws into the shared batches of `ctx`.
 
-const [INK, RED, GOLD, STEEL, SILVER, OAK] = [3, 19, 54, 55, 56, 59]; // strips of the table in kit.js
+const [INK, RED, GOLD, STEEL, SILVER, OAK, VELVET] = [3, 19, 54, 55, 56, 59, 76]; // strips of the table in kit.js
 
 /**
  * The shield of the house, looking at +z around the origin: dark steel, a thin silver border and the V of vkeq,
@@ -118,7 +118,8 @@ export function pixels(canvas) {
 }
 
 // Carpet drawn pixel by pixel (16 a tile): borders, lozenges and two lines that cross along its length.
-export function rug(ctx, x0, z0, x1, z1, { cloth = '#c4243c', dark = '#7e1236', gold = '#eab040', light = '#fff0a8', inset = 0.15 } = {}) {
+// `fold`: so many tiles of its north west corner lie folded back (only on one that runs north-south).
+export function rug(ctx, x0, z0, x1, z1, { cloth = '#c4243c', dark = '#7e1236', gold = '#eab040', light = '#fff0a8', inset = 0.15, fold = 0 } = {}) {
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) ctx.rugCells.add(`${x},${z}`);
   const [w, d] = [x1 - x0 + 1 - inset * 2, z1 - z0 + 1 - inset * 2];
   const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
@@ -141,21 +142,46 @@ export function rug(ctx, x0, z0, x1, z1, { cloth = '#c4243c', dark = '#7e1236', 
     const far = Math.round(Math.abs((((j - 9) / (L - 18)) * n * 2) % 2 - 1) * 7);
     for (const s of [-1, 1]) g.fillRect(Math.floor(W / 2) + s * (7 - far), j, 1, 1);
   }
+  for (let j = 0; j < fold * 16; j++) g.clearRect(0, j, fold * 16 - j, 1);
   const map = pixels(c);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(W / 16, L / 16), solid({ map, woven: true }));
   top.rotation.set(-Math.PI / 2, 0, across ? Math.PI / 2 : 0);
   top.position.set(cx, 0.045, cz);
   top.layers.set(LAYER.flat);
   ctx.scene.add(top);
-  ctx.vb.add(cx, 0.02, cz, w, 0.04, d, gold, 0);
+  ctx.vb.add(cx, 0.02, cz + fold / 2, w, 0.04, d - fold, gold, 0);
+  if (fold) {
+    const [x, z] = [cx - w / 2, cz - d / 2];
+    for (let i = 0; i < fold; i += 1 / 16) ctx.vb.add(cx + (fold - i) / 2, 0.02, z + i + 1 / 32, w - fold + i, 0.04, 1 / 16, gold, 0);
+    ctx.kit.kit.pieces.rug_corner ??= corner(fold * 16);
+    ctx.kit.add('rug_corner', x, 0, z);
+  }
   // fringe at the two short ends
   for (const end of [-1, 1])
-    for (let i = 0.07; i < Math.min(w, d); i += 0.125) {
+    for (let i = end < 0 ? 0.07 + fold : 0.07; i < Math.min(w, d); i += 0.125) {
       const k = i - Math.min(w, d) / 2;
       const e = end * (Math.max(w, d) / 2 + 0.06);
       if (across) ctx.vb.add(cx + e, 0.012, cz + k, 0.15, 0.024, 0.06, gold);
       else ctx.vb.add(cx + k, 0.012, cz + e, 0.06, 0.024, 0.15, gold);
     }
+}
+
+/** The corner of a carpet folded back, seen from below: n squares of 1/16 of a tile on each side, from the point where the corner was. */
+function corner(n) {
+  const faces = [];
+  const high = (i, j) => 0.05 + 0.075 * Math.exp(-(((i + j) / n - 1.1) ** 2) * 14); // it does not want to lie flat
+  const at = (i, j) => [i / 8, high(i, j) * 2, j / 8];
+  for (let i = 0; i < n; i++)
+    for (let j = n - 1 - i; j < n; j++) {
+      const edge = n - 1 - Math.max(i, j);
+      const points = [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)];
+      if (i + j < n) points.pop(); // half a square, on the fold
+      faces.push({ points, strip: edge === 1 ? GOLD : VELVET, shade: edge ? 90 + ((i + j) % 4 ? 0 : 40) : 170 });
+    }
+  // where it bends
+  const bend = (i, k) => [(i - [0, 0.7, 0.2][k]) / 8, [high(0, n), 0.06, 0][k] * 2, (n - i - [0, 0.7, 0.2][k]) / 8];
+  for (let i = 0; i < n; i++) for (const k of [0, 1]) faces.push({ points: [bend(i, k + 1), bend(i + 1, k + 1), bend(i + 1, k), bend(i, k)].reverse(), strip: RED, shade: 60 + k * 90 });
+  return madeOf(faces);
 }
 
 // Banner of the house on a wall: three candles of a chart, on blue

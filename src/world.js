@@ -34,7 +34,7 @@ const TORCHES = {
   treasury: [['north', 16.9], ['north', 23.1], ['west', 10.5], ['east', 9.75], ['south', 15.5], ['south', 24.5]],
   bio: [['east', 16.5], ['east', 22.5], ['south', 6.5]],
   social: [['west', 16.5], ['west', 22.5], ['east', 19.5, '#86b4f0'], ['south', 33.5, '#86b4f0']],
-  trophies: [['north', 17.5], ['north', 22.5], ['west', 32.5], ['south', 18.5], ['south', 21.5], ['east', 30.5], ['east', 35.5]],
+  trophies: [['north', 17.5], ['north', 22.5], ['west', 32.5], ['south', 18.5], ['south', 21.5], ['east', 30.4], ['east', 36.4]],
 };
 // The model called candle_triple has no flames: where its three wicks end, in its own units.
 export const WICKS = [[-0.01, 0.69, 0], [0.24, 0.87, -0.05], [0.2, 0.63, 0.14]];

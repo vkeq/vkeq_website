@@ -6,6 +6,7 @@ import { Color, Group, Matrix4, PerspectiveCamera, PointLight, Scene, Vector3 } 
 import { AIR, ECHO, EVENTS, NOW_AND_THEN, PACKS, PLACES, heard, pick, sfx, takesOf } from '../src/audio.js';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
+import { SIDE, createCloth } from '../src/cloth.js';
 import { breakFacts, createBreakables } from '../src/breakables.js';
 import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
 import { falling, wayDown } from '../src/bamboo.js';
@@ -23,8 +24,8 @@ import { CORRIDORS, H, ROOMS, SPAWN, W, buildGrid, findPath, sees } from '../src
 import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
 import { STEPS } from '../src/marks.js';
 import { LOOKS, boxesOf, createPlayer } from '../src/player.js';
-import { QUESTS, createQuests } from '../src/quests/index.js';
-import { LEVEL, createTrial, pixelSize, time } from '../src/render.js';
+import { QUESTS, among, createQuests, listed } from '../src/quests/index.js';
+import { LEVEL, createTrial, pixelSize, solid, time } from '../src/render.js';
 import * as SKINS from '../src/skins.js';
 import { createSky } from '../src/sky.js';
 import { tube } from '../src/shapes.js';
@@ -660,6 +661,30 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   const horn = madeOf(tube([[0, 0, 0], [-1, 0, 0]], [0.2, 0.1], 0));
   assert.ok(horn.normal.every((n, i) => i % 3 === 0 || n * horn.position[i] >= -1e-6), 'a tube is seen from outside');
   for (const lang of ['en', 'it']) assert.ok(BLADES.every((id) => STRINGS[lang].blades[id]) && STRINGS[lang].prompts.blow);
+}
+
+// r-trophies: the veils, what is remembered of the seals, and who hears of a hidden quest
+{
+  const [top, half] = [0.9, 0.47];
+  const veil = createCloth({ size: 2.2, balls: [[0, 1.3, 0, 0.3], [0, 1.1, 0, 0.3]], top, half });
+  const points = () => Array.from({ length: SIDE * SIDE }, (_, k) => [...veil.at.subarray(k * 3, k * 3 + 3)]);
+  const settle = (most) => {
+    for (let n = 0; !veil.still; n++) veil.step(assert.ok(n < most, 'a cloth comes to rest'));
+  };
+  settle(200);
+  assert.ok(points().every(([x, y, z]) => y > 0 && (Math.max(Math.abs(x), Math.abs(z)) > half - 0.01 || y > top - 0.01)), 'it never goes through the pedestal');
+  assert.ok(points().some(([, y]) => y > 1.55) && points().filter(([, y]) => y < top).length > 100, 'one can guess what is under it, and it hangs over the edge');
+  veil.slide(1, -0.4);
+  settle(300);
+  assert.ok(points().every(([, y]) => y > 0 && y < 0.4), `and it falls to the floor, all of it: ${Math.max(...points().map((p) => p[1])).toFixed(2)}`);
+
+  for (const rubbish of [undefined, null, 3, 'bio', {}, [], ['toString', null, 'forge']]) assert.deepEqual(among(['bio', 'social'], rubbish), [], 'what the browser remembers of the seals may be anything');
+  assert.deepEqual(among(['entrance', 'bio', 'social'], ['social', 'bio', 'bio', 7]), ['bio', 'social']);
+
+  const known = (...done) => listed({ has: (id) => done.includes(id) }).map((q) => q.id);
+  assert.deepEqual([known().length, known('garden').length, known('crow').length], [5, 5, 6], 'a hidden quest is in the list only when it is done');
+  // rooms/trophies.js writes its movement after these two lines of the shader
+  for (const line of ['attribute vec4 pal;', '#include <beginnormal_vertex>', '#include <begin_vertex>']) assert.equal(solid({}).vertexShader.split(line).length, 2, line);
 }
 
 console.log('check ok');

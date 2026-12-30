@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { KitBatch, block, madeOf } from '../kit.js';
 import { BAYER, LAYER, NOISE, drops, time } from '../render.js';
-import { onWall } from '../cutaway.js';
 import { rng } from '../textures.js';
 import { clump, tube, turned } from '../shapes.js';
 import { t as T } from '../i18n.js';
@@ -201,14 +200,6 @@ export function buildObservatory(ctx) {
   hoops.position.set(RINGS.x, RINGS.y, RINGS.z);
   hoops.rotation.set(0.4, 0, 0.12);
   ctx.updaters.push((t) => (hoops.rotation.y = t * 0.22));
-
-  // the round door
-  const side = cut.side('trophies', 'east');
-  const [x, z] = onWall(side, 32.5, -0.25);
-  const door = new THREE.Group();
-  world.put(new KitBatch(ctx.kit.kit).add('wall', x, 0, z, { turn: side.turn, slot: side.slot, strips: { 0: 61, 1: 62 } }), undefined, door);
-  scene.add(door);
-  ctx.updaters.push(() => (door.visible = !world.hidden.observatory.visible));
 }
 
 /** What the room is made of, as pieces for a KitBatch. The ladder, the books and the crystals are the ones of the library and of the portals. */

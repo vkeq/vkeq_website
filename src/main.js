@@ -30,6 +30,7 @@ import { createCrow } from './quests/crow.js';
 import { createShadow } from './quests/shadow.js';
 import { createBlade } from './quests/blade.js';
 import { showSky } from './telescope.js';
+import { showPlaque, showQuests } from './questbook.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -170,7 +171,7 @@ async function boot() {
     verse: after(250, () => UI.showVerse(verse(), verse)),
     // the game on the PC is loaded when somebody uses it; without a connection the PC tells an anecdote, like the shelves
     pc() {
-      const load = import('./pc.js').then(({ showPC }) => () => showPC(sfx), () => () => actions.fact('trading'));
+      const load = import('./pc.js').then(({ showPC }) => () => showPC(sfx, () => quests.finish('tape', nearest)), () => () => actions.fact('trading'));
       after(250, async () => {
         const show = await load;
         if (nearest?.id === 'pc' && !UI.isPanelOpen()) show(); // not if it took long and the visitor went elsewhere
@@ -192,6 +193,8 @@ async function boot() {
     forge: (look) => action.forge(look),
     wear: () => action.wear(),
     show: (side) => view.show(side),
+    plaque: after(250, (id) => showPlaque(id, quests)),
+    questbook: after(250, () => showQuests(quests)),
     /** Somebody has found the way into a secret room (its id). `silent`: it was open already in another visit. */
     open(id, silent) {
       if (grid.knows({ to: id })) return;
@@ -203,10 +206,10 @@ async function boot() {
       if (!silent) UI.toast(t('secretFound'));
     },
   };
-  const props = buildProps(scene, grid, world, kit, actions, quests);
+  const bursts = createBursts(scene);
+  const props = buildProps(scene, grid, world, kit, actions, quests, bursts);
   world.finish();
   const items = props.items;
-  const bursts = createBursts(scene);
   const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
   // whoever comes and goes for a quest. Each has update(seconds, dt, now), and strike(hero, facing) and around() if the katana can touch it
   const life = [createSeals, createSlime, createCrow, createShadow, createBlade].map((make) => make({ scene, world, grid, kit, cut, bursts, player, hero: pos, props, actions, quests, calm }));

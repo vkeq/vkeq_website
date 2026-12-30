@@ -10,7 +10,7 @@ export const ROOMS = [
   { id: 'treasury', name: 'Sala del Tesoro', x0: 13, z0: 2, x1: 27, z1: 11, floor: 'floorGold', color: '#c9a24a' },
   { id: 'bio', name: 'Biblioteca', x0: 2, z0: 15, x1: 11, z1: 24, floor: 'floorWood', color: '#a8703f' },
   { id: 'social', name: 'Sala dei Portali', x0: 29, z0: 15, x1: 38, z1: 24, floor: 'floorCrystal', color: '#8a5cff' },
-  { id: 'trophies', name: 'Sala dei Trofei', x0: 15, z0: 28, x1: 25, z1: 37, floor: 'floorStone', color: '#b8566c' },
+  { id: 'trophies', name: 'Sala dei Trofei', x0: 15, z0: 28, x1: 25, z1: 37, floor: 'own', color: '#b8566c' },
   { id: 'shrine', name: 'Giardino segreto', x0: 31, z0: 2, x1: 38, z1: 11, floor: 'own', color: '#ff9ec4', secret: true },
   { id: 'forge', name: 'Fucina delle lame', x0: 2, z0: 2, x1: 9, z1: 11, floor: 'floorStone', color: '#e0703a', secret: true },
   { id: 'observatory', name: 'Osservatorio', x0: 29, z0: 28, x1: 38, z1: 37, floor: 'own', color: '#5a86d8', secret: true },

@@ -267,7 +267,7 @@ export const WORDS = {
     answers: { buyers: 'Buyers', sellers: 'Sellers', none: 'Not clear' },
     right: { buyers: 'Right, the buyers.', sellers: 'Right, the sellers.', none: 'Right, it is not clear.' },
     wrong: { buyers: 'Not yet: it is the buyers.', sellers: 'Not yet: it is the sellers.', none: 'Not yet: here it is not clear.' },
-    score: (right, all) => `Read right: ${right} of ${all}`,
+    score: (right, all, row) => `Read right: ${right} of ${all}${row > 1 ? `, ${row} in a row` : ''}`,
     another: 'Another one',
     note: 'Invented data, not advice.',
     why: {
@@ -299,7 +299,7 @@ export const WORDS = {
     answers: { buyers: 'Compratori', sellers: 'Venditori', none: 'Non si capisce' },
     right: { buyers: 'Esatto, i compratori.', sellers: 'Esatto, i venditori.', none: 'Esatto, non si capisce.' },
     wrong: { buyers: 'Non ancora: sono i compratori.', sellers: 'Non ancora: sono i venditori.', none: 'Non ancora: qui non si capisce.' },
-    score: (right, all) => `Letture giuste: ${right} su ${all}`,
+    score: (right, all, row) => `Letture giuste: ${right} su ${all}${row > 1 ? `, ${row} di fila` : ''}`,
     another: 'Un’altra',
     note: 'Dati inventati, non è consulenza.',
     why: {

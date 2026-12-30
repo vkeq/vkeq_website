@@ -55,7 +55,7 @@ export function buildEntrance(ctx) {
   });
 
   // Red carpet towards the treasury
-  rug(ctx, 19, 15, 21, 23, { inset: 0.4 });
+  rug(ctx, 19, 15, 21, 23, { inset: 0.4, fold: 0.875 }); // there is something under that corner: quests/seals.js
 
   // What one can only read about is of old oak, what the katana can break is of bright wood
   const oak = { 4: OAK };

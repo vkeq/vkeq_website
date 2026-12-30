@@ -75,10 +75,19 @@ const COLOURS = [
   ['#8ec4f0', '#23507a', '#0b1a2e'],
   // 68..71 are free for the forge, 72..79 for the trophies, 80..87 for the observatory and the cave, 88..95 for whoever lives here
 ];
+// the trophy hall: 72 black marble, 73 ivory, 74 and 75 the two marbles of its floor, 76 velvet, 77 the curtains
+Object.assign(COLOURS, {
+  72: ['#7f7492', '#3f364e', '#241c30', '#120d1a'],
+  73: ['#e9dcc9', '#c4b3aa', '#8f7c80', '#54445a'],
+  74: ['#594a66', '#352a44', '#1f172c'],
+  75: ['#97838a', '#6a5866', '#403248'],
+  76: ['#e04860', '#94183a', '#4c0b22', '#240510'],
+  77: ['#5566c8', '#28337e', '#141a48', '#090c24'],
+});
 const STRIPS = 96;
 const STEPS = 9;
 const SHINING = { 25: 2.2, 50: 0.95, 51: 0.95, 52: 0.95, 53: 1.5, 83: 1, 84: 1 }; // how strong the ones that shine by themselves are
-const METAL = [21, 23, 54, 56, 57, 85]; // gold and silver glint when the camera turns
+const METAL = [21, 23, 54, 56, 57, 72, 74, 75, 85]; // gold, silver, brass and polished marble glint when the camera turns
 
 /**
  * The colour table as a tiny picture: one column per strip. `changes` = { strip: [light .. dark] }.

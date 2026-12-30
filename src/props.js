@@ -13,7 +13,7 @@ import { Glows } from './fx.js';
 
 // Builds every room's props and interactables.
 // An interactable: { id, x, z, radius, prompt(), hit (Object3D for clicks), sound, action }.
-export function buildProps(scene, grid, world, kit, actions, quests) {
+export function buildProps(scene, grid, world, kit, actions, quests, bursts) {
   const items = [];
   const secret = {}; // the interactables of the secret rooms, until they are found
   const made = {}; // what a room gives to the quest that lives in it (`life` in main.js)
@@ -26,6 +26,7 @@ export function buildProps(scene, grid, world, kit, actions, quests) {
     world,
     actions,
     quests,
+    bursts,
     updaters, // (seconds, dt, now) at every frame. `now`: see main.js
     room: null, // the id of the room that is being built
     parent: scene, // where its own meshes go: in a secret room nothing may be added to the scene, or it is seen from outside

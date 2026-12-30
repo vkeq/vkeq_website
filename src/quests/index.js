@@ -5,6 +5,10 @@ import { store } from '../store.js';
 
 /** `hidden`: nobody hears of it before it is done. */
 export const QUESTS = [{ id: 'garden' }, { id: 'statues' }, { id: 'blade' }, { id: 'seals' }, { id: 'tape' }, { id: 'slime', hidden: true }, { id: 'crow', hidden: true }, { id: 'shadow', hidden: true }];
+/** The ones a visitor may hear of: a hidden one only when it is done. */
+export const listed = (quests) => QUESTS.filter((q) => !q.hidden || quests.has(q.id));
+/** Which of these names were `kept`: for a list that comes from the browser, where anything may be. */
+export const among = (names, kept) => names.filter((n) => Array.isArray(kept) && kept.includes(n));
 const KEY = 'vkeq-quests';
 
 export function createQuests(box = store) {

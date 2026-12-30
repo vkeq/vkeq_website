@@ -60,6 +60,8 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     random,
   );
 
+  quests.on('jolt', (much) => feel(much)); // something heavy moves somewhere else
+
   let goal = null; // what the visitor has touched
   const stroke = createStroke(scene, player, {
     start() {

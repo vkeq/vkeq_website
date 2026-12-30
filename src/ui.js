@@ -597,8 +597,21 @@ export function initHUD() {
 }
 
 let toastTimer = 0;
-/** A line in large letters that goes away by itself. */
+const news = []; // the lines that wait for their moment
+let speaking = false;
+/** A line in large letters that goes away by itself. Two never cover each other: it waits for the one before, and for an open panel to close. */
 export function toast(text) {
+  news.push(text);
+  if (!speaking) tellNews();
+}
+function tellNews() {
+  speaking = news.length > 0;
+  if (!speaking) return;
+  if (isPanelOpen()) return setTimeout(tellNews, 300);
+  inTheAir(news.shift());
+  setTimeout(tellNews, 1700);
+}
+function inTheAir(text) {
   const el = $('#room-toast');
   el.textContent = text;
   el.classList.remove('show');
@@ -609,7 +622,7 @@ export function toast(text) {
 }
 export function roomToast(id) {
   currentRoomId = id;
-  if (visited.size) toast(t('rooms.' + id)); // not the first room: its name is on the plate, and the sign of the house is there
+  if (visited.size && !speaking) inTheAir(t('rooms.' + id)); // not the first room: its name is on the plate, and the sign of the house is there
   visited.add(id);
   $('#hud-room').textContent = t('rooms.' + id);
 }
@@ -618,9 +631,9 @@ export function roomToast(id) {
  * A coin flies from a point of the screen to the counter, which counts it when it arrives. Nothing is shown before the first one.
  * `goal`: how many make the heap of gold grow, or null when it cannot grow any more.
  */
-export function takeCoin(n, from, goal, calm) {
-  const el = $('#hud-coins');
-  if (el.hidden) el.innerHTML = `${iconHTML('coin')}<b>0</b><span></span>`;
+export function takeCoin(n, from, goal, calm, what = 'coin') {
+  const el = $(`#hud-${what}s`);
+  if (el.hidden) el.innerHTML = `${iconHTML(what)}<b>0</b><span></span>`;
   el.hidden = false;
   const count = () => {
     el.querySelector('b').textContent = n;
@@ -630,7 +643,7 @@ export function takeCoin(n, from, goal, calm) {
   const to = el.querySelector('.px-ico').getBoundingClientRect();
   const coin = document.createElement('div');
   coin.className = 'coin-fly';
-  coin.innerHTML = iconHTML('coin');
+  coin.innerHTML = iconHTML(what);
   document.body.append(coin);
   const at = ({ x, y }) => ({ transform: `translate(${x}px, ${y}px)` });
   coin.animate([at({ x: from.x - 9, y: from.y - 9 }), at(to)], { duration: 380, easing: 'cubic-bezier(0.55, 0, 0.8, 0.6)' }).onfinish = () => {
@@ -757,7 +770,7 @@ export function createMinimap(grid, items) {
       bg.strokeRect(r.x0 * S + 1, r.z0 * S + 1, (r.x1 - r.x0 + 1) * S - 2, (r.z1 - r.z0 + 1) * S - 2);
     }
     bg.fillStyle = '#ffe9a8';
-    for (const it of items) if (seen[Math.round(it.z)]?.[Math.round(it.x)]) bg.fillRect(Math.round(it.x * S + 1), Math.round(it.z * S + 1), 2, 2);
+    for (const it of items) if (!it.secret && seen[Math.round(it.z)]?.[Math.round(it.x)]) bg.fillRect(Math.round(it.x * S + 1), Math.round(it.z * S + 1), 2, 2);
     dirty = false;
   }
   function draw(px, pz, t, yaw) {

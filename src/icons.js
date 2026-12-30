@@ -238,6 +238,24 @@ const ICONS = {
       '............',
     ],
   },
+  // seal: the V of the house in gold
+  seal: {
+    pal: { k: K, o: '#a8761c', y: '#f5c542', Y: '#ffe9a8' },
+    rows: [
+      '............',
+      'kkkk....kkk.',
+      'kYyok...kok.',
+      'kYyok..kYyk.',
+      '.kYyok.kYyk.',
+      '.kYyok.kyok.',
+      '..kYyokyyk..',
+      '..kYyokyok..',
+      '...kYyyyk...',
+      '...kYyyok...',
+      '....kyok....',
+      '.....kk.....',
+    ],
+  },
   // oil barrel
   barrel: {
     pal: { k: K, b: '#8c3b2e', i: '#4a4560', n: '#0a0a10' },

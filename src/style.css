@@ -1376,6 +1376,58 @@ canvas.equity {
   border-color: var(--accent);
 }
 
+/* the plaque of a trophy: how many are done, and the way to all of them */
+.quest-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+}
+.quest-foot .btn-row {
+  margin: 0;
+}
+/* the book of the quests */
+.quests {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quests li {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  align-items: baseline;
+  column-gap: 12px;
+  padding: 12px 0;
+}
+.quests li + li {
+  border-top: 2px solid var(--cell);
+}
+.quests .px-ico {
+  grid-row: span 2;
+  align-self: start;
+  width: 36px;
+  height: 36px;
+}
+.quests li:not(.done) .px-ico {
+  filter: grayscale(1) contrast(0.5) brightness(1.3); /* still under its veil */
+}
+#panel-body .quests h3,
+#panel-body .quests p {
+  margin: 0;
+}
+.quests p {
+  grid-column: 2 / -1;
+}
+.quests small {
+  font-size: 15px;
+  color: var(--muted);
+}
+.quests .done small {
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .logo-big,
 .logo-small {
   image-rendering: pixelated;
