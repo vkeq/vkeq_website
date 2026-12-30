@@ -10,6 +10,7 @@ import { breakFacts, createBreakables } from '../src/breakables.js';
 import { BEST, PITCH, TITLE, createRide, enter, glide, heading, place, snap, turn } from '../src/camera.js';
 import { falling, wayDown } from '../src/bamboo.js';
 import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../src/creatures.js';
+import { CAVE, TALL_FROM, cave, ground, outside } from '../src/cave.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
 import { byFirm, columns, ends } from '../src/figures.js';
 import { nextGoal } from '../src/hoard.js';
@@ -22,8 +23,9 @@ import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
 import { STEPS } from '../src/marks.js';
 import { createPlayer } from '../src/player.js';
 import { QUESTS, createQuests } from '../src/quests/index.js';
-import { createTrial, pixelSize, time } from '../src/render.js';
+import { LEVEL, createTrial, pixelSize, time } from '../src/render.js';
 import * as SKINS from '../src/skins.js';
+import { createSky } from '../src/sky.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
 import { rng } from '../src/textures.js';
@@ -601,6 +603,36 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
     assert.equal(plank.skin.getZ(i) - 1, end ? SKINS.END : SKINS.WOOD);
     if (!end) assert.ok(Math.abs(plank.skin.getX(i) - plank.skin.getX(0) - (plank.position.getZ(i) - plank.position.getZ(0)) * 256) < 2, 'the grain runs along it');
   }
+}
+
+// r-sky: the cave around the building, and what one sees in the telescope
+{
+  for (let x = 0; x < W; x++) for (let z = 0; z < H; z++) if (site.isFloor(x, z)) assert.ok(outside(x, z) < 0 && ground(x + 0.9, z) > LEVEL + 0.4 && ground(x, z + 0.9) > LEVEL + 0.4, `the rock holds up the tile ${x} ${z}`);
+  const { stones, mirrored, covers, crystals } = cave();
+  const triangles = (faces) => faces.reduce((n, f) => n + f.points.length - 2, 0);
+  const hidden = Object.values(covers).flat();
+  assert.ok(triangles(stones) + triangles(mirrored) + triangles(hidden) <= 15000, 'a phone draws all of it');
+  for (const f of [...stones, ...hidden]) {
+    assert.ok(f.points.length > 2 && f.points.flat().every(Number.isFinite) && f.shade >= 0 && f.shade <= 255);
+    assert.ok(f.points.every((p) => p[1] >= LEVEL - 1e-6), 'nothing goes on under the water: there it is the picture of what is over it');
+    // nothing tall where the camera could end up behind it
+    if (f.points.some((p) => p[1] > 3)) assert.ok(f.points.every(([x, , z]) => outside(x, z) > TALL_FROM - 7), `a pillar at ${f.points[0]}`);
+  }
+  assert.ok(crystals.length > 20 && Object.keys(CAVE).every((n) => n >= 80 && n < 88), 'the strips of this part');
+
+  const sky = createSky(60);
+  const middle = (n) => sky.bytes.slice((sky.size * n + 60 - sky.wide[n]) * 4, (sky.size * n + 61 + sky.wide[n]) * 4);
+  const bright = (l) => l.reduce((n, v, i) => n + (i % 4 < 3 ? v : 0), 0) / l.length;
+  const rough = (l) => l.reduce((n, v, i) => n + (i > 3 && i % 4 < 3 ? Math.abs(v - l[i - 4]) : 0), 0) / l.length;
+  sky.paint(0.1);
+  const far = bright(middle(6));
+  sky.paint(12);
+  assert.ok(bright(middle(6)) > far + 1, 'the trail grows as the katana gets near');
+  assert.ok(bright(middle(100)) > bright(middle(30)) * 2, 'the Earth is below');
+  const sharp = rough(middle(45));
+  sky.paint(12, 0.1);
+  assert.ok(rough(middle(45)) < sharp / 3, 'it starts out of focus');
+  assert.ok(sky.bytes.every((v, i) => i % 4 < 3 || v === 255), 'nothing of it is transparent');
 }
 
 console.log('check ok');

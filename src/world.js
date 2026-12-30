@@ -5,8 +5,9 @@ import { KitBatch, madeOf, palette } from './kit.js';
 import { LAYER, drops, solid } from './render.js';
 import { Glows, motes } from './fx.js';
 import { GONE, onWall } from './cutaway.js';
+import { CAVE, buildCave } from './cave.js';
 
-// The building: floors, walls, passages and torches made of KayKit pieces, on a rock in the night sky.
+// The building: floors, walls, passages and torches made of KayKit pieces, on a rock in an underground lake (cave.js).
 
 // What stands along each wall, from the west or from the north. Two tiles each: . plain, w window, s shelf, c cracked,
 // b broken, a passage under an arch, x the way into a secret room (its own module draws it: rooms/shrine.js and the others).
@@ -34,12 +35,6 @@ const TORCHES = {
   bio: [['east', 16.5], ['east', 22.5], ['south', 6.5]],
   social: [['west', 16.5], ['west', 22.5], ['east', 19.5, '#86b4f0'], ['south', 33.5, '#86b4f0']],
   trophies: [['north', 17.5], ['north', 22.5], ['west', 32.5], ['south', 18.5], ['south', 21.5], ['east', 30.5], ['east', 35.5]],
-};
-// Where a secret room is, nobody sees more than stones, as long as nobody knows about it.
-const COVER = {
-  shrine: [[30.6, 3.4, 1.1], [32.8, 9.6, 1.4], [34.2, 5.4, 0.9], [36.4, 8.2, 1.2], [35.6, 2.8, 1.5], [30.4, 10.4, 0.8]],
-  forge: [[9.4, 3.4, 1.2], [7.2, 9.6, 1.4], [5.8, 5.4, 1], [3.6, 8.2, 1.3], [4.4, 2.8, 1.1], [9.6, 10.4, 0.8]],
-  observatory: [[30.6, 29.6, 1.2], [33.2, 31.8, 1.5], [36.6, 30.2, 1.1], [31.4, 35, 1.4], [35, 34.6, 1], [37.4, 36.4, 1.3], [27.4, 31.4, 0.8]],
 };
 // The model called candle_triple has no flames: where its three wicks end, in its own units.
 export const WICKS = [[-0.01, 0.69, 0], [0.24, 0.87, -0.05], [0.2, 0.63, 0.14]];
@@ -85,7 +80,7 @@ function rock(random) {
 
 export function buildWorld(scene, grid, kit, cut) {
   const random = rng(42);
-  const paint = palette(MOSSY);
+  const paint = palette({ ...MOSSY, ...CAVE });
   const stone = solid({ map: paint, palette: true, grain: 0.16 });
   const glows = new Glows();
   const torches = [];
@@ -250,40 +245,8 @@ export function buildWorld(scene, grid, kit, cut) {
   const fixed = new KitBatch(kit);
   for (const [room, list] of Object.entries(TORCHES)) for (const [wall, along, cold] of list) torch(room, wall, along, cold);
 
-  // ---------- the rock it all stands on
-  const lids = {};
-  for (const id of SECRETS) {
-    const cover = new KitBatch(kit);
-    for (const [x, z, s] of COVER[id]) cover.add('rock' + Math.floor(random() * 4), x, -0.25, z, { turn: random() * 6, scale: [s * 2, s * 1.5, s * 2] });
-    lids[id] = put(cover);
-  }
-  {
-    const [x0, x1, z0, z1, round] = [-3, W + 2, -3, H + 2, 7];
-    // how far outside the island a point is (negative = inside)
-    const outside = (x, z) => {
-      const dx = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + round;
-      const dz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + round;
-      return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - round + Math.sin(x * 0.9) * 0.5 + Math.cos(z * 1.1 + x * 0.3) * 0.5;
-    };
-    const chunks = new Map();
-    const chunk = (x, z) => {
-      const key = Math.floor(x / 15) + ',' + Math.floor(z / 15);
-      if (!chunks.has(key)) chunks.set(key, new KitBatch(kit));
-      return chunks.get(key);
-    };
-    const covered = (x, z) => [0, 1].every((i) => [0, 1].every((j) => closed[z + j]?.[x + i] === FLOOR));
-    for (let x = x0 - 1; x <= x1; x += 2)
-      for (let z = z0 - 1; z <= z1; z += 2) {
-        const far = outside(x + 0.5, z + 0.5);
-        if (far > 0.6 || covered(x, z)) continue;
-        const turn = Math.floor(random() * 4) * QUARTER;
-        chunk(x, z).add(random() < 0.25 ? 'floor_dirt_large_rocky' : 'floor_dirt_large', x + 0.5, -0.09, z + 0.5, { turn, strips: { 0: 26, 1: 26, 2: 26, 5: 26, 7: 26, 3: 27, 4: 26, 9: 26, 10: 26 } });
-        const s = far > -1.6 ? 0.9 + random() * 1.5 : random() < 0.2 ? 0.25 + random() * 0.45 : 0;
-        const free = [-1, 0, 1, 2].every((i) => [-1, 0, 1, 2].every((j) => !grid.cells[z + j]?.[x + i])) || s < 0.8;
-        if (s && free && !grid.cells[z]?.[x] && !grid.cells[z + 1]?.[x + 1]) chunk(x, z).add('rock' + Math.floor(random() * 4), x + random(), -0.25, z + random(), { turn: random() * 6, scale: [s * 2, s * (1 + random()), s * 2], strips: {} });
-      }
-    for (const b of chunks.values()) put(b);
-  }
+  // ---------- the cave it stands in, and the rocks over each secret room as long as nobody knows about it
+  const lids = buildCave(kit, put, glows, scene, paint);
 
   const places = [];
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (closed[z][x] === FLOOR) places.push([x, z]);

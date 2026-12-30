@@ -1,0 +1,120 @@
+/* The telescope (telescope.js): a picture that covers everything. The panel is the one of the game without its frame;
+   what is beside the round picture lets the tap through, and a tap on the panel closes it (ui.js) */
+#panel#panel[data-skin='sky'] {
+  display: block;
+  padding: 0;
+  background: #030208;
+}
+#panel#panel[data-skin='sky'] .panel-box {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  background: none;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  animation: none;
+  pointer-events: none;
+}
+#panel[data-skin='sky'] .panel-head {
+  position: absolute;
+  z-index: 1;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  padding: 0;
+  background: none;
+}
+#panel[data-skin='sky'] :is(.panel-head::before, .panel-head h2, #panel-icon) {
+  display: none;
+}
+#panel[data-skin='sky'] #panel-close {
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+}
+#panel#panel[data-skin='sky'] #panel-body {
+  position: absolute;
+  inset: 0;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 24px;
+  overflow: hidden;
+  background: none;
+}
+.sky {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+}
+/* where the round picture is: the canvas reads it from here */
+.eyepiece {
+  width: min(100%, 66dvh, 620px);
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+.sky-words {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 12px;
+  text-align: center;
+}
+#panel#panel .sky-words p {
+  max-width: 24ch;
+  margin: 0;
+  font-size: 21px;
+  line-height: 27px;
+  text-wrap: balance;
+  text-shadow: var(--outline);
+}
+#panel#panel .sky-words .btn {
+  --c: var(--gold);
+  min-width: 190px;
+  margin: 0;
+  padding: 13px 26px;
+  pointer-events: auto;
+}
+html[data-device='phone'][data-orient='portrait'] .eyepiece {
+  margin: auto auto 0; /* near the words, and near the thumb */
+}
+html[data-device='phone'][data-orient='landscape'] #panel#panel[data-skin='sky'] #panel-body {
+  grid-template: 1fr / auto minmax(0, 1fr);
+  padding-block: 12px;
+}
+html[data-device='phone'][data-orient='landscape'] .eyepiece {
+  width: auto;
+  height: calc(100dvh - 24px);
+  margin: 0 0 0 6vw;
+}
+html[data-device='phone'][data-orient='landscape'] .sky-words {
+  align-self: center;
+  padding: 0;
+}
+
+/* somebody follows the katana: the words go, and one falls into the picture, through a flash, down to the dark in which the main site begins */
+.falls :is(.sky-words, .panel-head) {
+  visibility: hidden;
+}
+.falls .sky {
+  animation: fall-in 0.62s cubic-bezier(0.6, 0, 0.9, 0.5) forwards;
+}
+.falls::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  animation: dark 0.62s linear forwards;
+}
+@keyframes fall-in {
+  to { transform: scale(7); }
+}
+@keyframes dark {
+  0%, 46% { background: rgba(214, 236, 255, 0); }
+  72% { background: rgba(214, 236, 255, 0.82); }
+  100% { background: #03040c; }
+}

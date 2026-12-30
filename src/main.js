@@ -84,9 +84,9 @@ async function boot() {
   // ---------------- Renderer ----------------
   const { renderer } = engine;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0.06, 0.045, 0.21); // the night at the horizon: the rest of the sky follows from it
+  scene.background = new THREE.Color(0.04, 0.058, 0.18); // the mist on the lake at the horizon: the rest of the cave follows from it
 
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 90);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 140);
   let farther = 1; // narrow screens see the hero from farther away
   let renderHeight = 1;
   let [wide, tall] = [1, 1]; // the window, kept here: some browsers lay the whole page out again to answer

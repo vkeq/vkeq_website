@@ -34,6 +34,15 @@ export const BAYER = 'float bayer(ivec2 p){ int d = p.x ^ p.y; return (float((d 
 export const NOISE = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float puff(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }\n`;
 
+// The lake outside the walls (cave.js): how high its surface is, in tiles over the floor, and what lights it, seen from above.
+export const LEVEL = -0.9;
+export const lake = { value: null };
+/** How the water moves at w, `far` tiles from the eye: 0 to 1, mostly in the middle. Far away its waves are bigger, or they would be noise. */
+export const RIPPLE = `float ripple(vec2 w, float far, float t) {
+    w /= exp2(floor(log2(max(far * far * .0005, .3)) + .5));
+    return puff(w + t * .11) * .58 + puff(w * 1.7 - t * vec2(.07, .1) + 9.) * .42;
+  }\n`;
+
 // ------------------------------------------------------------------ 1. shapes
 const SOLID_VERTEX = `
   uniform float drops[${SLOTS}];
@@ -174,21 +183,29 @@ const LIGHT = (looks) => `
 
   vec3 faceOf(vec2 o) { vec3 n = vec3(o, 1. - abs(o.x) - abs(o.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); return normalize(n); }
   vec3 placeOf(ivec2 p, float d) { return vec3(((vec2(p) + .5) / size * 2. - 1.) * lens * d, -d); }
-  ${NOISE}  // The night: haze at the horizon, blue above, deep below, banks of cloud, and stars that stay still when the camera turns.
-  // The camera looks down, so all of this happens in a band of about ten degrees around the horizon.
+  ${NOISE}  // Outside the walls: a lake in the dark. No shape is drawn there, so this paints the water where the eye meets its surface, and over the horizon
+  // the mist and the dark of the vault. tLake is the light that lies on the water and how near the shore is: see cave.js.
+  ${RIPPLE}  uniform float time; uniform sampler2D tLake;
   vec3 night(ivec2 p) {
-    vec3 d = normalize(mat3(back) * vec3((u * 2. - 1.) * lens, -1.));
-    vec2 way = vec2(atan(d.z, d.x), asin(clamp(d.y, -1., 1.)));
-    float t = bayer(p) * .9, up = floor(smoothstep(-.2, .1, d.y) * 9. + t) / 9., down = floor(smoothstep(-.16, -.6, d.y) * 9. + t) / 9.;
-    vec3 c = haze * mix(mix(vec3(1.), vec3(.3, .55, .62), up), vec3(.32, .3, .42), down);
-    float ring = abs(way.x) / 3.1416, bank = puff(vec2(way.x * 5., way.y * 26.)) * .6 + puff(vec2(way.x * 13. + 7., way.y * 60.)) * .4;
-    bank = floor(clamp((bank - .5) * 3.4 * smoothstep(1., .9, ring) * smoothstep(-.34, -.12, d.y), 0., 1.) * 4. + t) / 4.; // the seam of the circle is hidden
-    c = mix(c, haze * vec3(1.35, 1.2, 1.25), bank * .55);
-    vec2 id = floor(way / .032); float k = h2(id + 3.7);
-    if (k > .45) {
-      vec2 a = (id + .2 + .6 * vec2(h2(id + 11.3), h2(id + 29.1))) * .032;
-      vec3 v = vec3(cos(a.x) * cos(a.y), sin(a.y), sin(a.x) * cos(a.y)) * mat3(back);
-      if (ivec2((v.xy / max(-v.z, 1e-3) / lens * .5 + .5) * size) == p) c += vec3(.8, .88, 1.) * (k - .45) * (k - .45) * 4. * (1. - bank);
+    vec3 d = mat3(back) * vec3((u * 2. - 1.) * lens, -1.), eye = back[3].xyz;
+    float t = bayer(p) * .9, up = d.y / length(d.xz), far = (eye.y - (${LEVEL.toFixed(2)})) / max(-up, 1e-4);
+    vec3 mist = haze * mix(vec3(1.05, 1.08, 1.), vec3(.2, .16, .3), floor(smoothstep(-.01, .3, up) * 9. + t) / 9.);
+    if (up > -.012) { // over the horizon two more rows of pillars, so far that they are only a shade of the mist
+      float b = atan(d.z, d.x) * 8.27606, a = b * .5; // 52 and 26 to a turn
+      vec2 i = floor(vec2(a, b)), g = abs(vec2(a, b) - i - .32 - .36 * vec2(h2(i.xx + 5.), h2(i.yy + 9.))) - (.07 + .16 * vec2(h2(i.xx + 1.), h2(i.yy + 2.))) * (1. + .7 * exp(-max(up, 0.) * 40.) + up * 2.2);
+      return mist * (g.x < 0. ? .74 : g.y < 0. && h2(i.yy) > .3 ? .87 : 1.);
+    }
+    vec2 w = eye.xz + normalize(d.xz) * far;
+    vec4 l = texture(tLake, (w + 44.) / 128.); l.rgb *= l.rgb;
+    float v = ripple(w, far, time), wave = step(.63 + t * .06, v);
+    vec3 c = mix(vec3(.004, .017, .034), haze * vec3(.8, 1., .95), floor(smoothstep(10., 120., far) * 9. + t) / 9.);
+    c += haze * vec3(.2, .62, .5) * wave * smoothstep(4., 60., far); // the waves catch the mist
+    c += floor(l.rgb * 6. + t) / 6. * (.22 + 1.1 * wave);
+    c = mix(c, vec3(.012, .075, .095), floor(l.a * 4. + t) / 4. * .6); // shallow water
+    if (l.a > .93 + .03 * sin(time * .8 + w.x * 1.7 + w.y * 2.3) && l.a < .998) c = haze * vec3(1.6, 2.2, 1.7);
+    if (far < 60.) { // a drop falls from the vault now and then, and makes a ring
+      vec2 id = floor(w / 7.); float k = h2(id + 3.1), n = time * .09 + k * 9., f = fract(n), r = distance(w, (id + .3 + .4 * vec2(h2(id + floor(n)), k)) * 7.);
+      if (abs(r - f * 1.9) < .03 + far * .0016 && f + t * .5 < .9) c += haze * vec3(1.2, 1.8, 1.4) * (1. - f);
     }
     return c;
   }
@@ -345,6 +362,7 @@ export function createEngine(canvas) {
     lampAt: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 0, 0, 1)), lamp: Array.from({ length: LIGHTS }, () => new THREE.Color(0, 0, 0)), ownAt: new THREE.Vector4(0, 0, 0, 1), own: new THREE.Color(0, 0, 0), heroSpot: heroSpot.value,
   });
   const u = light.uniforms;
+  Object.assign(u, { time, tLake: lake });
   const bright = pass(BRIGHT, { t: null });
   const blur = pass(BLUR, { t: null, d: new THREE.Vector2() });
   const end = pass(END, { t: null, b1: null, b2: null, b3: null, fade: 1 });

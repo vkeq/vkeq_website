@@ -73,8 +73,8 @@ const COLOURS = [
 ];
 const STRIPS = 96;
 const STEPS = 9;
-const SHINING = { 25: 2.2, 50: 0.95, 51: 0.95, 52: 0.95, 53: 1.5 }; // how strong the ones that shine by themselves are
-const METAL = [21, 23, 54, 56, 57]; // gold and silver glint when the camera turns
+const SHINING = { 25: 2.2, 50: 0.95, 51: 0.95, 52: 0.95, 53: 1.5, 83: 1, 84: 1 }; // how strong the ones that shine by themselves are
+const METAL = [21, 23, 54, 56, 57, 85]; // gold and silver glint when the camera turns
 
 /**
  * The colour table as a tiny picture: one column per strip. `changes` = { strip: [light .. dark] }.
