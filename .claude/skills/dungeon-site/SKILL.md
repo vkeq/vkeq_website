@@ -112,6 +112,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   what it `reaches`, then `breakables.js`, `creatures.js`, `rooms/shrine.js` (the wall, grass, bamboo) and `torches.js` answer. It alone slows the game
   for a blow (`pace()`) and shakes the picture (`feel(trauma, seconds)`, never with reduced motion). `burst.js` = sparks, splinters, coins, all from
   pools made at the start.
+  Holding the key (`swing(at, true)`, then `release()`) spins him once, after the shadow has taught it: `createHold()` in stroke.js says when. In that
+  stroke `hero.around` is how far he reaches on every side, and everything that asks `reaches()` or a reach of its own must honour it.
 - `src/torches.js` – a stroke puts out the nearest torch, another lights it. All out in a room: `NIGHT` (colder, lower lights; `BROWN` on
   brown stone). All 14 of `WAY` (hall, treasure room) out: footprints from the hero to the hollow wall, or into the garden. Torches catch fire
   again after 120 s, out of the picture. Some free cell centre must be closer than 1.5 to a torch.
@@ -149,6 +151,10 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   frame, then it costs nothing). All the trophies are one mesh, all the veils another. `src/questbook.js`: the panel of a plaque, and the list the book opens.
 - The five seals: `quests/seals.js` (`PLACES`) and their door `rooms/rounddoor.js`. Under the folded corner of a carpet: `fold` of `rug()`. `npm run qa:game`
   says if one can no longer be reached. What is said in the air waits for its turn and for an open panel to close (`tellNews` in ui.js).
+  `quests.tell('coins', { x, y, z, n })` rains coins that reach the counter. The three that come by themselves: `slime.js` (shy, gold, caught in a corner),
+  `crow.js` (`WAY` = its perches, from one to the next through the doors, up to the nest on the library shelf), `shadow.js` (ten seconds still in a ray:
+  a second body of the hero, its points pushed flat on the floor and up the wall). Asleep they cost no draw call. For photos and tests
+  `__dungeon.life.slime.come({ x, z })`, `.crow.come(k)` (perch k, 4 = the nest), `.shadow.come(s)` (second s of its dance, -3 = just before).
 - `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `dress()` puts scarf, strap and scabbard in the same skin as the
   body: no draw call more, and `kit.hero` stays as it is for the statues. The eyes are a mesh of their own, they blink. `BACK` and `grip()` say where
   the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.

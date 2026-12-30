@@ -1,4 +1,4 @@
-import { aim, createShake, createStroke } from './stroke.js';
+import { aim, createHold, createShake, createStroke } from './stroke.js';
 import { bumps } from './walk.js';
 import { createBreakables } from './breakables.js';
 import { createCreatures } from './creatures.js';
@@ -44,6 +44,8 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     },
   });
   breakables.build(props.breakables);
+  quests.on('whirl', () => stroke.whirl()); // his shadow has just taught it to him
+  quests.on('coins', ({ x, y, z, n }) => breakables.toss(x, y, z, n)); // what a quest pays, { x, y, z, n }
   const things = [...breakables.things, ...world.torches]; // what a tap leads to, to strike it
   const all = [...things, ...shrine.canes];
 
@@ -64,8 +66,13 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
   quests.on('jolt', (much) => feel(much)); // something heavy moves somewhere else
 
   let goal = null; // what the visitor has touched
+  const hold = createHold();
   const stroke = createStroke(scene, player, {
-    start() {
+    start(around) {
+      if (around) {
+        sfx.whirl();
+        return bursts.dust(hero.x, 0.05, hero.z, '#8d86a8', 8, { size: 0.26, spread: 0.5, force: 1.5, up: 0.2, long: 0.6 });
+      }
       const to = goal ? Math.atan2(goal.x - hero.x, goal.z - hero.z) : aim(hero, player.facing, [...(shrine.open ? all : [...things, shrine.target(hero)]).filter((t) => !t.gone), ...creatures.around(), ...life.flatMap((l) => l.around?.() ?? [])]);
       goal = null;
       player.face(Math.sin(to), Math.cos(to));
@@ -81,15 +88,21 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
   }
   wear();
 
-  function strike(lean) {
+  function strike(lean, around) {
     const { facing } = player;
     const now = performance.now() / 1000;
-    const broken = breakables.strike(hero, facing, now);
-    const felt = creatures.strike(hero, facing);
-    const touched = Math.max(...life.map((l) => l.strike?.(hero, facing) ?? 0)); // how much of it the visitor feels, 0 to 1
-    quests.tell('strike', { x: hero.x, z: hero.z, facing });
-    const blow = shrine.strike(hero, facing);
-    const canes = shrine.mow(hero, facing, lean, now);
+    const from = around ? { x: hero.x, z: hero.z, around } : hero; // with `around` reaches() answers for every side
+    const broken = breakables.strike(from, facing, now);
+    const felt = creatures.strike(from, facing);
+    const touched = Math.max(...life.map((l) => l.strike?.(from, facing) ?? 0)); // how much of it the visitor feels, 0 to 1
+    quests.tell('strike', { x: hero.x, z: hero.z, facing, around });
+    const blow = shrine.strike(hero, around ? Math.PI / 2 : facing); // spinning, he meets the wall on whatever side it is
+    const canes = shrine.mow(from, facing, lean, now);
+    if (around) {
+      feel(0.5, 0.05);
+      haptic(25);
+      for (let a = 0; a < 6.2; a += 0.52) bursts.sparks(hero.x + Math.sin(a) * around, 0.5, hero.z + Math.cos(a) * around, ['#ffffff', '#dfe7fb'], 1, { force: 0.35, up: 0.3, long: 0.7 });
+    }
     if (blow) {
       sfx[shrine.open ? 'collapse' : 'crack'](shrine.target(hero));
       haptic(shrine.open ? 60 : 25);
@@ -102,7 +115,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
       for (const [like, b] of new Map(broken.map((b) => [b.like, b]))) sfx.smash(like, b); // two barrels at once make one sound
       haptic(18);
       feel(0.38, 0.045);
-      torches.strike(facing); // the one that burns over it
+      torches.strike(facing, from); // the one that burns over it
     } else if (canes.length) {
       changed();
       sfx.cane(canes[0]);
@@ -110,8 +123,8 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
       feel(0.25, 0.045);
     } else if (touched) feel(touched, touched * 0.13);
     else if (felt) feel(0.15);
-    else if (torches.strike(facing)) haptic(14);
-    else {
+    else if (torches.strike(facing, from)) haptic(14);
+    else if (!around) {
       // steel on a wall, or on something that does not break
       for (let d = 0.5; d < 1.25; d += 0.15) {
         const [x, z] = [hero.x + Math.sin(facing) * d, hero.z + Math.cos(facing) * d];
@@ -138,10 +151,11 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     get rising() {
       return stroke.rising;
     },
-    /** Towards `at`, or else towards the nearest thing he can reach. */
-    swing(at = null) {
+    /** Towards `at`, or else towards the nearest thing he can reach. `held`: until release() the key is down, and who knows how to will spin. */
+    swing(at = null, held = false) {
       goal = at;
       stroke.swing();
+      if (held && quests.has('shadow')) hold.press();
     },
     /** He rolls towards `facing`: what stands in his way and can break does. */
     ram(facing) {
@@ -152,6 +166,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
       haptic(12);
       feel(0.2, 0.03);
     },
+    release: hold.release,
     gild(on) {
       golden = on;
       wear();
@@ -180,6 +195,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     },
     /** dt: seconds of the game, real: seconds of the visitor. Returns how many pixels to shift the picture, [right, up]. */
     update(dt, real, time) {
+      if (hold.update(real) && player.look) stroke.whirl(); // not with a hammer in his hand
       stroke.update(dt);
       creatures.update(dt, hero, time);
       breakables.update(dt, hero);

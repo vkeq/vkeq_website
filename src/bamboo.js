@@ -101,13 +101,14 @@ export function createBamboo({ parent, kit, material, spots, strips: { cane, lea
     strike(hero, facing, lean, now) {
       const hit = canes.filter((c) => !c.gone && reaches(hero, facing, c.x, c.z, THICK));
       for (const c of hit) {
+        const to = hero.around ? Math.atan2(c.x - hero.x, c.z - hero.z) : facing; // when he spins, away from him
         c.slope = [Math.cos(facing) * Math.tan(lean), -Math.sin(facing) * Math.tan(lean)];
         c.cut = Math.max(0.32, Math.min(0.85, CUT + (c.x - hero.x) * c.slope[0] + (c.z - hero.z) * c.slope[1]));
-        c.way = wayDown(c.x, c.z, facing - 0.8, c.tall - c.cut, (x, z) => !grid.isWall(Math.round(x), Math.round(z)) && !grid.hitsProp(x, z, 0.08));
+        c.way = wayDown(c.x, c.z, to - 0.8, c.tall - c.cut, (x, z) => !grid.isWall(Math.round(x), Math.round(z)) && !grid.hitsProp(x, z, 0.08));
         c.gone = now;
         c.t = calm ? 9 : 0;
         pose(c, 9); // its shadow is drawn once, where it will lie
-        bursts.pieces(c.x, c.cut, c.z, ['#e8dcae', '#a9cf74', '#6fa653'], 5, { way: { x: Math.sin(facing), z: Math.cos(facing) }, size: 0.045, spread: 0.05, force: 0.7 });
+        bursts.pieces(c.x, c.cut, c.z, ['#e8dcae', '#a9cf74', '#6fa653'], 5, { way: { x: Math.sin(to), z: Math.cos(to) }, size: 0.045, spread: 0.05, force: 0.7 });
       }
       return hit;
     },

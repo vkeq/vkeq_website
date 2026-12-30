@@ -10,7 +10,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Sixteen straight ways out of (c.x, c.z), each as long as it is free, at most `most` tiles. */
-function ways(c, most, free, random) {
+export function ways(c, most, free, random) {
   const start = random() * Math.PI;
   return Array.from({ length: 16 }, (_, i) => {
     const a = start + (i * Math.PI) / 8;
@@ -21,7 +21,7 @@ function ways(c, most, free, random) {
   });
 }
 /** The way that ends farthest from the hero without passing under his feet. */
-function flee(c, most, hero, free, random) {
+export function flee(c, most, hero, free, random) {
   let best = null;
   let most_ = -Infinity;
   for (const w of ways(c, most, free, random)) {

@@ -242,6 +242,7 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
     /** The stroke of a hero who looks towards `facing`. Returns how many tufts it has cut. */
     mow(hero, facing) {
       const now = time.value;
+      const reach = hero.around ?? REACH;
       // not what is cut already: strokes come four in a second, and what still flies must not start again
       const falls = (x, z) => reaches(hero, facing, x, z, 0) && now - cut[(Math.floor((z - BOX.z0) * FINE) * WIDE + Math.floor((x - BOX.x0) * FINE)) * 2] > BACK + GROWS / 2;
       let gone = 0;
@@ -250,19 +251,19 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
         const d = Math.hypot(dx, dz) || 1;
         if (falls(x, z)) gone++;
         // what it does not reach feels the air of the blade, which goes from his left to his right
-        const air = Math.max(0, 1 - d / (REACH * 1.8)) * 7;
+        const air = Math.max(0, 1 - d / (reach * 1.8)) * 7;
         speed[i * 2] -= (dz / d) * air;
         speed[i * 2 + 1] += (dx / d) * air;
       });
       for (let i = 0; i < LOOSE; i++) {
-        const [x, z] = [hero.x, hero.z].map((v) => v + (random() * 2 - 1) * REACH);
+        const [x, z] = [hero.x, hero.z].map((v) => v + (random() * 2 - 1) * reach);
         if (!falls(x, z) || Math.min(far(things, x, z), far(path, x, z), x - BOX.x0, BOX.x1 - x, z - BOX.z0, BOX.z1 - z) < 0) continue;
         const n = tufts.length + (next = (next + 1) % loose.length);
         at.array.set([x, z, 0.2 + random() * 0.2, 1 + random() * 0.999], n * 4);
         bend.array[n * 3 + 2] = warmth(x, z);
       }
       at.needsUpdate = true;
-      around(hero.x, hero.z, REACH, (i, x, z) => {
+      around(hero.x, hero.z, reach, (i, x, z) => {
         if (falls(x, z)) cut.set([now + SWEEP * (0.5 + 0.5 * Math.sin(facing - Math.atan2(x - hero.x, z - hero.z))), Math.atan2(z - hero.z, x - hero.x)], i * 2);
       });
       field.needsUpdate = true;

@@ -183,8 +183,8 @@ function resetSheet() {
 }
 
 // ---------------- Content panels ----------------
-export function controlsHTML() {
-  if (device.touch) return `<div class="controls">${t('controlsTouch').map((l) => `<div>\u25B8 ${l}</div>`).join('')}</div>`;
+export function controlsHTML(whirl) {
+  if (device.touch) return `<div class="controls">${[...t('controlsTouch'), ...(whirl ? [t('whirl')[0]] : [])].map((l) => `<div>\u25B8 ${l}</div>`).join('')}</div>`;
   const c = t('controls');
   return `<div class="controls">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>←</kbd><kbd>→</kbd> ${c[0]}</div>
@@ -194,6 +194,7 @@ export function controlsHTML() {
       <div><kbd>CLICK</kbd> ${c[1]}</div>
       <div><kbd>E</kbd> ${c[2]}</div>
       <div><kbd>${c[10]}</kbd> ${c[9]}</div>
+      ${whirl ? `<div><kbd>${c[10]}</kbd> ${t('whirl')[1]}</div>` : ''}
       <div><kbd>${c[7]}</kbd> <kbd>Q</kbd><kbd>R</kbd> ${c[5]}</div>
       <div><kbd>${c[8]}</kbd> ${c[6]}</div>
     </div>`;
@@ -216,7 +217,8 @@ const leads = (go) =>
       }),
     );
 
-export const showWelcome = panel((go) => {
+/** `whirl`: the visitor has learnt the spinning stroke. */
+export const showWelcome = panel((go, whirl) => {
   openPanel(
     t('welcomeTitle'),
     `<p class="lead">${t('welcomeLead')(esc(CONFIG.name))}</p>
@@ -224,7 +226,7 @@ export const showWelcome = panel((go) => {
        .map(([id, what]) => roomButton(id, what))
        .join('')}</div>
      <p class="rumour">${iconHTML('katana')}${t('welcomeRumour')}</p>
-     ${controlsHTML()}`,
+     ${controlsHTML(whirl)}`,
     { icon: 'scroll', skin: 'paper', after: () => leads(go) },
   );
 });
@@ -601,25 +603,27 @@ let toastTimer = 0;
 const news = []; // the lines that wait for their moment
 let speaking = false;
 /** A line in large letters that goes away by itself. Two never cover each other: it waits for the one before, and for an open panel to close. */
-export function toast(text) {
-  news.push(text);
+export function toast(text, seconds = 1.6) {
+  news.push([text, seconds]);
   if (!speaking) tellNews();
 }
 function tellNews() {
   speaking = news.length > 0;
   if (!speaking) return;
   if (isPanelOpen()) return setTimeout(tellNews, 300);
-  inTheAir(news.shift());
-  setTimeout(tellNews, 1700);
+  const [text, seconds] = news.shift();
+  inTheAir(text, seconds);
+  setTimeout(tellNews, seconds * 1000 + 100);
 }
-function inTheAir(text) {
+function inTheAir(text, seconds = 1.6) {
   const el = $('#room-toast');
   el.textContent = text;
   el.classList.remove('show');
   void el.offsetWidth;
+  el.style.setProperty('animation-duration', `${seconds}s`, 'important'); // also over the one of prefers-reduced-motion
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+  toastTimer = setTimeout(() => el.classList.remove('show'), seconds * 1000);
 }
 export function roomToast(id) {
   currentRoomId = id;

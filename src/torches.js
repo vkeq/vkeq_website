@@ -107,10 +107,10 @@ export function createTorches({ camera, world, grid, hero, shrine, bursts, marks
     moved: (room) => (here = room),
     /** The wall has fallen: the way goes on. */
     opened: () => torchFacts.trail && lead(),
-    /** The nearest torch that the stroke reaches goes out, or catches fire. Returns it. */
-    strike(facing) {
+    /** The nearest torch that the stroke reaches goes out, or catches fire. Returns it. `from`: for reaches(), see stroke.js. */
+    strike(facing, from = hero) {
       const far = (t) => Math.hypot(t.x - hero.x, t.z - hero.z);
-      const [t] = torches.filter((t) => reaches(hero, facing, t.x, t.z, t.r)).sort((a, b) => far(a) - far(b));
+      const [t] = torches.filter((t) => reaches(from, facing, t.x, t.z, t.r)).sort((a, b) => far(a) - far(b));
       if (!t) return null;
       quiet = 0;
       const y = Math.max(0.3, t.pos.y - 0.1 - drops.value[t.slot]); // on a wall that is cut away it is lower

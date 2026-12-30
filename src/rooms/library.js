@@ -46,6 +46,8 @@ export function buildLibrary(ctx) {
   on(west, 'coin_stack_small', 19.5, 1.0, { x: -0.42, z: 0.24, scale: 0.9 });
   glows.halo(10.86, 0.86, 14.95, 0.9, '#ffae4a', 0.3, north.slot);
   on(north, 'ladder', 4.32, 0, { z: 0.82, lean: [-0.3, 0] });
+  // up there something shines: the nest of the crow (quests/crow.js)
+  for (const [dx, dy, dz] of [[-0.08, 0.17, 0.12], [0.12, 0.24, 0], [0.02, 0.2, -0.06]]) glows.glint(3.2 + dx, 1.98 + dy, 14.76 + dz, '#ffe9b0', north.slot);
   ctx.solid(4.32, 15.15, 0.24, 0.16);
 
   fireplace(ctx, north, on);

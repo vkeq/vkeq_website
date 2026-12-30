@@ -164,7 +164,7 @@ async function boot() {
   const actions = {
     welcome() {
       hints.done('board');
-      UI.showWelcome(goTo);
+      UI.showWelcome(goTo, quests.has('shadow'));
     },
     bio: after(250, UI.showBio),
     performance: after(650, UI.showPerformance),
@@ -236,6 +236,7 @@ async function boot() {
       sfx.trophy();
       haptic(30);
       UI.toast(t('trophyWon')(t('quests')[id][0]));
+      if (id === 'shadow') UI.toast(t('whirl')[0], 3.6); // how to do what he has just learnt
     }, 1700), // after the name of the passage it has opened
   );
 
@@ -405,16 +406,17 @@ async function boot() {
     if (UI.isPanelOpen() || action.busy || !walk.roll(x, z)) return;
     stopPath();
     letGo();
+    action.release();
     if (!calm.matches) player.roll(ROLL.time); // or else it is a quick step
     sfx.roll(pos);
     quests.tell('roll', { x: pos.x, z: pos.z });
   }
   let later = null; // what was asked for during a roll waits until he is on his feet
-  function swing(at) {
+  function swing(at, held) {
     if (walk.rolling) return void (later = () => swing(at));
     initAudio();
     stopPath();
-    action.swing(at);
+    action.swing(at, held);
     hints.done('strike');
   }
   function interact(it) {
@@ -460,7 +462,7 @@ async function boot() {
     const k = e.key.toLowerCase();
     if ((k === ' ' || k === 'enter') && e.target.closest?.('a, button')) return; // that button is chosen with the keyboard
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-    if (k === ' ') return swing();
+    if (k === ' ') return (e.repeat && quests.has('shadow')) || swing(null, true); // who knows the spinning stroke holds it down
     if (k === 'e' || k === 'enter') {
       if (nearest && !e.repeat) interact(nearest);
       return;
@@ -478,7 +480,7 @@ async function boot() {
     if (way === pressed.way && e.timeStamp - pressed.t < TWICE) roll(...way);
     pressed = { way, t: e.timeStamp };
   });
-  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('keyup', (e) => (keys.delete(e.key.toLowerCase()), e.key === ' ' && action.release()));
   window.addEventListener('blur', () => keys.clear());
   document.addEventListener('click', (e) => {
     if (!started) return;
@@ -564,11 +566,13 @@ async function boot() {
     });
   // the stroke answers when the finger comes down, not when it leaves
   const btnStrike = $('#btn-strike');
-  btnStrike.addEventListener('pointerdown', () => {
+  btnStrike.addEventListener('pointerdown', (e) => {
     if (UI.isPanelOpen()) return;
-    swing();
+    swing(null, true);
+    btnStrike.setPointerCapture?.(e.pointerId); // wherever the finger goes, the button hears when it leaves
     btnStrike.animate?.({ scale: [0.84, 1] }, 160);
   });
+  btnStrike.addEventListener('lostpointercapture', action.release);
   btnStrike.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // two quick strokes are not a double tap
   btnStrike.addEventListener('click', (e) => !e.detail && swing()); // chosen with a key or a screen reader
   $('#btn-menu').addEventListener('click', () => {
@@ -787,7 +791,7 @@ async function boot() {
     const playing = started && !UI.isPanelOpen();
     if (playing && nearest) {
       const text = typeof nearest.prompt === 'function' ? nearest.prompt() : nearest.prompt;
-      UI.setPrompt(text, onScreen(nearest.x, 2.1, nearest.z), device.touch, taken);
+      UI.setPrompt(text, onScreen(nearest.x, nearest.high ?? 2.1, nearest.z), device.touch, taken);
       prompt.classList.toggle('spent', !!coming); // out of sight, but a second press still finds it
       btnAction.hidden = !device.touch;
     } else {
@@ -873,6 +877,7 @@ async function boot() {
     shrine,
     quests,
     actions,
+    life: { seals: life[0], slime: life[1], crow: life[2], shadow: life[3] },
     get walking() {
       return !!path;
     },

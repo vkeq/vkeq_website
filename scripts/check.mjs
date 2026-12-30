@@ -2,7 +2,7 @@
 // the hero and the katana, the creatures, the secret garden, the verses, the panels, the sounds, the tape on the PC, the torches (no browser needed)
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { Color, Group, Matrix4, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three';
+import { CatmullRomCurve3, Color, Group, Matrix4, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three';
 import { AIR, ECHO, EVENTS, NOW_AND_THEN, PACKS, PLACES, heard, pick, sfx, takesOf } from '../src/audio.js';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
@@ -799,6 +799,128 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   loose.things.forEach((t) => site.removeCollider(t.box));
   // what hangs: how far under its nail, on which wall
   assert.deepEqual([hangs(0), hangs(1.55), hangs(9), hangs(0.5, 0), hangs(0.5, Math.PI / 2), hangs(0.5, -Math.PI / 2)], [0, 31, 31, 42, 74, 138]);
+}
+
+// ---- r-life: the golden slime, the crow, the shadow, and the stroke it teaches
+{
+  const { corners, moveGold, newGold } = await import('../src/quests/slime.js');
+  const { WAY, createCrow, createWait, route } = await import('../src/quests/crow.js');
+  const { FEEL, LONG, WAIT, createShadow, dance, under } = await import('../src/quests/shadow.js');
+  const { createHold } = await import('../src/stroke.js');
+  const dt = 1 / 60;
+  const news = () => {
+    const all = { done: [], told: [] };
+    return Object.assign(all, { has: (id) => all.done.includes(id), tell: (what, more) => all.told.push([what, more]), finish: (id) => all.done.push(id) });
+  };
+
+  // the slime: always in its room and never in a thing, quicker than who walks and slower than who runs
+  const free = (x, z, r) => [-r, r].every((a) => [-r, r].every((b) => site.roomAt(Math.round(x + a), Math.round(z + b)) === 'entrance'));
+  let stuck = 0;
+  for (let i = 0; i < 12; i++) {
+    const c = newGold(16 + random() * 8, 16 + random() * 7);
+    const who = { x: 20, z: 20 };
+    let [gone, flown] = [0, 0];
+    for (let t = 0; t < 20; t += dt) {
+      const from = { x: c.x, z: c.z };
+      const said = moveGold(c, dt, who, free, random);
+      const far = Math.hypot(c.x - who.x, c.z - who.z);
+      if (c.hop && far < 3) (gone += Math.hypot(c.x - from.x, c.z - from.z)), (flown += dt);
+      if (said === 'stuck') stuck++;
+      assert.ok(free(c.x, c.z, 0.2) && c.y >= 0 && c.y < 0.6, `the golden slime at ${c.x}, ${c.z}`);
+      if (far > 1) (who.x += ((c.x - who.x) / far) * 4.2 * dt), (who.z += ((c.z - who.z) / far) * 4.2 * dt);
+    }
+    assert.ok(gone / flown > 4 && gone / flown < 5.6, `it flees at ${gone / flown} tiles a second`);
+  }
+  assert.ok(stuck > 3, `a corner stops it: ${stuck} times in four minutes`);
+  const lonely = newGold(20, 20);
+  let alone = 0;
+  while (moveGold(lonely, dt, { x: 32, z: 20 }, free, random) !== 'bored') alone += dt;
+  assert.ok(alone > 24 && alone < 28, `it waits ${alone} seconds for somebody`);
+  const tiles = Array.from({ length: 11 }, (_, i) => ({ x: 15 + i, z: 20 }));
+  assert.ok(corners(tiles, { x: 20, z: 20 }, (x) => x > 20).every((p) => p.x < 18), 'it comes where nobody is looking');
+
+  // the key of the katana: held down he spins once, tapped as quickly as one likes he never does
+  const hold = createHold();
+  const spins = (presses, down, every) => {
+    let n = 0;
+    for (let i = 0; i < presses; i++)
+      for (let t = 0; t < every; t += dt) {
+        if (t === 0) hold.press();
+        if (t < down && t + dt >= down) hold.release();
+        n += hold.update(dt);
+      }
+    return n;
+  };
+  assert.deepEqual([spins(20, 0.1, 0.15), spins(8, 0.3, 0.5), spins(1, 0.6, 1), spins(3, 2, 3)], [0, 0, 1, 3]);
+  const round = { x: 0, z: 0, around: 1.7 };
+  for (let a = 0; a < 6.3; a += 0.3) assert.ok(reaches(round, 1, Math.sin(a) * 1.9, Math.cos(a) * 1.9) && !reaches(round, 1, Math.sin(a) * 2.1, Math.cos(a) * 2.1), 'spinning he reaches all around');
+
+  // the shadow: ten seconds in the light, not one less
+  const ray = { x: 20, y: 1.18, z: 14.5, w: 0.42, h: 0.46, along: 'x', way: [0.9, -1.3, 3.4], slot: 0 };
+  assert.ok(under(ray, 20.45, 16.2) && under(ray, 20.8, 17.6) && !under(ray, 20.45, 14.3) && !under(ray, 21.8, 16.2) && !under(ray, 20.9, 18.5));
+  assert.deepEqual([dance(0), dance(LONG)], [{ away: 0, bow: 0, turns: 0 }, { away: 0, bow: 0, turns: 2 }]);
+  assert.ok(dance(3.2).bow === 1 && dance(7).away === 1);
+  const quests = news();
+  const who = { x: 20.45, z: 16.2 };
+  const body = createPlayer(models);
+  body.root.position.set(who.x, 0, who.z);
+  const stage = new Scene();
+  stage.add(body.root);
+  const shadow = createShadow({ scene: stage, world: { glows: { shafts: [ray] } }, grid: site, kit: models, cut: createCutaway(), bursts: { sparks() {} }, player: body, hero: who, quests });
+  const twin = stage.children.at(-1);
+  const stand = (seconds, more = {}) => {
+    for (let t = 0; t < seconds; t += dt) shadow.update(0, dt, { playing: true, speed: 0, striking: false, room: 'entrance', camera: { position: { x: 20, y: 6, z: 26 } }, ...more });
+  };
+  stand(WAIT - 0.1);
+  assert.ok(!twin.visible && FEEL < WAIT);
+  stand(0.3);
+  assert.ok(twin.visible, 'it lets go');
+  stand(4);
+  assert.ok(Math.hypot(twin.position.x - who.x, twin.position.z - who.z) > 1.2, 'and steps aside');
+  stand(0.4, { speed: 4 });
+  assert.ok(!twin.visible && !quests.done.length, 'who moves calls it back, and has learnt nothing');
+  stand(WAIT - 0.2);
+  assert.ok(!twin.visible, 'it starts again from the beginning');
+  stand(LONG + 1);
+  assert.deepEqual([twin.visible, quests.done, quests.told], [false, ['shadow'], [['whirl', undefined]]]);
+
+  // the crow: it calls less and less often, waits for ever, and leads through the doors to its nest
+  for (let i = 1; i < WAY.length; i++) {
+    const flight = new CatmullRomCurve3(route(WAY[i - 1], WAY[i]).map((p) => new Vector3(p.x, p.y, p.z)), false, 'centripetal');
+    for (const p of flight.getSpacedPoints(60).slice(0, -3)) assert.ok(p.y > 1.2 && site.isFloor(Math.round(p.x), Math.round(p.z)), `the crow flies into a wall at ${p.x}, ${p.z}`);
+  }
+  const wait = createWait();
+  wait.start();
+  const calls = [];
+  for (let t = 0; t < 600; t += dt) if (wait.update(dt, 5) === 'call') calls.push([t, wait.loud]);
+  assert.ok(calls.length < 14 && calls.every(([t, loud], i) => !i || (t - calls[i - 1][0] >= 12 && loud < calls[i - 1][1])), 'never more than one call in 12 seconds, each one quieter');
+  assert.deepEqual([wait.update(dt, 2, true), wait.update(dt, 2)], [null, 'go'], 'it flies on when he is near, but not from its nest');
+
+  const hides = createCutaway();
+  for (const [x, z] of [[17, 17], [23, 17], [17, 22], [23, 22]]) hides.add(x, z, 0.46, 2);
+  const [guest, goals, props] = [{ x: 20, z: 21 }, news(), { items: [] }];
+  const crow = createCrow({ scene: new Scene(), world: { hidden: {} }, grid: site, kit: models, cut: hides, bursts: { pieces() {}, sparks() {} }, hero: guest, props, quests: goals, calm: { matches: false } });
+  const view = new PerspectiveCamera(36, 1.7, 0.1, 60);
+  view.position.set(20, 6, 30);
+  view.lookAt(20, 0.5, 19);
+  view.updateMatrixWorld();
+  const live = (seconds, follows) => {
+    for (let t = 0; t < seconds; t += dt) {
+      crow.update(t, dt, { camera: view, room: site.roomAt(Math.round(guest.x), Math.round(guest.z)), playing: true });
+      const [dx, dz] = [crow.here.x - guest.x, crow.here.z - guest.z];
+      const far = Math.hypot(dx, dz);
+      if (follows && crow.here.doing === 'stand' && far > 1.5) (guest.x += (dx / far) * 4 * dt), (guest.z += (dz / far) * 4 * dt);
+    }
+  };
+  live(89);
+  assert.equal(crow.here.step, -1, 'not before 90 seconds');
+  live(200);
+  assert.deepEqual([crow.here.step, crow.here.doing], [0, 'stand'], 'who does not follow finds it still there');
+  live(60, true);
+  assert.deepEqual([crow.here.step, crow.here.doing, props.items.length], [WAY.length - 1, 'stand', 1], 'it waits at the nest');
+  props.items[0].action();
+  live(3);
+  assert.deepEqual([goals.done, goals.told.map(([what, { n }]) => [what, n]), props.items.length], [['crow'], [['coins', 20]], 0]);
 }
 
 console.log('check ok');

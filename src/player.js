@@ -208,7 +208,7 @@ function eyeShape() {
 export function createPlayer(kit) {
   const { clips } = kit.hero;
   const bones = withTails(kit.hero.bones);
-  const body = dress(kit.hero, bones);
+  const body = (kit.hero.dressed ??= dress(kit.hero, bones)); // his shadow has the same (quests/shadow.js)
   const root = new THREE.Group();
   const model = new THREE.Group();
   model.scale.setScalar(UNIT);
