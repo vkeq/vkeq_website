@@ -6,9 +6,9 @@
 
 **vkeq's dungeon** is the personal website of vkeq, a futures & options trader, built as a small
 dungeon crawler. There are no pages to scroll: you walk a little hooded hero, a katana on the back, through
-torch-lit stone rooms. Every room keeps a piece of the keeper's world: who vkeq is, the trading style, the
-numbers and the socials. Along the way, barrels, gold and old books hide short stories from market history, and
-whatever the katana can reach breaks.
+torch-lit stone rooms on a rock in the middle of an underground lake. Every room keeps a piece of the keeper's world: who vkeq is, the trading style, the
+numbers and the socials. Along the way, barrels, gold and old books hide short stories from market history,
+whatever the katana can reach breaks, and quests lead to rooms that are on no map.
 
 The whole dungeon is real-time 3D drawn in chunky pixels, with real light and shadows, and the view turns all
 around the hero. It plays in the browser on desktop and mobile, in English or Italian, with recorded
@@ -19,7 +19,7 @@ sounds and its own quiet music.
 ## The map
 
 <p align="center">
-  <img src="docs/readme/map.png" alt="The dungeon from above: Library to the west, Treasure Room to the north, Portal Room to the east, Entrance Hall in the middle" width="100%" />
+  <img src="docs/readme/map.png" alt="The dungeon from above: Library to the west, Treasure Room to the north, Portal Room to the east, Trophy Hall to the south, Entrance Hall in the middle" width="100%" />
 </p>
 
 ### I · The Entrance Hall
@@ -48,6 +48,17 @@ To the east the light turns violet and crystals grow out of the walls. A ring of
 portal, watched by two stone guardians, and a circle of light glows on the floor. The altars hold floating sigils,
 each one a gateway to the keeper's world beyond the dungeon.
 
+### V · The Trophy Hall
+
+South of the entrance, pedestals wait under red velvet, one for each quest. The plaque gives a hint and nothing more;
+when the quest is done the cloth falls and the trophy is there, and the open book by the carpet keeps the list. In the
+east wall sits a round door of stone with five empty hollows. Nobody remembers it ever moving.
+
+### And what the map does not show
+
+Three more rooms. One of them sounds hollow, one is kept shut by two golden animals, and one is the only place down here
+from which you can see the sky.
+
 ## How to explore
 
 | | Desktop | Phone / tablet |
@@ -55,6 +66,7 @@ each one a gateway to the keeper's world beyond the dungeon.
 | Walk | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys, or click the floor | Drag from the bottom left (a joystick comes under the thumb), or tap the floor |
 | Run | Hold <kbd>Shift</kbd> | Push the joystick all the way |
 | Look around | Drag with the mouse, or <kbd>Q</kbd> <kbd>R</kbd>; the wheel zooms | Drag with a finger anywhere else; two fingers zoom |
+| Roll | The same direction twice, quickly | A quick flick of the thumb on the joystick |
 | Interact | Walk up to an object and press <kbd>E</kbd>, or click it or its prompt | Tap the object, its prompt or the **A** button |
 | Strike with the katana | <kbd>Space</kbd>, or click a barrel, a crate, a vase or a torch | The katana button, or tap a barrel, a crate, a vase or a torch |
 | Go to a room | **Menu** (or <kbd>M</kbd>), then the room on the map | **Menu**, then the room on the map |
@@ -62,6 +74,9 @@ each one a gateway to the keeper's world beyond the dungeon.
 
 - **The notice board** explains everything. On a computer it opens as soon as you enter; on a phone or a tablet three small hints
   show how to walk, read and strike, and the board waits on its wall.
+- **Quests**: the Trophy Hall lists them, each with a hint. A few have no hint at all, and their pedestal appears only once you
+  have found them. The game remembers the finished ones only if you said yes to its question at the entrance.
+- **Things move as you pass**: banners and chains swing, vases wobble, stools and crates slide, coins scatter.
 - **Turn the view** as you like: walls and pillars that would hide you sink into the ground.
 - **Break things**: coins jump out, the pieces stay on the floor, and barrels, crates and vases are back when you return.
   With 10, 25 and 50 coins a heap of gold grows. The animals are safe, they run away.
@@ -94,6 +109,10 @@ each one a gateway to the keeper's world beyond the dungeon.
   </tr>
   <tr>
     <td><img src="docs/readme/shot-oil.png" alt="Market anecdote from the oil barrels" /><br /><sub><b>Market lore.</b> Knock on the big barrels for a story about oil.</sub></td>
-    <td><img src="docs/readme/map.png" alt="Dungeon map" /><br /><sub><b>The full map.</b> Four rooms, or so they say.</sub></td>
+    <td><img src="docs/readme/shot-tape.png" alt="The game Read the tape on the PC of the library" /><br /><sub><b>Read the tape.</b> Twenty seconds of invented trades: who is in control?</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/readme/shot-trophies.png" alt="Trophy hall with pedestals under red cloth" /><br /><sub><b>Trophy Hall.</b> Every cloth hides the prize of a quest.</sub></td>
+    <td><img src="docs/readme/map.png" alt="Dungeon map" /><br /><sub><b>The full map.</b> Five rooms, or so they say.</sub></td>
   </tr>
 </table>

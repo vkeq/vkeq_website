@@ -641,6 +641,7 @@ export function takeCoin(n, from, goal, calm, what = 'coin') {
   if (el.hidden) el.innerHTML = `${iconHTML(what)}<b>0</b><span></span>`;
   el.hidden = false;
   const count = () => {
+    el.querySelector('img').alt = t(what + 's');
     el.querySelector('b').textContent = n;
     el.querySelector('span').textContent = goal ? `/ ${goal}` : '';
   };

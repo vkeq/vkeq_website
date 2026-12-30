@@ -137,7 +137,7 @@ export function buildPortals(ctx) {
 
   // ---------- crystals: a tall one and the small ones around it
   const cluster = (cx, cz, tall, n, own = 0) => {
-    stirred.push({ x: cx, z: cz, what: 'crystal' });
+    stirred.push({ x: cx, z: cz, what: 'splinter' });
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + cx * 3 + cz;
       const far = i ? (0.17 + 0.09 * (i % 3)) * tall : 0;
@@ -176,7 +176,7 @@ export function buildPortals(ctx) {
   }
 
   // ---------- what the katana can break
-  for (const [kind, bx, bz] of [['vase', 28.98, 18.15], ['vase', 28.98, 21.0], ['vase', 31.5, 24.1], ['vase', 35.6, 24.12], ['crate', 38.05, 17.1], ['vase', 37.95, 20.4], ['barrel', 29.0, 22.2], ['stool', 36.7, 21.6], ['bottle', 37.1, 22.8], ['bottle', 36.95, 20.3], ['bottle', 32.05, 23.5]]) ctx.breakable(kind, bx, bz, bx * 5 + bz);
+  for (const [kind, bx, bz] of [['vase', 28.98, 18.15], ['vase', 28.98, 21.0], ['vase', 31.5, 24.1], ['vase', 35.6, 24.12], ['crate', 38.05, 17.1], ['vase', 37.95, 20.4], ['barrel', 29.0, 22.2], ['stool', 37.0, 21.3], ['bottle', 36.5, 23.1], ['bottle', 37.5, 20.55], ['bottle', 32.05, 23.5]]) ctx.breakable(kind, bx, bz, bx * 5 + bz);
 }
 
 // ------------------------------------------------ pieces of this room

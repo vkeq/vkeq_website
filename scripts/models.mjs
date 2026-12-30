@@ -5,20 +5,17 @@
 //   git clone --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 <dir>/heroes
 //   node scripts/models.mjs <dir>
 //
-// To use one more model, add its name to PIECES and run it again.
+// To use one more model, add its name to PIECES and run it again. Every visitor downloads all of them: leave out what no room uses.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 
 const PIECES = `
-  wall wall_half wall_archedwindow_gated wall_arched wall_broken wall_cracked wall_shelves wall_doorway
-  pillar column barrier barrier_column
+  wall wall_archedwindow_gated wall_broken wall_cracked pillar column
   floor_tile_large floor_tile_small floor_tile_small_broken_A floor_tile_small_broken_B floor_tile_small_weeds_A floor_tile_small_weeds_B
-  floor_tile_big_grate floor_wood_large floor_dirt_large floor_dirt_large_rocky rubble_half rubble_large
-  torch_mounted candle_lit candle_thin_lit candle_melted candle_triple banner_patternA_blue
-  barrel_large barrel_large_decorated barrel_small barrel_small_stack keg box_large box_small box_small_decorated crates_stacked
-  trunk_large_A trunk_medium_B trunk_small_A chest_gold coin coin_stack_large coin_stack_medium coin_stack_small
-  table_long table_medium_tablecloth table_small table_small_decorated_B stool chair shelves shelf_small_candles
-  bottle_A_green bottle_B_brown key`.trim().split(/\s+/);
+  floor_wood_large torch_mounted candle_lit candle_thin_lit candle_melted candle_triple
+  barrel_large barrel_large_decorated barrel_small keg box_large box_small crates_stacked
+  trunk_large_A trunk_medium_B trunk_small_A chest_gold coin coin_stack_medium coin_stack_small
+  table_medium_tablecloth stool chair bottle_A_green bottle_B_brown key`.trim().split(/\s+/);
 const HERO = { file: 'Rogue_Hooded', skip: /Knife|Crossbow|Throwable|Cape/ };
 // our name: theirs. The strokes are for the katana, the hand that holds it is the bone "handslot.r".
 const CLIPS = { idle: 'Idle', walk: 'Walking_A', run: 'Running_A', stroke: '1H_Melee_Attack_Slice_Diagonal', stroke2: '1H_Melee_Attack_Slice_Horizontal', use: 'Interact', cheer: 'Cheer' };

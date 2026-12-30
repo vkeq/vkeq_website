@@ -58,7 +58,7 @@ export function buildTreasury(ctx) {
 
   // ---------- the crown of the house, on a cushion under the moon
   {
-    const [x, z] = [13.75, 10.55];
+    const [x, z] = [14.1, 10.8]; // one still reaches the torch behind it
     kit.add('column', x, 0, z, { scale: [1.5, 1.05, 1.5], strips: STONE });
     kit.add('cushion', x, 0.735, z, { turn: 0.2 });
     kit.add('crown', x, 0.85, z, { scale: 1.15, turn: 0.3 });
@@ -90,7 +90,7 @@ export function buildTreasury(ctx) {
   for (const [side, along] of [[west, 2.6], [east, 2.6]]) arms(ctx, side, along);
 
   // ---------- what the katana can break
-  for (const [kind, x, z] of [['vase', 13.35, 4.55], ['vase', 14.75, 10.95], ['vase', 16.35, 1.98], ['vase', 23.65, 1.98], ['vase', 22.35, 11.05], ['barrel', 23.1, 11.0], ['vase', 26.95, 8.75]]) ctx.breakable(kind, x, z, random() * 6);
+  for (const [kind, x, z] of [['vase', 13.35, 4.55], ['vase', 15.2, 11.05], ['vase', 16.35, 1.98], ['vase', 23.65, 1.98], ['vase', 22.35, 11.05], ['barrel', 23.1, 11.0], ['vase', 26.95, 8.75]]) ctx.breakable(kind, x, z, random() * 6);
 
   /** A heap of coins, `r` wide and `h` high, with glints on it. */
   function heap(x, z, r, h) {

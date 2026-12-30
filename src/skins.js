@@ -114,7 +114,7 @@ const DRAW = {
   // rings around the middle of the sheet
   [END](s) {
     const off = s.stains(16);
-    s.each((x, y) => (Math.floor(Math.hypot(x - 64, y - 64) + off(x, y) * 2) % 3 ? 1.08 : 0.68));
+    s.each((x, y) => (Math.floor(Math.hypot(x - 64, y - 64) + off(x, y) * 2) % 3 ? 1.05 : 0.86)) // from near, stronger rings are a maze;
     for (let i = 0; i < 9; i++) s.dot(64 + i, 64 + (i >> 2), 0.5);
   },
   [IRON](s) {

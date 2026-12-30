@@ -5,7 +5,9 @@ import { GUST, gusts, stirred } from './sway.js';
 // Lights you can see. All of them move in the shader, so they cost nothing to the processor,
 // and all of them sink with the wall they hang on (`slot`, see cutaway.js).
 
-const SINK = `uniform float drops[${drops.value.length}]; uniform float time, speck;\n`;
+// how deep a thing is: with its wall, or with its room while that comes out of the lake
+const SINK = `uniform float drops[${drops.value.length}]; uniform float time, speck;
+  float sunk(float slot) { return drops[int(slot + .5)] - modelMatrix[3].y; }\n`;
 // Light in the air gets thinner between the hero and the camera, so he is always the clearest shape
 export const CLEAR = `uniform vec3 hero;
   float clear(vec3 w) {
@@ -22,7 +24,7 @@ const BOARD = `${GUST}
   out vec2 u; out vec3 c, w; out float s;
   uniform vec2 shape; uniform float tall;
   void main() {
-    float d = drops[int(tint.w + .5)];
+    float d = sunk(tint.w);
     vec4 v = viewMatrix * vec4(at.x, at.y - d, at.z, 1.);
     c = tint.rgb * (1. - smoothstep(.4, 1.5, d)) * (tall > 0. ? 1. : smoothstep(2.5, 7.5, -v.z)); // halos: none in our face
     if (dot(c, vec3(1.)) < 1e-3) { gl_Position = vec4(2., 2., 2., 1.); return; } // out, or gone with its wall
@@ -51,7 +53,7 @@ const GLINT_AT = `
   void main() {
     float on = 1. - abs(fract(time * (.22 + .16 * fract(seed * 7.3)) + seed) - .5) * 7.;
     c = tint.rgb * (1.1 + 1.7 * on);
-    vec4 v = viewMatrix * vec4(position.x, position.y - drops[int(tint.w + .5)], position.z, 1.);
+    vec4 v = viewMatrix * vec4(position.x, position.y - sunk(tint.w), position.z, 1.);
     v.z += .12; gl_Position = on > 0. ? projectionMatrix * v : vec4(0., 0., -9., 1.); gl_PointSize = speck * (on > .7 ? 3. : on > .25 ? 2. : 1.);
   }`;
 // Pixels that rise and go out, each on its own way
@@ -59,26 +61,26 @@ const SPARK_AT = `
   attribute vec4 tint; attribute vec3 way; out vec3 c;
   void main() {
     float s = way.z * 97., l = fract(time * (.16 + .2 * fract(s * 3.7)) + s), a = s * 5. + time * .5;
-    vec3 w = position + vec3(cos(a), 0., sin(a)) * way.x * (.35 + .65 * fract(s * 1.9)) + vec3(0., l * way.y - drops[int(tint.w + .5)], 0.);
+    vec3 w = position + vec3(cos(a), 0., sin(a)) * way.x * (.35 + .65 * fract(s * 1.9)) + vec3(0., l * way.y - sunk(tint.w), 0.);
     c = tint.rgb * (1. - l) * 2.2 * smoothstep(0., .1, l);
     vec4 v = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * v; gl_PointSize = speck * (fract(s * 7.1) > .7 && -v.z < 11. ? 2. : 1.);
   }`;
 const PLAIN = 'in vec3 c; void main(){ o = vec4(c, 1.); }';
 // Light that rises from something: a cone without ends, bright below
 const BEAM_AT = `
-  attribute vec4 at, tint; attribute vec3 size; out vec2 u; out vec3 c, w; out float s, side;
+  attribute vec4 at, tint; attribute vec3 size; out vec3 c, w, u; out float s, side;
   void main() {
-    float up = position.y; vec3 p = vec3(at.x, at.y - drops[int(tint.w + .5)], at.z);
+    float up = position.y; vec3 p = vec3(at.x, at.y - sunk(tint.w), at.z);
     vec3 round = vec3(position.x, 0., position.z);
     p += round * mix(size.x, size.y, up) + vec3(0., up * size.z, 0.);
-    w = p; c = tint.rgb * at.w; u = vec2(atan(round.z, round.x), up); s = at.x + at.z;
+    w = p; c = tint.rgb * at.w; u = vec3(round.xz, up); s = at.x + at.z;
     side = abs(dot(round, normalize(vec3(cameraPosition.x - at.x, 0., cameraPosition.z - at.z) + 1e-4)));
     gl_Position = at.w > .01 ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(0., 0., -9., 1.);
   }`;
-const BEAM = `${CLEAR}in vec2 u; in vec3 c, w; in float s, side; uniform float time;
+const BEAM = `${CLEAR}in vec3 c, w, u; in float s, side; uniform float time;
   void main() {
-    float rays = .55 + .45 * sin(u.x * 9. + s + time * .7) * sin(u.x * 5. - time * .4);
-    float d = (1. - u.y) * (1. - u.y) * smoothstep(0., .5, side) * rays * clear(w);
+    float a = atan(u.y, u.x), rays = .55 + .45 * sin(a * 9. + s + time * .7) * sin(a * 5. - time * .4);
+    float d = (1. - u.z) * (1. - u.z) * smoothstep(0., .5, side) * rays * clear(w);
     o = vec4(c * floor(d * 5. + bayer(ivec2(gl_FragCoord.xy)) * .9) / 5., 1.);
   }`;
 
@@ -177,7 +179,7 @@ export class Glows {
         (this.shaftsDrawn = new THREE.Mesh(
           g,
           make(
-            'attribute vec4 tint; out vec2 u; out vec3 c, w; void main(){ u = uv; w = position; float d = drops[int(tint.w + .5)]; c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = d < 1.2 ? projectionMatrix * viewMatrix * vec4(position, 1.) : vec4(2., 2., 2., 1.); }',
+            'attribute vec4 tint; out vec2 u; out vec3 c, w; void main(){ u = uv; w = position; float d = sunk(tint.w); c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = d < 1.2 ? projectionMatrix * viewMatrix * vec4(position, 1.) : vec4(2., 2., 2., 1.); }',
             // five sheets make a shaft: seen across they lie one on the other and would be milk, seen along there is more air to light
             CLEAR + `in vec2 u; in vec3 c, w; void main(){
               float d = (1. - u.x) * (1. - u.x * .4) * smoothstep(0., .2, u.y) * smoothstep(1., .8, u.y) * clear(w);
@@ -220,7 +222,7 @@ export class Glows {
       m.frustumCulled = false;
       scene.add(m);
     }
-    scene.children.forEach((o) => o.material?.uniforms?.time === time && o.layers.set(LAYER.effect));
+    scene.children.forEach((o) => o.material?.transparent && o.material.uniforms?.time === time && o.layers.set(LAYER.effect));
   }
 }
 

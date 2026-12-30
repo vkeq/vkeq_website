@@ -34,7 +34,7 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `solid({ hero: 1 })` is only for the hero and what he holds: a line of moonlight inside his outline, on the side of the moon. His soft
   shadow is in the same pass (`heroSpot`).
   A lamp is a normal `PointLight` (at most `LIGHTS`, 8 per tile, placed once at the start: it cannot move, its intensity can change).
-- `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 205 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
+- `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 141 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
   paints them. `new KitBatch(kit).add('barrel_large', x, y, z, { turn, lean, scale, slot, strips })`, then `world.put(batch)`: one draw call.
   `madeOf(faces)` makes a piece of ours. New models: add the name in models.mjs and run it on a KayKit download.
   `MADE` says what each strip is made of and `src/skins.js` draws it once at the start: bricks, cracks, grain, weave, moss, in squares of 1/32 of a tile
@@ -49,10 +49,11 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   no panel is open. The first touch ends it, and so does a script that writes `view.yaw`.
 - `src/fx.js` – `world.glows.halo / flame / shaft / glint`: light you can see, one draw call per kind. A glint is a small square, never a star.
   `halo` and `flame` return `set(k)`: 1 as it was made, 0 out.
-- `src/world.js` – floors, walls (`WALLS` says what stands along each wall), torches (`TORCHES`), the island in the night sky.
+- `src/world.js` – floors, walls (`WALLS` says what stands along each wall), torches (`TORCHES`). Around it `src/cave.js`: the cave with the lake, its pillars and crystals,
+  and the rock that hides a secret room until `world.reveal(id)`.
   `world.torches[i].burn(k)` is the only way to change how strong a torch burns: flame, halo, sparks, lamp and crackle go together.
   `world.put` also lights the candles: every `candle_triple` gets a flame on its wicks (`WICKS`).
-- `src/props.js` – builds the shared `ctx` and calls one module per room in `src/rooms/` (entrance, library, treasury, portals).
+- `src/props.js` – builds the shared `ctx` and calls one module per room in `src/rooms/` (a secret one is built at the start too, and hidden).
   `ctx.kit` = models, `ctx.vb` = lit boxes, `ctx.lit` = shining boxes, each drawn with one call per room.
   `src/rooms/decor.js` has reusable props (rug, banner, candles, `candlestick`, `arms` = the shield of the house on a wall, `pillar`). Pieces of ours go in `kit.pieces.name ??= …` before `add`, made with `block`,
   `turned`, `tube`, `clump` (shapes.js), `sculpt` (sculpt.js) or `frozen` (the hero as a statue); a name is used once in the whole dungeon.
@@ -70,8 +71,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   are solid from the start. Each column is an item: month and amount are its prompt, its key plays its note. `visited` = what was done here.
 - `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars they are
   found by name, `logo-<id>`, and `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
-- `src/audio.js` + `scripts/sounds.mjs` – real recordings in six packs, `public/sounds/<name>.bin`: one for the hero and the interface, one for
-  each room, loaded only after the first touch. `EVENTS` says what an event is made of: takes, level in dB, wait, speed, echo.
+- `src/audio.js` + `scripts/sounds.mjs` – real recordings in ten packs, `public/sounds/<name>.bin`: the hero and the interface, the quests, one for
+  each room, loaded only after the first touch. The ones in `SECRET` wait for `expect(room)`: what can be heard elsewhere must not need a take of theirs. `EVENTS` says what an event is made of: takes, level in dB, wait, speed, echo.
   `sfx.name(…, at)` plays it at `{ x, z }` (far = quieter, duller, more echo), without `at` where the hero is. `PLACES`, `AIR`, `NOW_AND_THEN` =
   what sounds all the time (move a fireplace, move it there too), `ECHO` = how a room answers. The music is still played note by note.
   New takes: one line in `PACKS` of sounds.mjs, run on a folder of recordings (not in the repo). Who made a CC BY one goes in `legal.js` too.
@@ -175,8 +176,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
    `PLACES` (ui.js), one in `rooms` and one in `menuItems` (i18n.js). Lamps: `ctx.lamp(color, power, reach, x, y, z, flicker)`. Sounds: `ECHO`, `AIR`, `room-<id>` (audio.js).
 
 ## Budget
-Whole dungeon: about 70 draw calls and 250k triangles in a frame (`engine.stats`). Used now: 36 of 40 lamps (`LIGHTS`: one too many stays dark
-and warns), 80 of 96 slots (`SLOTS`: one too many throws; six of them are the columns of the payouts, which can become twelve).
+In a frame at most about 90 draw calls and 220k triangles (`engine.stats`, a phone held upright, the hall is the heaviest). Used now: 55 of 64 lamps (`LIGHTS`:
+one too many stays dark and warns), 137 of 144 slots (`SLOTS`: one too many throws; six of them are the columns of the payouts, which can become twelve).
 A tile keeps its eight strongest lamps: a ninth nearby does nothing.
 The dearest thing in a frame is the light pass (`LIGHT` in render.js, every pixel): lamps are a third of it, the shade in the corners a quarter, then shadows
 and outlines. Whatever is added there must end early where it changes nothing. On the first screen it is drawn twice, so that `createTrial` judges the
@@ -209,7 +210,8 @@ Check desktop 1280x800, a phone in portrait AND landscape, and a tablet: use Pla
 picks the right layout (portrait uses a different camera). Touch drags on the joystick need CDP `Input.dispatchTouchEvent`.
 Every script enters with `await start(page, { touch })` from `scripts/start.cjs` (with `leave: false` the notice board stays open: on touch the hero
 walks to it) and reads the address from `SITE_URL`. The dev server reloads the page whenever a file changes: for long tests build a copy and use
-`vite preview`. `npm run qa:game` plays for real: it breaks, opens, takes, reads. Then `scripts/qa/habits.cjs` does what people do: it taps beside a
+`vite preview`. `npm run qa:game` plays for real: it breaks, opens, takes, reads. `npm run qa:quests` finishes the long quests: the statues and the forge,
+the five seals and the telescope, and comes back for a second visit. Then `scripts/qa/habits.cjs` does what people do: it taps beside a
 panel, holds a key down, scrolls with a trackpad, resizes the window, walks against a wall, changes idea while the chest opens. What closes or
 starts something listens to `click`, not `pointerdown`: otherwise the click that follows presses what was underneath.
 A second finger gets no `click` while a thumb is on the joystick: the keys used while walking also answer to `touchend` (main.js, after `prompt`).
@@ -222,8 +224,8 @@ A second finger gets no `click` while a thumb is on the joystick: the keys used 
 - Animate only `transform` / `opacity` / `translate`. The prompt bob uses `translate` because JS owns `transform`.
 - Gesture-driven motion uses transitions, never keyframes (sheet swipe in ui.js, joystick knob return).
 - Panels must survive worst-case content: wrap with `overflow-wrap: anywhere` / `minmax(0, 1fr)`, and every list
-  has an empty state (`payoutsEmpty`, `portalEmpty`). Run `npm run check`, `npm run qa:worst`, `npm run qa:devices`, `npm run qa:game`
-  and `npm run qa:legal` (dev server running) after UI changes; screenshots land in `qa-shots/` (gitignored).
+  has an empty state (`payoutsEmpty`, `portalEmpty`). Run `npm run check`, `npm run qa:worst`, `npm run qa:devices`, `npm run qa:game`,
+  `npm run qa:quests` and `npm run qa:legal` (dev server running) after UI changes; screenshots land in `qa-shots/` (gitignored).
 - On the first screen Enter starts the game only when no panel is open and no other control has the focus; after a mouse click
   the focus goes back to `#start` (`backToStart` in ui.js). `#intro` is `inert` under a panel.
 

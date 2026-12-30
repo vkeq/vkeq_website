@@ -16,12 +16,13 @@ export function createQuests(box = store) {
   try {
     all = JSON.parse(box.get(KEY)) ?? {};
   } catch {}
+  if (typeof all !== 'object') all = {};
   const known = (id) => QUESTS.some((q) => q.id === id);
   const done = new Set(Array.isArray(all.done) ? all.done.filter(known) : []);
   const ears = {};
   const save = () => box.set(KEY, JSON.stringify({ ...all, done: [...done] }));
   const quests = {
-    /** Something happened. What one can hear: 'strike' { x, z, facing }, 'room' id, 'done' { id, at }, and whatever a quest adds. */
+    /** Something happened. What one can hear: 'room' id, 'done' { id, at }, and whatever a quest adds. */
     tell: (what, more) => ears[what]?.forEach((f) => f(more)),
     on: (what, f) => (ears[what] ??= []).push(f),
     has: (id) => done.has(id),

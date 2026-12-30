@@ -32,11 +32,16 @@ const TAU = Math.PI * 2;
 const box = (r) => [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, (r.x1 - r.x0 + 1) / 2, (r.z1 - r.z0 + 1) / 2];
 const PLACES = [...ROOMS, ...CORRIDORS].map(box);
 /** How many tiles a point is outside the nearest of these rooms: negative inside. */
-export const outside = (x, z, places = PLACES) =>
-  places.reduce((least, [cx, cz, w, d]) => {
-    const [a, b] = [Math.abs(x - cx) - w, Math.abs(z - cz) - d];
-    return Math.min(least, Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0));
-  }, 999);
+export function outside(x, z, places = PLACES) {
+  let least = 999;
+  for (const r of places) {
+    const a = Math.abs(x - r[0]) - r[2];
+    const b = Math.abs(z - r[1]) - r[3];
+    const d = a > 0 && b > 0 ? Math.sqrt(a * a + b * b) : Math.max(a, b);
+    if (d < least) least = d;
+  }
+  return least;
+}
 const rough = (x, z) => Math.sin(x * 1.3 + z * 0.7) * 0.5 + Math.sin(z * 1.9 - x * 0.6 + 2) * 0.5; // -1 to 1
 const FALL = 1.7; // how steep the shore is
 /** How high the ground is: level by the walls, uneven further out, then it breaks off into the water. */
@@ -74,7 +79,9 @@ export function cave() {
 
   /** Ground made of triangles, one tile wide, over a rectangle. */
   function field(x0, z0, x1, z1, high, there) {
-    const at = (x, z) => {
+    const known = new Map(); // each corner is of four squares
+    const at = (x, z) => known.get(x * 1000 + z) ?? known.set(x * 1000 + z, corner(x, z)).get(x * 1000 + z);
+    const corner = (x, z) => {
       const d = outside(x, z);
       const [jx, jz] = Math.abs(d) > 0.9 ? [Math.sin(x * 12.9 + z * 78.2) * 0.24, Math.sin(x * 39.3 + z * 11.1) * 0.24] : [0, 0];
       return [x + jx, high(x + jx, z + jz), z + jz];
@@ -229,14 +236,20 @@ function picture({ crystals, feet }) {
     const k = r * FINE;
     for (let j = Math.max(0, Math.floor(cz - k)); j <= Math.min(n - 1, cz + k); j++)
       for (let i = Math.max(0, Math.floor(cx - k)); i <= Math.min(n - 1, cx + k); i++) {
-        const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz) / FINE;
+        const d = Math.sqrt((i + 0.5 - cx) ** 2 + (j + 0.5 - cz) ** 2) / FINE;
         if (d < r) put((j * n + i) * 4, d);
       }
   };
   const c = new THREE.Color();
   const light = (x, z, r, color, power) => {
     c.set(color);
-    dab(x, z, r, (at, d) => ['r', 'g', 'b'].forEach((k, i) => (data[at + i] = Math.min(255, data[at + i] + c[k] * 255 * power * (1 - d / r)))));
+    const [red, green, blue] = [c.r, c.g, c.b].map((v) => v * 255 * power);
+    dab(x, z, r, (at, d) => {
+      const k = 1 - d / r;
+      data[at] = Math.min(255, data[at] + red * k);
+      data[at + 1] = Math.min(255, data[at + 1] + green * k);
+      data[at + 2] = Math.min(255, data[at + 2] + blue * k);
+    });
   };
   const near = (at, away) => (data[at + 3] = Math.max(data[at + 3], 255 * Math.min(1, 1 - away / 2.5)));
   for (const [x, , z, size, strip] of crystals) light(x, z, 1.6 + size * 2.6, GLOW[strip], 0.75);

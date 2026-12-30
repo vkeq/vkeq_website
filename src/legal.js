@@ -20,7 +20,7 @@ export const PAGES = ['privacy', 'terms', 'cookies', 'contacts'];
 export const LEGAL = {
   en: {
     names: { privacy: 'Privacy', terms: 'Terms', cookies: 'Cookies', contacts: 'Contacts' },
-    updated: 'Last changed on 26 December 2026',
+    updated: 'Last changed on 30 December 2026',
     privacy: `
       <p>This is the personal game of vkeq, in Italy. vkeq decides how the data below are used (the “controller”) and answers at ${mail}.</p>
       <h3>What is used when you play</h3>
@@ -59,13 +59,13 @@ export const LEGAL = {
       <h3>Law</h3>
       <p>Italian law applies. If you live elsewhere, you keep the protection that the law of your country gives to consumers.</p>`,
     cookies: `
-      <p>This game has no cookies and does not follow you around. With your permission it uses the memory of your browser (“local storage”) for two small things:</p>
+      <p>This game has no cookies and does not follow you around. With your permission it uses the memory of your browser (“local storage”) for three small things:</p>
       <ul>
         <li><code>vkeq-lang</code> the language you chose</li>
         <li><code>vkeq-audio</code> whether music and effects are on</li>
         <li><code>vkeq-quests</code> the quests you have done and what you found on the way</li>
       </ul>
-      <p>If you decline, neither is saved. In both cases the browser keeps your answer (<code>vkeq-cookies</code>), so that you are not asked at every visit. All of it stays on your device until you delete it, and nobody else can read it.</p>
+      <p>If you decline, none of them is saved. In both cases the browser keeps your answer (<code>vkeq-cookies</code>), so that you are not asked at every visit. All of it stays on your device until you delete it, and nobody else can read it.</p>
       ${answer('Accept', 'Decline')}`,
     contacts: `
       <p>The quickest way to reach vkeq is a message on ${discord} or ${tiktok}.</p>
@@ -75,7 +75,7 @@ export const LEGAL = {
   },
   it: {
     names: { privacy: 'Privacy', terms: 'Termini', cookies: 'Cookie', contacts: 'Contatti' },
-    updated: 'Ultima modifica: 26 dicembre 2026',
+    updated: 'Ultima modifica: 30 dicembre 2026',
     privacy: `
       <p>Questo è il gioco personale di vkeq, in Italia. vkeq decide come si usano i dati descritti qui (è il “titolare del trattamento”) e risponde a ${mail}.</p>
       <h3>Che cosa si usa quando giochi</h3>
@@ -114,13 +114,13 @@ export const LEGAL = {
       <h3>Legge</h3>
       <p>Vale la legge italiana. Se vivi altrove, conservi le tutele che la legge del tuo Paese dà ai consumatori.</p>`,
     cookies: `
-      <p>Questo gioco non ha cookie e non ti segue in giro. Se vuoi, usa la memoria del tuo browser (“local storage”) per due piccole cose:</p>
+      <p>Questo gioco non ha cookie e non ti segue in giro. Se vuoi, usa la memoria del tuo browser (“local storage”) per tre piccole cose:</p>
       <ul>
         <li><code>vkeq-lang</code> la lingua che hai scelto</li>
         <li><code>vkeq-audio</code> se musica ed effetti sono accesi</li>
         <li><code>vkeq-quests</code> le quest che hai finito e quello che hai trovato lungo la strada</li>
       </ul>
-      <p>Se rifiuti, non si salva nessuna delle due. In entrambi i casi il browser tiene la tua risposta (<code>vkeq-cookies</code>), per non chiedertelo a ogni visita. Tutto resta sul tuo dispositivo finché non lo cancelli, e nessun altro può leggerlo.</p>
+      <p>Se rifiuti, non si salva nessuna delle tre. In entrambi i casi il browser tiene la tua risposta (<code>vkeq-cookies</code>), per non chiedertelo a ogni visita. Tutto resta sul tuo dispositivo finché non lo cancelli, e nessun altro può leggerlo.</p>
       ${answer('Accetta', 'Rifiuta')}`,
     contacts: `
       <p>Il modo più rapido per raggiungere vkeq è un messaggio su ${discord} o ${tiktok}.</p>

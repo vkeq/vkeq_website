@@ -316,6 +316,8 @@ kbd {
   display: grid;
   grid-template-columns: repeat(4, auto);
   gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   translate: -50% 0;
   animation: pop 0.18s steps(3);
 }
@@ -329,7 +331,6 @@ kbd {
   min-height: 44px;
   padding: 0 14px 0 10px;
   font: 600 17px/1.1 var(--body);
-  white-space: nowrap;
   color: var(--ink);
   background: var(--panel);
   border: 0;
@@ -349,6 +350,17 @@ html[data-device='phone'] #blades button {
 @media (max-width: 760px) {
   #blades {
     grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 260px) {
+  #blades {
+    gap: 10px;
+  }
+  html[data-device] #blades button {
+    padding: 0 6px;
+  }
+  #blades .px-ico {
+    display: none;
   }
 }
 /* a phone on its side: in a column beside the keys, so hero and anvil stay in sight */
@@ -1685,7 +1697,10 @@ html[data-device='phone'] .stat b {
     padding-inline: 6px;
   }
 }
-@media (max-width: 380px), (max-height: 360px) {
+:where(html[data-device='phone']) .menu .map button {
+  font-size: 14px;
+}
+@media (max-width: 430px), (max-height: 360px) {
   .menu .map button {
     gap: 2px;
     font-size: 13px;
@@ -1697,6 +1712,12 @@ html[data-device='phone'] .stat b {
   .map .px-ico {
     width: 18px;
     height: 18px;
+  }
+}
+/* the smallest phones: the longest name stays in its room */
+@media (max-width: 340px), (max-height: 330px) {
+  .menu .map button {
+    font-size: 11px;
   }
 }
 html[data-device='phone'] .facts {
@@ -1771,15 +1792,19 @@ html[data-device='phone'][data-orient='landscape'] #panel-body {
 }
 /* the whole map in sight, and the other lines beside it */
 html[data-device='phone'][data-orient='landscape'] .panel-box:has(.map) {
-  width: min(640px, 100%);
+  width: min(720px, 100%);
 }
 html[data-device='phone'][data-orient='landscape'] .menu:has(.map) {
-  grid-template: 1fr auto auto / auto minmax(0, 1fr);
+  grid-template: 1fr auto auto / minmax(0, 1.9fr) minmax(0, 1fr);
   column-gap: 16px;
 }
 html[data-device='phone'][data-orient='landscape'] .map {
   grid-area: 1 / 1 / 4;
-  height: clamp(180px, calc(100dvh - 142px), 248px);
+  aspect-ratio: auto !important; /* the building is almost square: here its rooms are as wide as their names */
+  height: clamp(170px, calc(100dvh - 150px), 248px);
+}
+html[data-device='phone'][data-orient='landscape'] .map small {
+  display: none;
 }
 
 /* --- the first screen of a phone: the hero is whole, between the words and the button --- */

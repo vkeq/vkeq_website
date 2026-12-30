@@ -39,7 +39,7 @@ export function buildObservatory(ctx) {
   // ---------- the rock: four arcs, each sinks with the wall behind it
   const slots = {};
   ['south', 'east', 'north', 'west'].forEach((name, side) => {
-    const slot = (slots[name] = cut.like([cut.side('observatory', name)], HIGH - 0.3));
+    const slot = (slots[name] = cut.like([cut.side('observatory', name)], HIGH - 0.3, 1.7));
     const middle = (side * TAU) / 4;
     // its columns, and in the west the way in
     const door = name === 'west';
@@ -101,7 +101,7 @@ export function buildObservatory(ctx) {
 
   // ---------- the floor: worn flagstones in rings, lighter where the moon falls
   {
-    const faces = [{ points: inHalves(Array.from({ length: 24 }, (_, i) => [...round((i / 24) * TAU, 5.1)]).map(([x, z]) => [x, -0.07, z])), strip: INK, shade: 60 }];
+    const faces = [{ points: inHalves([[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([h, v]) => [C.x + h * 5.2, -0.07, C.z + v * 5.2])), strip: INK, shade: 60 }];
     [[1.42, 2.12, 13], [2.12, 2.86, 18], [2.86, 3.62, 24], [3.62, 4.32, 28], [4.32, 5, 32]].forEach(([r0, r1, n], k) => {
       for (let i = 0; i < n; i++) {
         const [a0, a1] = [i, i + 1].map((q) => ((q + k * 0.37) / n) * TAU);
@@ -188,9 +188,9 @@ export function buildObservatory(ctx) {
   for (const h of [-1, 1]) for (const v of [-1, 1]) for (const [x, z, w, d] of [[4.15, 4.15, 0.85, 0.85], [4.6, 2.7, 0.4, 0.6], [2.7, 4.6, 0.6, 0.4]]) ctx.solid(C.x + h * x, C.z + v * z, w, d);
 
   // ---------- the light: one wide cone from the hole above, with dust in it
-  glows.beam(C.x, 0.02, C.z, 3.1, 1.7, 9, '#b4c8ff', 0.17);
-  glows.beam(C.x, 9, C.z, 1.7, 3.1, -9, '#b4c8ff', 0.16);
-  glows.beam(C.x, 9, C.z, 1.1, 2.1, -9, '#c8d8ff', 0.26);
+  glows.beam(C.x, 0.02, C.z, 3.1, 1.7, 9, '#b4c8ff', 0.085);
+  glows.beam(C.x, 9, C.z, 1.7, 3.1, -9, '#b4c8ff', 0.08);
+  glows.beam(C.x, 9, C.z, 1.1, 2.1, -9, '#c8d8ff', 0.13);
   glows.sparks(C.x, 6.4, C.z, 2.1, -6, 46, '#cfdcff');
   glows.halo(C.x, 0.3, C.z, 6.6, '#7f9cff', 0.16);
   ctx.lamp('#c2d2ff', 50, 9, C.x, 5.2, C.z);
@@ -288,7 +288,7 @@ function water(threads) {
     uniforms: { time, drops },
     vertexShader: `attribute vec3 own; uniform float drops[${drops.value.length}]; out vec3 at, thread; out float deep;
       void main() {
-        at = position; thread = own; vec4 v = viewMatrix * vec4(position.x, position.y - drops[int(own.z + .5)], position.z, 1.);
+        at = position; thread = own; vec4 v = viewMatrix * vec4(position.x, position.y - drops[int(own.z + .5)] + modelMatrix[3].y, position.z, 1.);
         v.x += own.x; v.z += abs(own.x) * 2.; deep = -v.z; gl_Position = projectionMatrix * v;
       }`,
     fragmentShader: `layout(location = 0) out highp vec4 gColour; layout(location = 1) out highp vec4 gShape;

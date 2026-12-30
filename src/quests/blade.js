@@ -197,7 +197,7 @@ export function createBlade({ world, bursts, player, hero, props, actions, quest
         actions.forge(blade);
         player.face(now.camera.position.x - hero.x, now.camera.position.z - hero.z); // he shows it to the visitor
         player.play('cheer', 1);
-        sfx.sword(false, hero);
+        sfx.raise(hero);
         bursts.sparks(hero.x, 1.1, hero.z, [LOOKS[blade].arc, '#ffffff'], 24, { spread: 0.25, up: 0.8, force: 0.6 });
         toast(T('blades.' + blade));
         quests.keep('blade', blade);

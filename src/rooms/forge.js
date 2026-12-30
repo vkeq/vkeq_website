@@ -53,7 +53,8 @@ export function buildForge(ctx) {
   const bed = [[-0.36, 0.05, 0.3], [-0.14, -0.12, 0.42], [0.06, 0.1, 0.36], [0.2, -0.14, 0.46], [0.38, 0.06, 0.32]].map(([dx, dz, size]) => glows.flame(FIRE.x + dx, 0.72, FIRE.z + 0.34 + dz, size, deep));
   const coals = glows.halo(FIRE.x, 0.8, FIRE.z + 0.72, 1.5, '#ff7a24', 0.62, deep);
   const warm = glows.halo(FIRE.x, 0.95, FIRE.z + 0.95, 3.6, '#ff5a14', 0.26, deep);
-  world.glows.sparks(FIRE.x, 3.8, FIRE.z - 0.3, 0.26, 2, 16, '#ff9a34'); // over the chimney: whoever looks over the wall of the treasury sees that something burns there
+  glows.sparks(FIRE.x, 3.8, FIRE.z - 0.3, 0.26, 2, 16, '#ff9a34'); // over the chimney
+  world.glows.sparks(FIRE.x, 0.4, FIRE.z - 0.3, 0.3, 2.4, 14, '#ff9a34'); // and between the rocks of before: whoever looks over the wall of the treasury sees that something burns there
   glows.halo(FIRE.x, 3.85, FIRE.z - 0.3, 1.3, '#ff6a1c', 0.36, deep);
 
   // ---------- the bellows push by themselves
@@ -84,7 +85,10 @@ export function buildForge(ctx) {
   const batch = new VoxBatch(7, { glow: true });
   const pattern = [...BLADES, 'silver'].map(boxesOf);
   const EACH = pattern[0].length;
-  for (const [, x, y, z, w, h, d, colour, tilt] of pattern.flat()) batch.add(x, y, z, w, h, d, colour, 0, 0, tilt);
+  pattern.forEach((boxes, k) => {
+    batch.slot = k < 4 ? north.slot : 0;
+    for (const [, x, y, z, w, h, d, colour, tilt] of boxes) batch.add(x, y, z, w, h, d, colour, 0, 0, tilt);
+  });
   const blades = batch.build(ctx.parent);
   const own = Array.from({ length: EACH * 5 }, (_, i) => (blades.getMatrixAt(i, new THREE.Matrix4()), blades.instanceMatrix.array.slice(i * 16, i * 16 + 16)));
   const m = new THREE.Matrix4();

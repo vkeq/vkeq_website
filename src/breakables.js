@@ -144,7 +144,8 @@ export function createBreakables(scene, kit, grid, bursts, marks, { changed, coi
         // two kinds of vase, so that they do not look like copies
         const kind = t.kind === 'vase' && (Math.round(t.x) + Math.round(t.z)) % 2 ? 'urn' : t.kind;
         const same = things.filter((o) => o.kind === kind).length;
-        things.push({ ...t, kind, like: LOOKS[kind].like ?? kind, home: [t.x, t.z], i: same, n: things.length, r: LOOKS[kind].r, room: grid.roomAt(Math.round(t.x), Math.round(t.z)), gone: 0 });
+        // the same object the room has made: who has hidden something in it looks at `gone` (quests/seals.js)
+        things.push(Object.assign(t, { kind, like: LOOKS[kind].like ?? kind, home: [t.x, t.z], i: same, n: things.length, r: LOOKS[kind].r, room: grid.roomAt(Math.round(t.x), Math.round(t.z)), gone: 0 }));
       }
       for (const kind of Object.keys(LOOKS)) {
         const n = things.filter((t) => t.kind === kind).length;

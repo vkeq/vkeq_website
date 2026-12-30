@@ -30,8 +30,8 @@ const [STIFF, DAMP] = [13, 0.14]; // it rocks twice a second and is still again 
 // Small things on the floor. `spots`: around this place, from this far to that far, so many. `near`: from how far they notice his feet
 const LITTER = {
   treasury: { piece: 'coinlet', sound: 'scatter', near: 0.48, fall: 9, hop: 1, lies: 0.004, spots: [[14.1, 3.1, 1.25, 2, 10], [16.7, 10.72, 1, 1.8, 8], [25.9, 2.9, 1.15, 1.7, 5], [13.75, 9.4, 0.5, 1.1, 3], [20, 8.8, 0.3, 1.9, 13]] },
-  bio: { piece: 'sheet', sound: 'cloth', near: 0.75, fall: 2.2, hop: 1.1, lies: 0.006, spots: [[6.25, 18.8, 1, 2.1, 7], [4, 21.8, 0.9, 1.7, 5]] },
-  social: { piece: 'splinter', sound: 'crystal', near: 0.48, fall: 9, hop: 0.9, lies: 0.03, spots: [[29.2, 15.2, 1.1, 1.9, 4], [37.8, 15.2, 1.1, 1.9, 3], [29.25, 23.75, 1, 1.8, 4], [37.75, 23.75, 1, 1.8, 3], [33.5, 24, 0.6, 1.5, 4]] },
+  bio: { piece: 'sheet', sound: 'sheet', near: 0.75, fall: 2.2, hop: 1.1, lies: 0.006, spots: [[6.25, 18.8, 1, 2.1, 7], [4, 21.8, 0.9, 1.7, 5]] },
+  social: { piece: 'splinter', sound: 'splinter', near: 0.48, fall: 9, hop: 0.9, lies: 0.03, spots: [[29.2, 15.2, 1.1, 1.9, 4], [37.8, 15.2, 1.1, 1.9, 3], [29.25, 23.75, 1, 1.8, 4], [37.75, 23.75, 1, 1.8, 3], [33.5, 24, 0.6, 1.5, 4]] },
 };
 const HEAPS = [[14.1, 3.1, 1.15, 0.8, 0.8], [16.7, 10.72, 0.86, 0.6, Math.PI]]; // the gold of the treasury: place, radius, height and the side one comes from
 const ROLLING = [-0.7, 0.1, 0.8]; // a heap loses these three when he runs by
@@ -66,7 +66,7 @@ function createLitter(scene, kit, grid, rugCells, material, look, calm, random) 
         const [bx, bz] = [x + Math.sin(open + a) * r * 0.75, z + Math.cos(open + a) * r * 0.75];
         add(bx, floor(bx, bz) + 0.04, bz, 0.95);
       }
-  const mesh = new THREE.InstancedMesh(new KitBatch(kit).add(piece, 0, 0, 0, { scale: 1.05 }).build(), material, bits.length);
+  const mesh = new THREE.InstancedMesh(new KitBatch(kit).add(piece, 0, 0, 0, { scale: 1.05, strips: { 23: 54 } }).build(), material, bits.length);
   mesh.layers.set(LAYER.flat);
   scene.add(mesh);
   const [m, q, e, at, one] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3(), new THREE.Vector3(1, 1, 1)];
@@ -150,8 +150,7 @@ export function createStir({ scene, kit, grid, props, bursts, breakables, calm, 
   function sound(name, at) {
     if (time < (heard[name] ?? 0)) return;
     heard[name] = time + 1.1;
-    if (name === 'crystal') sfx.crystal(Math.floor(random() * 5), at);
-    else sfx[name](at);
+    sfx[name](at);
   }
 
   // ---- dust

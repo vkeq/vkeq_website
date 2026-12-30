@@ -31,13 +31,13 @@ const bytes = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const linear = (list) => list.map((c) => new THREE.Color(c));
 
 // Everything here says to the light (render.js) that it lies on the ground: grass takes the light of the ground behind it and
-// has no dark outline, which would leave nothing of a blade three pixels wide.
+// has no dark outline, which would leave nothing of a blade three pixels wide. 1.7: the greens above are dull under the lanterns.
 const LIE = `
   layout(location = 0) out highp vec4 gColour; layout(location = 1) out highp vec4 gShape;
   const vec3 LOW = vec3(${BOX.x0.toFixed(1)}, 0., ${BOX.z0.toFixed(1)}), HIGH = vec3(${BOX.x1.toFixed(1)}, 99., ${BOX.z1.toFixed(1)});
   void lie(vec3 c, float deep) {
     vec3 n = viewMatrix[1].xyz; float near = floor(deep * 32.) / 32.;
-    gColour = vec4(c, 0.); gShape = vec4(n.xy / (abs(n.x) + abs(n.y) + abs(n.z)), near, deep - near);
+    gColour = vec4(c * 1.7, 0.); gShape = vec4(n.xy / (abs(n.x) + abs(n.y) + abs(n.z)), near, deep - near);
   }\n`;
 // when a cell was cut and on which side of the hero it was, and how much of what stood there is back
 const FIELD = `

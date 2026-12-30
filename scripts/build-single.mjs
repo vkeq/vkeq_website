@@ -19,7 +19,7 @@ const page = `<!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 <title>vkeq's Dungeon</title>
-<meta name="claude:search" content="A 3D pixel art game in the browser: a hooded hero with a katana explores a dungeon seen from above. Four rooms, a library, a treasure room, a portal room and an entrance hall, open panels about a trader, the results and the social profiles. Barrels break, coins jump out, and one wall hides a secret garden." />
+<meta name="claude:search" content="A 3D pixel art game in the browser: a hooded hero with a katana explores a dungeon seen from above. Five rooms, an entrance hall, a library, a treasure room, a portal room and a trophy hall, open panels about a trader, the results and the social profiles. Barrels break, coins jump out, quests win trophies, and three more rooms are hidden." />
 <meta name="description" content="vkeq, day trader. A 3D pixel dungeon to explore." />
 <style>
 :root { color-scheme: dark; }

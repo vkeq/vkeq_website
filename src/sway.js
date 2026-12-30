@@ -10,7 +10,7 @@ export const gusts = { value: Array.from({ length: GUSTS }, () => new THREE.Vect
 /** The air is never quite still: how far it moves what hangs one tile under its nail. 0 for who wants no movement. */
 export const AIR = 0.022;
 export const air = { value: AIR };
-/** What answers when somebody runs by: { x, z, what: 'cloth', 'chain', 'flame', 'crystal' or 'water' }. */
+/** What answers when somebody runs by: { x, z, what: 'cloth', 'chain', 'flame', 'splinter' or 'water' }. */
 export const stirred = [];
 
 let next = 0;

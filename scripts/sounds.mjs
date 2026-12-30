@@ -109,12 +109,12 @@ const FREESOUND = `
 405632 | footsteps - ice 03.wav | Anthousai
 405633 | footsteps - ice 02.wav | Anthousai
 405634 | footsteps - ice 01.wav | Anthousai
-405753 | sizzle4-water-into-hot-pan.wav | davidh4976
+405753 | sizzle4-water-into-hot-pan.wav (also in FSD50K, https://doi.org/10.5281/zenodo.4060432) | davidh4976
 410404 | Fire.000924_0418.wav | AlexanderChe
 414260 | windingOldAlarmClock.wav | tenkism
 415137 | singing bowl - single strike 4 | s-light
 415438 | Harp Up Run 1.wav | luckylittleraven
-417724 | 180207_1752 plate and bowl 2 (faster).wav | toiletrolltube
+417724 | 180207_1752 plate and bowl 2 (faster).wav (also in FSD50K, https://doi.org/10.5281/zenodo.4060432) | toiletrolltube
 419741 | Water Echo.wav | eeriedescence
 420220 | 37 - 11 Water drops - Short.WAV | 14FPanska_Nemec_Petr
 422670 | Coin Drop 2.wav | Lynx_5969

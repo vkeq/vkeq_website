@@ -6,7 +6,7 @@ import { stirred, hangs } from './sway.js';
 
 // The free 3D models by Kay Lousberg (KayKit, CC0), packed by scripts/models.mjs into one small file.
 // A piece has no picture of its own: every vertex says which colour strip it takes and where along it,
-// and the strips are the table below. Cstirred a colour here repaints every model that uses it.
+// and the strips are the table below. Changing a colour here repaints every model that uses it.
 
 export const UNIT = 0.5; // one unit of the models is half a tile
 
@@ -216,14 +216,17 @@ function laid(piece) {
   const { position, normal, index, strip } = piece;
   const n = strip.length;
   // its parts (a plank, a brick): the faces that touch
-  const first = new Map();
   const part = new Uint32Array(n);
-  const spot = (i) => Math.round(position[i] * 256) + 32768;
+  const spot = new Int32Array(n * 3);
+  for (let i = 0; i < spot.length; i++) spot[i] = Math.round(position[i] * 256);
+  const places = 2 ** Math.ceil(Math.log2(n * 2 + 1));
+  const first = new Int32Array(places).fill(-1); // the first vertex of each spot. A Map takes three times as long
   for (let i = 0; i < n; i++) {
-    const key = (spot(i * 3) * 65536 + spot(i * 3 + 1)) * 65536 + spot(i * 3 + 2);
-    const same = first.get(key);
-    if (same === undefined) first.set(key, i);
-    part[i] = same ?? i;
+    const [x, y, z] = [spot[i * 3], spot[i * 3 + 1], spot[i * 3 + 2]];
+    let at = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (places - 1);
+    for (let j; (j = first[at] * 3) >= 0 && (spot[j] !== x || spot[j + 1] !== y || spot[j + 2] !== z); ) at = (at + 1) & (places - 1);
+    if (first[at] < 0) first[at] = i;
+    part[i] = first[at];
   }
   const root = (i) => {
     while (part[i] !== i) i = part[i] = part[part[i]];
@@ -257,13 +260,13 @@ function laid(piece) {
     middle[i * 2] = (low[b + u] + high[b + u]) / 2;
     middle[i * 2 + 1] = (low[b + w] + high[b + w]) / 2;
   }
-  return (piece.laid = { way, own, middle });
+  // the pieces come as lists of every kind: with one kind only the loops of build(), half a million vertices, are quicker
+  return (piece.laid = { position: new Float32Array(position), normal: new Float32Array(normal), index: new Uint32Array(index), strip: new Uint8Array(strip), way, own, middle });
 }
 
 /** Writes in `skin`, from vertex `V` on, which skin an item wears (the third number: 2 is the first one, 1 none) and which place of it, in 1/256 of a tile. */
 function wear({ piece, strips, y }, nth, size, skin, V) {
-  const { way, own, middle } = laid(piece);
-  const { position, strip } = piece;
+  const { position, strip, way, own, middle } = laid(piece);
   const from = [0, y * 256, 0];
   for (let i = 0; i < strip.length; i++) {
     // each slab and each plank takes another part of the skin, but walls keep their feet on its first row
@@ -319,6 +322,8 @@ export class KitBatch {
     let I = 0;
     for (const [k, it] of this.items.entries()) {
       const { piece } = it;
+      const from = laid(piece);
+      const n = from.strip.length;
       if (Array.isArray(it.scale)) s.fromArray(it.scale);
       else s.setScalar(it.scale);
       m.compose(v.set(it.x, it.y, it.z), q.setFromEuler(e.set(it.lean[0], it.turn, it.lean[1], 'YXZ')), s.multiplyScalar(UNIT));
@@ -329,34 +334,34 @@ export class KitBatch {
       // half a million vertices before the first picture: plain numbers, no vectors
       const a = m.elements;
       const b = n3.elements;
-      for (let i = 0; i < piece.strip.length; i++) {
+      for (let i = 0; i < n; i++) {
         const f = i * 3;
         const p = (V + i) * 3;
-        const n = (V + i) * 4;
-        const x = piece.position[f];
-        const y = piece.position[f + 1];
-        const z = piece.position[f + 2];
+        const o = (V + i) * 4;
+        const x = from.position[f];
+        const y = from.position[f + 1];
+        const z = from.position[f + 2];
         position[p] = a[0] * x + a[4] * y + a[8] * z + a[12];
         position[p + 1] = a[1] * x + a[5] * y + a[9] * z + a[13];
         position[p + 2] = a[2] * x + a[6] * y + a[10] * z + a[14];
-        const nx = piece.normal[f];
-        const ny = piece.normal[f + 1];
-        const nz = piece.normal[f + 2];
+        const nx = from.normal[f];
+        const ny = from.normal[f + 1];
+        const nz = from.normal[f + 2];
         const wx = b[0] * nx + b[3] * ny + b[6] * nz;
         const wy = b[1] * nx + b[4] * ny + b[7] * nz;
         const wz = b[2] * nx + b[5] * ny + b[8] * nz;
         const long = 127 / (Math.sqrt(wx * wx + wy * wy + wz * wz) || 1);
-        normal[n] = wx * long;
-        normal[n + 1] = wy * long;
-        normal[n + 2] = wz * long;
+        normal[o] = wx * long;
+        normal[o + 1] = wy * long;
+        normal[o + 2] = wz * long;
         if (it.hang) pal[(V + i) * 4 + 3] = hangs(it.nail - position[p + 1], it.hang === 'wall' ? it.turn : undefined);
       }
-      for (let i = 0; i < piece.index.length; i += 3) {
-        index[I++] = piece.index[i] + V;
-        index[I++] = piece.index[i + (mirrored ? 2 : 1)] + V;
-        index[I++] = piece.index[i + (mirrored ? 1 : 2)] + V;
+      for (let i = 0; i < from.index.length; i += 3) {
+        index[I++] = from.index[i] + V;
+        index[I++] = from.index[i + (mirrored ? 2 : 1)] + V;
+        index[I++] = from.index[i + (mirrored ? 1 : 2)] + V;
       }
-      V += piece.strip.length;
+      V += n;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -374,12 +379,13 @@ export class KitBatch {
  */
 export function madeOf(faces) {
   const p = { position: [], normal: [], strip: [], shade: [], index: [] };
-  const [a, b, n] = [0, 0, 0].map(() => new THREE.Vector3());
+  const [a, b, c, n] = [0, 0, 0, 0].map(() => new THREE.Vector3());
   for (const { points, strip, shade } of faces) {
-    n.crossVectors(a.fromArray(points[1]).sub(b.fromArray(points[0])), b.fromArray(points[2]).sub(new THREE.Vector3(...points[0]))).normalize();
+    c.fromArray(points[0]);
+    n.crossVectors(a.fromArray(points[1]).sub(c), b.fromArray(points[2]).sub(c)).normalize();
     const start = p.strip.length;
     for (const q of points) {
-      p.position.push(...q);
+      p.position.push(q[0], q[1], q[2]);
       p.normal.push(n.x, n.y, n.z);
       p.strip.push(strip);
       p.shade.push(shade);
@@ -422,8 +428,9 @@ export function block([x, y, z], [w, h, d], strip, { edge = 0.025, shade = 110, 
   const e = Math.min(edge, ...half);
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, roll, 'YXZ'));
   const middle = new THREE.Vector3(x, y, z).divideScalar(UNIT);
-  // the corner s = [±1, ±1, ±1] of the side that looks along `axis`
-  const at = (axis, s) => new THREE.Vector3(...half.map((k, i) => s[i] * (i === axis ? k : k - e))).applyQuaternion(q).divideScalar(UNIT).add(middle);
+  // the corner s = [±1, ±1, ±1] of the side that looks along `axis`. Each is in three faces or more
+  const known = [];
+  const at = (axis, s) => (known[axis * 9 + s[0] * 4 + s[1] * 2 + s[2] + 7] ??= new THREE.Vector3(s[0] * (axis === 0 ? half[0] : half[0] - e), s[1] * (axis === 1 ? half[1] : half[1] - e), s[2] * (axis === 2 ? half[2] : half[2] - e)).applyQuaternion(q).divideScalar(UNIT).add(middle));
   const faces = [];
   const [n, a, b] = [0, 0, 0].map(() => new THREE.Vector3());
   const face = (points, cut) => {

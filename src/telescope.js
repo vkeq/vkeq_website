@@ -5,12 +5,11 @@ import './telescope.css';
 import { getLang, t } from './i18n.js';
 import { closePanel, openPanel, panel, reducedMotion } from './ui.js';
 
-/** The main site. shortcut: until the domains are changed it lives at its first address, then this is only https://vkeq.trade/. */
-export const HOME = location.hostname === 'play.vkeq.trade' ? 'https://vkeq.trade/' : 'https://vkeq-home.vercel.app/';
+export const HOME = 'https://vkeq.trade/'; // the main site
 
 const WORDS = {
-  en: { says: 'A katana is falling towards the Earth.', go: 'Follow it', picture: 'The night sky. Below, the Earth at dawn under a great storm; above it a black and silver katana that falls point down and turns.' },
-  it: { says: 'Una katana sta cadendo verso la Terra.', go: 'Seguila', picture: 'Il cielo di notte. In basso la Terra all’alba, sotto una grande tempesta; sopra, una katana nera e argento che cade a punta in giù e gira.' },
+  en: { says: 'A katana is falling towards the Earth.', go: 'Follow it to vkeq.trade', picture: 'The night sky. Below, the Earth at dawn under a great storm; above it a black and silver katana that falls point down and turns.' },
+  it: { says: 'Una katana sta cadendo verso la Terra.', go: 'Seguila su vkeq.trade', picture: 'Il cielo di notte. In basso la Terra all’alba, sotto una grande tempesta; sopra, una katana nera e argento che cade a punta in giù e gira.' },
 };
 const $ = (s) => document.querySelector(s);
 const FALL = 620; // milliseconds, as in telescope.css

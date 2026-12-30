@@ -41,6 +41,14 @@ let bad = 0;
       await p.waitForTimeout(500);
     };
 
+    // on the layer of the lights what has a shape (see render.js) would have neither light nor shadow
+    const pale = await p.evaluate(() => {
+      let n = 0;
+      window.__dungeon.scene.traverse((o) => (n += /gShape/.test(o.material?.fragmentShader) && o.layers.mask === 2));
+      return n;
+    });
+    ok(!pale, `${pale} solid things are drawn as lights`);
+
     // he can walk up to every object, and strike everything that breaks
     const { lost, t, from } = await p.evaluate((dist) => {
       const { grid, items, action, pos, shrine } = window.__dungeon;

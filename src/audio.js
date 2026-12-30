@@ -87,6 +87,7 @@ export const EVENTS = {
   'gold-burst': [['burst', -16.5]],
   shadow: [['breath', -23, { echo: 1.5 }]],
   whirl: [['turn', -14], ['ring', -30, { wait: 0.12, echo: 1.2 }]],
+  raise: [['swing', -24], ['ring', -19, { wait: 0.08, echo: 1.3 }]], // a katana held up: not `sword`, whose takes only who finds the garden has
 
   // how the hero moves, and what he brushes against
   roll: [['roll', -19.5]],
@@ -96,6 +97,8 @@ export const EVENTS = {
   wobble: [['wobble', -28]],
   scrape: [['scrape', -26]],
   scatter: [['scatter', -25]],
+  sheet: [['paper', -29]],
+  splinter: [['glass', -26, { speed: 1.5 }]],
 
   // the hero comes into a room
   'room-entrance': [['bell', -22, { echo: 1.5 }]],

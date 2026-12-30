@@ -22,7 +22,7 @@ const WALLS = {
   forge: { north: '....', south: '....', west: '.....', east: '..a..' },
   observatory: { north: 'b.c.b', south: 'c.b.c', west: 'b.a.c', east: '.c.b.' },
 };
-const PIECE = { '.': 'wall', w: 'wall_archedwindow_gated', s: 'wall_shelves', c: 'wall_cracked', b: 'wall_broken', _: 'wall' };
+const PIECE = { '.': 'wall', w: 'wall_archedwindow_gated', c: 'wall_cracked', b: 'wall_broken', _: 'wall' };
 
 // Each room paints the same stones its own way (strips of the table in kit.js).
 const PAINT = { entrance: {}, treasury: { 5: 28, 0: 30, 1: 31 }, bio: { 4: 29 }, social: { 5: 32, 0: 33, 1: 34 }, trophies: { 5: 60, 0: 61, 1: 62 }, shrine: { 0: 46, 1: 47 }, forge: { 5: 58, 0: 33, 1: 63 }, observatory: { 0: 27, 1: 26 } };
@@ -268,10 +268,11 @@ export function buildWorld(scene, grid, kit, cut) {
       lamps.push({ room, light, flicker });
       return light;
     },
-    /** Somebody has found the way into a secret room. */
-    reveal(id) {
+    /** Somebody has found the way into a secret room. `now`: it was open already. */
+    reveal(id, now) {
       hidden[id].visible = true;
       lids[id].visible = false;
+      if (now) lit[id] = 1;
     },
     /** Call after the rooms have added their things. */
     finish() {
@@ -280,7 +281,11 @@ export function buildWorld(scene, grid, kit, cut) {
       sparks = motes(scene, places, torches.map((t) => ({ ...t.pos, slot: t.slot })), random);
     },
     update(t, dt) {
-      for (const id in lit) if (hidden[id].visible) lit[id] = Math.min(1, lit[id] + dt / 1.6);
+      for (const id in lit) {
+        if (!hidden[id].visible || lit[id] === 1) continue;
+        lit[id] = Math.min(1, lit[id] + dt / 1.6);
+        if (id !== 'shrine') hidden[id].position.y = -7 * (1 - lit[id]) ** 2; // it comes out of the lake while its door opens; the garden is already there when its wall falls
+      }
       for (const { room, light, flicker } of lamps) light.intensity = light.userData.peak * (lit[room] ?? 1) * flicker(t);
       for (const c of torches) c.light.intensity = c.power * c.lit * (0.87 + 0.13 * (Math.sin(t * 11 + c.phase) * 0.5 + Math.sin(t * 23 + c.phase * 2) * 0.3 + Math.sin(t * 5.3 + c.phase) * 0.2));
     },

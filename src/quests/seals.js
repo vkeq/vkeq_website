@@ -5,7 +5,6 @@ import { t as T } from '../i18n.js';
 import { KitBatch, palette } from '../kit.js';
 import { LAYER, solid } from '../render.js';
 import { SOCKETS, door } from '../rooms/rounddoor.js';
-import { reaches } from '../stroke.js';
 import { takeCoin } from '../ui.js';
 import { among } from './index.js';
 
@@ -23,7 +22,7 @@ const PLACES = {
   entrance: { at: [19.22, 0.045, 15.22], lean: [-Math.PI / 2, Math.PI / 4] }, // half under the corner of the carpet
   treasury: { at: [22.35, 0.42, 11.05], inside: 'vase' },
   bio: { at: [8.35, 0.32, 15.06], lean: [-0.16, 0.1] }, // behind the books that did not fit in the shelf
-  social: { at: [28.86, 0.24, 22.9], lean: [-0.3, Math.PI / 2] }, // on the wall, between a barrel and the crystals
+  social: { at: [28.86, 0.24, 22.9], lean: [-0.3, Math.PI / 2], radius: 1.65 }, // on the wall, between a barrel and the crystals
   trophies: { at: [23.7, 0.5, 32.5] }, // in plain sight, before the door
 };
 export function createSeals({ scene, kit, hero, bursts, props, quests, calm }) {
@@ -47,7 +46,7 @@ export function createSeals({ scene, kit, hero, bursts, props, quests, calm }) {
   };
   const seals = Object.entries(PLACES)
     .filter(([room]) => !found.includes(room))
-    .map(([room, { at, lean, inside }]) => {
+    .map(([room, { at, lean, inside, radius = 1.2 }]) => {
       const mesh = golden();
       const far = (b) => Math.hypot(b.x - at[0], b.z - at[2]);
       const vase = inside && props.breakables.filter((b) => b.kind === inside).sort((a, b) => far(a) - far(b))[0];
@@ -57,23 +56,21 @@ export function createSeals({ scene, kit, hero, bursts, props, quests, calm }) {
       mesh.add(finger.clone()); // it is small for a finger
       const s = { room, x, z, y: at[1], mesh, vase, floats: !lean, up: 1 };
       // `secret`: the map does not show it
-      s.item = { id: 'seal-' + room, x, z, radius: 1.2, prompt: () => T('prompts.seal'), hit: mesh, secret: true, sound: 'seal', action: () => take(s) };
+      s.item = { id: 'seal-' + room, x, z, radius, prompt: () => T('prompts.seal'), hit: mesh, secret: true, sound: 'seal', action: () => take(s) };
       mesh.visible = !vase;
       if (!vase) props.items.push(s.item);
       return s;
     });
-  quests.on('strike', ({ x, z, facing }) => {
-    for (const s of seals)
-      if (s.vase && reaches({ x, z }, facing, s.x, s.z, 0.2)) {
-        s.vase = null;
-        s.up = 0; // it jumps out, towards who has freed it: where it was a new vase will stand
-        const k = 0.6 / Math.hypot(x - s.x, z - s.z);
-        const [dx, dz] = [(x - s.x) * k, (z - s.z) * k];
-        for (const o of [s, s.item, s.mesh.position]) ((o.x += dx), (o.z += dz));
-        s.mesh.visible = true;
-        props.items.push(s.item);
-      }
-  });
+  /** The vase is broken: it jumps out, towards who has freed it. Where it was a new vase will stand. */
+  function free(s) {
+    s.vase = null;
+    s.up = 0;
+    const [x, z] = [hero.x - s.x, hero.z - s.z];
+    const k = 0.6 / (Math.hypot(x, z) || 1);
+    for (const o of [s, s.item, s.mesh.position]) ((o.x += x * k), (o.z += z * k));
+    s.mesh.visible = true;
+    props.items.push(s.item);
+  }
 
   let camera = null;
   let glint = 0;
@@ -102,7 +99,7 @@ export function createSeals({ scene, kit, hero, bursts, props, quests, calm }) {
     bursts.sparks(at.x, at.y, at.z, ['#fffbe0', '#ffd25a'], 10, { force: 0.5, up: 0.5, spread: 0.05 });
     rest = 0.12;
     if (seated < ALL) return;
-    door.open(calm.matches);
+    door.open();
     document.querySelector('#hud-seals').hidden = true;
   }
 
@@ -112,6 +109,7 @@ export function createSeals({ scene, kit, hero, bursts, props, quests, calm }) {
       door.update(dt, hero);
       for (const s of seals) {
         if (s.room !== now.room) continue;
+        if (s.vase?.gone) free(s);
         if (s.floats && !calm.matches) {
           s.up = Math.min(1, s.up + dt * 1.8);
           s.mesh.rotation.y += dt * 1.4;

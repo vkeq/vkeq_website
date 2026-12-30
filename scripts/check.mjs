@@ -324,6 +324,8 @@ for (const pack of packs) assert.equal(takesOf(pack).reduce((sum, t) => sum + t.
 const asked = [...Object.values(EVENTS).flat().map(([name]) => name), ...Object.keys(PLACES), ...[AIR, NOW_AND_THEN].flatMap(Object.values).map(([name]) => name)];
 assert.deepEqual([...new Set(takes.map((t) => t.name))].sort(), [...new Set(asked)].sort());
 for (const { name, db, mp3 } of takes) assert.ok(db < 0 && new DataView(mp3).getUint16(0) >> 5 === 0x7ff, `${name} is not an MP3`);
+const always = new Set(packs.slice(0, PACKS.length).flatMap(takesOf).map((t) => t.name));
+assert.ok(EVENTS.raise.every(([name]) => always.has(name)), 'a katana held up is heard also by who has not found the garden');
 const loops = [...Object.keys(PLACES), ...new Set(Object.values(AIR).map(([name]) => name))];
 assert.deepEqual(takes.filter((t) => t.loop).map((t) => t.name).sort(), loops.sort(), 'only what sounds all the time turns around');
 assert.ok(takes.every((t) => !t.loop || t.loop >= 12), 'a short loop is heard turning');
@@ -688,7 +690,10 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   const known = (...done) => listed({ has: (id) => done.includes(id) }).map((q) => q.id);
   assert.deepEqual([known().length, known('garden').length, known('crow').length], [5, 5, 6], 'a hidden quest is in the list only when it is done');
   // rooms/trophies.js writes its movement after these two lines of the shader
-  for (const line of ['attribute vec4 pal;', '#include <beginnormal_vertex>', '#include <begin_vertex>']) assert.equal(solid({}).vertexShader.split(line).length, 2, line);
+  const { vertexShader } = solid({});
+  for (const line of ['attribute vec4 pal;', '#include <beginnormal_vertex>', '#include <begin_vertex>']) assert.equal(vertexShader.split(line).length, 2, line);
+  const theirs = [...vertexShader.matchAll(/uniform \w+ (\w+)/g)].map((m) => m[1]);
+  for (const [, name] of readFileSync(new URL('../src/rooms/trophies.js', import.meta.url), 'utf8').matchAll(/uniform \w+ (\w+)/g)) assert(!theirs.includes(name), `${name} is declared twice`);
 }
 
 // r-move: how the hero gathers speed, brakes, turns back, rolls, and what he stirs on his way

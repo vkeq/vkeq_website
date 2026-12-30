@@ -37,7 +37,9 @@ let bad = 0;
         await p.waitForTimeout(2200);
       }
       ok(n === turns, `the ${id} looks at the chart after ${n} presses`);
-      ok((await ask(`d.quests.has('statues')`)) === (id === 'bull'), 'both have to look');
+      // the last one is still turning when there is nothing more to press
+      if (id === 'bull') await until('both look at the chart', () => window.__dungeon.quests.has('statues'));
+      else ok(!(await ask(`d.quests.has('statues')`)), 'both have to look');
     }
     await until('the way to the forge is open', () => window.__dungeon.world.hidden.forge.visible && window.__dungeon.grid.isFloor(11, 6));
 

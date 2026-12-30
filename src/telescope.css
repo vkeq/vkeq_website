@@ -1,7 +1,8 @@
 /* The telescope (telescope.js): a picture that covers everything. The panel is the one of the game without its frame;
    what is beside the round picture lets the tap through, and a tap on the panel closes it (ui.js) */
-#panel#panel[data-skin='sky'] {
+#panel#panel[data-skin='sky']:not([hidden]) {
   display: block;
+  z-index: 45; /* the flags would cover its cross */
   padding: 0;
   background: #030208;
 }
@@ -50,7 +51,7 @@
 }
 /* where the round picture is: the canvas reads it from here */
 .eyepiece {
-  width: min(100%, 66dvh, 620px);
+  width: min(100%, 66dvh, 100dvh - 220px, 620px);
   aspect-ratio: 1;
   margin: auto;
   border-radius: 50%;
@@ -75,7 +76,7 @@
 }
 #panel#panel .sky-words .btn {
   --c: var(--gold);
-  min-width: 190px;
+  min-width: min(190px, 100%);
   margin: 0;
   padding: 13px 26px;
   pointer-events: auto;
@@ -95,6 +96,16 @@ html[data-device='phone'][data-orient='landscape'] .eyepiece {
 html[data-device='phone'][data-orient='landscape'] .sky-words {
   align-self: center;
   padding: 0;
+}
+/* the page enlarged, on a phone on its side */
+@media (max-height: 260px) {
+  #panel#panel .sky-words p {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  #panel#panel .sky-words .btn {
+    padding: 8px 12px;
+  }
 }
 
 /* somebody follows the katana: the words go, and one falls into the picture, through a flash, down to the dark in which the main site begins */

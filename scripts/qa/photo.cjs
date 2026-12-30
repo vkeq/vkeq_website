@@ -38,7 +38,7 @@ const CTX = {
     }
     await p.evaluate((s) => {
       const d = window.__dungeon;
-      d.photo({ pixelScale: s.scale ?? 3, hideUI: !s.ui && !s.first, camera: s.camera ?? null, ...(s.view && { view: s.view }), ...(s.facing !== undefined && { facing: s.facing }) });
+      d.photo({ pixelScale: s.scale ?? 2, hideUI: !s.ui && !s.first, camera: s.camera ?? null, ...(s.view && { view: s.view }), ...(s.facing !== undefined && { facing: s.facing }) });
       if (s.at) d.teleport(...s.at);
       if (s.go) d.goTo(s.go);
       if (s.js) new Function('d', s.js)(d);

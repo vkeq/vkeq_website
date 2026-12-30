@@ -95,7 +95,6 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     const broken = breakables.strike(from, facing, now);
     const felt = creatures.strike(from, facing);
     const touched = Math.max(...life.map((l) => l.strike?.(from, facing) ?? 0)); // how much of it the visitor feels, 0 to 1
-    quests.tell('strike', { x: hero.x, z: hero.z, facing, around });
     const blow = shrine.strike(hero, around ? Math.PI / 2 : facing); // spinning, he meets the wall on whatever side it is
     const canes = shrine.mow(from, facing, lean, now);
     if (around) {

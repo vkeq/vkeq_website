@@ -204,8 +204,8 @@ async function boot() {
     open(id, silent) {
       if (grid.knows({ to: id })) return;
       grid.open(id);
-      expect(id);
-      world.reveal(id);
+      if (!silent) expect(id);
+      world.reveal(id, silent);
       items.push(...(props.secret[id] ?? shrine.items));
       engine.recast(scene);
       minimap.refresh();
@@ -237,7 +237,7 @@ async function boot() {
       sfx.trophy();
       haptic(30);
       UI.toast(t('trophyWon')(t('quests')[id][0]));
-      if (id === 'shadow') UI.toast(t('whirl')[0], 3.6); // how to do what he has just learnt
+      if (id === 'shadow') UI.toast(t('whirl')[device.touch ? 0 : 2], 3.6); // how to do what he has just learnt
     }, 1700), // after the name of the passage it has opened
   );
 
@@ -261,6 +261,8 @@ async function boot() {
   const minimap = UI.createMinimap(grid, items);
   // what was found in another visit stays found
   for (const [quest, room] of Object.entries({ garden: 'shrine', statues: 'forge', seals: 'observatory' })) if (quests.has(quest)) actions.open(room, true);
+  // and its sounds are loaded when he is next door
+  quests.on('room', (id) => ({ treasury: ['shrine', 'forge'], trophies: ['observatory'] })[id]?.forEach((to) => grid.knows({ to }) && expect(to)));
 
   // ---------------- World labels (HTML, anchored to 3D objects) ----------------
   const labelLayer = document.createElement('div');

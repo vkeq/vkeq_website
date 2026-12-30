@@ -1,5 +1,8 @@
 // Round shapes for statues: balls and bones that melt into each other, then turned into triangles.
 
+// The edges of a cube: the corner where each begins (1 = x, 2 = y, 4 = z) and its axis
+const EDGES = [0, 1, 2].flatMap((axis) => [0, 1, 2, 3].map((e) => [((e & 1) << ((axis + 1) % 3)) | ((e >> 1) << ((axis + 2) % 3)), axis]));
+
 /**
  * bones: [[ax, ay, az, ra, bx, by, bz, rb], ...], from a to b with a radius at each end, in tiles.
  * One with `z` different from 0 is there twice, on both sides (z and -z), unless `alone` says its number.
@@ -9,12 +12,16 @@ export function sculpt(bones, strip, { step = 0.04, melt = 0.06, alone = [] } = 
   const all = bones.flatMap((b, i) => (Math.max(Math.abs(b[2]), Math.abs(b[6])) < 1e-6 || alone.includes(i) ? [b] : [b, b.map((v, k) => (k === 2 || k === 6 ? -v : v))]));
   const B = all.map(([ax, ay, az, ra, bx, by, bz, rb]) => {
     const [ux, uy, uz] = [bx - ax, by - ay, bz - az];
-    return { ax, ay, az, ra, ux, uy, uz, grow: rb - ra, long: ux * ux + uy * uy + uz * uz || 1 };
+    const long = ux * ux + uy * uy + uz * uz;
+    // `mx, my, mz`: its middle. Farther than `reach` from there it cannot be nearer than what is known already, nor melt into it
+    return { ax, ay, az, ra, ux, uy, uz, grow: rb - ra, long: long || 1, mx: ax + ux / 2, my: ay + uy / 2, mz: az + uz / 2, reach: Math.sqrt(long) / 2 + Math.max(ra, rb) + melt };
   });
   /** How far a point is from the skin, negative inside. */
   const far = (x, y, z) => {
     let d = 1e3;
     for (const b of B) {
+      const [qx, qy, qz] = [x - b.mx, y - b.my, z - b.mz];
+      if (qx * qx + qy * qy + qz * qz > Math.max(0, d + b.reach) ** 2) continue;
       const [px, py, pz] = [x - b.ax, y - b.ay, z - b.az];
       const t = Math.max(0, Math.min(1, (px * b.ux + py * b.uy + pz * b.uz) / b.long));
       const e = Math.sqrt((px - b.ux * t) ** 2 + (py - b.uy * t) ** 2 + (pz - b.uz * t) ** 2) - b.ra - b.grow * t;
@@ -31,53 +38,51 @@ export function sculpt(bones, strip, { step = 0.04, melt = 0.06, alone = [] } = 
   for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) field[id(i, j, k)] = far(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step);
 
   // surface nets: one point in every cell the skin passes through, one square for every edge it crosses
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) => id(c & 1, (c >> 1) & 1, c >> 2));
   const piece = { position: [], normal: [], strip: [], shade: [], index: [] };
   const point = new Int32Array(field.length).fill(-1);
   const top = hi[1] - lo[1];
   for (let k = 0; k < n[2] - 1; k++)
     for (let j = 0; j < n[1] - 1; j++)
       for (let i = 0; i < n[0] - 1; i++) {
-        const at = [0, 0, 0];
-        let crossed = 0;
-        for (let axis = 0; axis < 3; axis++)
-          for (let e = 0; e < 4; e++) {
-            const a = [0, 0, 0];
-            a[(axis + 1) % 3] = e & 1;
-            a[(axis + 2) % 3] = e >> 1;
-            const b = [...a];
-            b[axis] = 1;
-            const [f, g] = [field[id(i + a[0], j + a[1], k + a[2])], field[id(i + b[0], j + b[1], k + b[2])]];
-            if (f < 0 === g < 0) continue;
-            a[axis] = f / (f - g);
-            for (let c = 0; c < 3; c++) at[c] += a[c];
-            crossed++;
-          }
-        if (!crossed) continue;
-        const p = at.map((v, c) => lo[c] + ([i, j, k][c] + v / crossed) * step);
+        const here = id(i, j, k);
+        let inside = 0;
+        for (const c of corners) if (field[here + c] < 0) inside++;
+        if (!inside || inside === 8) continue; // nearly all of them: nothing of the skin is here
+        let [x, y, z, crossed] = [0, 0, 0, 0];
+        for (const [c, axis] of EDGES) {
+          const f = field[here + corners[c]];
+          const g = field[here + corners[c | (1 << axis)]];
+          if (f < 0 === g < 0) continue;
+          const k = f / (f - g);
+          x += axis === 0 ? k : c & 1;
+          y += axis === 1 ? k : (c >> 1) & 1;
+          z += axis === 2 ? k : c >> 2;
+          crossed++;
+        }
+        x = lo[0] + (i + x / crossed) * step;
+        y = lo[1] + (j + y / crossed) * step;
+        z = lo[2] + (k + z / crossed) * step;
         const s = step * 0.5;
-        const m = [0, 1, 2].map((c) => far(...p.map((v, q) => (q === c ? v + s : v))) - far(...p.map((v, q) => (q === c ? v - s : v))));
-        const l = Math.hypot(...m) || 1;
-        point[id(i, j, k)] = piece.strip.length;
-        piece.position.push(...p.map((v) => v * 2)); // a unit of the models is half a tile
-        piece.normal.push(...m.map((v) => v / l));
+        const nx = far(x + s, y, z) - far(x - s, y, z);
+        const ny = far(x, y + s, z) - far(x, y - s, z);
+        const nz = far(x, y, z + s) - far(x, y, z - s);
+        const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        point[here] = piece.strip.length;
+        piece.position.push(x * 2, y * 2, z * 2); // a unit of the models is half a tile
+        piece.normal.push(nx / l, ny / l, nz / l);
         piece.strip.push(strip);
-        piece.shade.push(Math.max(0, Math.min(255, Math.round(135 - (m[1] / l) * 85 - ((p[1] - lo[1]) / top - 0.5) * 50))));
+        piece.shade.push(Math.max(0, Math.min(255, Math.round(135 - (ny / l) * 85 - ((y - lo[1]) / top - 0.5) * 50))));
       }
   for (let k = 1; k < n[2] - 1; k++)
     for (let j = 1; j < n[1] - 1; j++)
       for (let i = 1; i < n[0] - 1; i++)
         for (let axis = 0; axis < 3; axis++) {
-          const inside = field[id(i, j, k)] < 0;
-          const o = [i, j, k];
-          o[axis]++;
-          if (inside === field[id(...o)] < 0) continue;
-          const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
-          const [a, b, c, d] = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([p, q]) => {
-            const w = [i, j, k];
-            w[u] -= p;
-            w[v] -= q;
-            return point[id(...w)];
-          });
+          const here = id(i, j, k);
+          const inside = field[here] < 0;
+          if (inside === field[here + corners[1 << axis]] < 0) continue;
+          const [u, v] = [corners[1 << ((axis + 1) % 3)], corners[1 << ((axis + 2) % 3)]];
+          const [a, b, c, d] = [point[here], point[here - u], point[here - u - v], point[here - v]];
           piece.index.push(...(inside ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
         }
   return piece;

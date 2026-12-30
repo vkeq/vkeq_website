@@ -75,7 +75,7 @@ export function createShadow({ scene, world, grid, kit, cut, bursts, player, her
   const clock = { value: 0 };
   const power = { value: 0 };
   const DUST = 48;
-  const seeds = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: DUST * 3 }, (_, i) => ((i + 1) * 0.7548) % 1), 3));
+  const seeds = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: DUST * 3 }, (_, i) => ((Math.floor(i / 3) + 1) * [0.8192, 0.6711, 0.5497][i % 3]) % 1), 3));
   const dust = new THREE.Points(
     seeds,
     make(
@@ -191,7 +191,7 @@ export function createShadow({ scene, world, grid, kit, cut, bursts, player, her
       const moves = Math.abs(d.away - before.away);
       fall(d.away);
       const passed = (second) => before.step < second && step >= second;
-      if (passed(STEPS.draw)) twin.play('cheer', 1.25), sfx.sword(true, hero);
+      if (passed(STEPS.draw)) twin.play('cheer', 1.25), sfx.raise(hero);
       if (passed(STEPS.slow)) twin.play('stroke2', 0.13, 0.2), sfx.whirl(hero);
       if (passed(STEPS.fast)) {
         twin.play('stroke2', 0.5, 0.2);

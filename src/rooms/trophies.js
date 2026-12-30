@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sfx } from '../audio.js';
 import { SIDE, createCloth } from '../cloth.js';
-import { onWall } from '../cutaway.js';
+import { GONE, onWall } from '../cutaway.js';
 import { t as T } from '../i18n.js';
 import { KitBatch, block, madeOf, paint, palette } from '../kit.js';
 import { QUESTS } from '../quests/index.js';
@@ -54,7 +54,7 @@ export function buildTrophies(ctx) {
   for (const side of [north, south, west, east])
     for (let along = side.from + 0.5; along < side.to; along++) if (!(side === north && Math.abs(along - 20) < 2) && !(side === east && Math.abs(along - 32.5) < 1.1)) hang(side, 'wainscot', along);
   for (const [side, along] of [[north, 15.6], [north, 24.4], [west, 28.6], [west, 36.5], [east, 28.8], [east, 37], [south, 15.4], [south, 24.6]]) arms(ctx, side, along, VELVET);
-  hang(south, 'drapes', 20);
+  hang(south, 'drapes', 20, 0, 0, { slot: cut.like([south], GONE) }); // its rod is as high as the wall
   for (const z of [30.5, 34.5]) {
     kit.add('gallery_bench', 14.98, 0, z, { turn: Math.PI / 2 });
     ctx.solid(14.98, z, 0.3, 0.74);
@@ -96,7 +96,7 @@ export function buildTrophies(ctx) {
       cold: hidden ? null : glows.beam(x, top - 0.05, z, 0.5, 0.2, 2, '#7f94e0', 0.18, high),
       gold: glows.beam(x, top - 0.05, z, 0.56, 0.2, 2.2, new THREE.Color('#ffb84a').lerp(new THREE.Color(glow), 0.4), 0, high),
       halo: glows.halo(x, top + 0.42, z, 2, glow, 0.5, high),
-      cloth: hidden || quests.has(id) ? null : createCloth({ size: 2.2, turn: i % 2 ? 0.12 : -0.1, balls: feel(kit.kit, parts, poses[i].w).map(([bx, by, bz, r]) => [bx, by + top, bz, r]), top: top + 0.03, half: 0.5, ground: (gx, gz) => (!foot ? 0 : Math.hypot(gx, gz) < 0.97 ? foot : Math.hypot(gx, gz) < 1.28 ? foot / 2 : 0) }),
+      cloth: hidden || quests.has(id) ? null : { lay: () => createCloth({ size: 2.2, turn: i % 2 ? 0.12 : -0.1, balls: feel(kit.kit, parts, poses[i].w).map(([bx, by, bz, r]) => [bx, by + top, bz, r]), top: top + 0.03, half: 0.5, ground: (gx, gz) => (!foot ? 0 : Math.hypot(gx, gz) < 0.97 ? foot : Math.hypot(gx, gz) < 1.28 ? foot / 2 : 0) }) },
     };
     // one lamp for each of the five, and dust in its light; the others stand in the light of their neighbours
     if (!hidden) {
@@ -116,6 +116,8 @@ export function buildTrophies(ctx) {
   // ---------- the veils
   const veils = stands.filter((s) => s.cloth);
   veils.forEach((s, i) => (s.veil = i));
+  /** Its veil, made when it is needed: after the first picture. */
+  const veil = (s) => (s.cloth?.lay ? (s.cloth = s.cloth.lay()) : s.cloth);
   const sheet = sheets(veils);
   const cloths = new THREE.Mesh(sheet.geometry, solid({ map: palette(), palette: true, grain: 0.1, side: THREE.DoubleSide }));
   cloths.layers.set(LAYER.flat);
@@ -146,7 +148,7 @@ export function buildTrophies(ctx) {
     s.tint?.();
   }
   const plaque = ({ id, x, z }) =>
-    ctx.item({ id: 'plaque-' + id, x, z, radius: 1.9, prompt: () => T('prompts.plaque'), hitBox: [x, 0.8, z, 0.9, 1.6, 0.9], sound: 'board', action: () => ctx.actions.plaque(id) });
+    ctx.item({ id: 'plaque-' + id, x, z, radius: id === 'seals' ? 2.2 : 1.9, prompt: () => T('prompts.plaque'), hitBox: [x, 0.8, z, 0.9, 1.6, 0.9], sound: 'board', action: () => ctx.actions.plaque(id) });
 
   for (const s of stands) {
     if (!s.hidden) plaque(s);
@@ -172,13 +174,13 @@ export function buildTrophies(ctx) {
   updaters.push((t, dt, now) => {
     if (first) stands.forEach(light); // before, the glows are not drawn yet
     first = false;
-    // the veils are laid while the visitor is still at the door: one after the other, at most two milliseconds in each frame
+    // the veils are laid while the title is still there: one after the other, a small part of each frame, and nobody sees one half laid
     const next = veils.find((s) => s.cloth && !s.cloth.still && s.age === Infinity);
     if (next) {
-      const until = performance.now() + 2;
-      do next.cloth.step();
+      const until = performance.now() + Math.max(2, dt * 150);
+      do veil(next).step();
       while (!next.cloth.still && performance.now() < until);
-      sheet.draw(next);
+      if (next.cloth.still) sheet.draw(next);
     }
     if (now.z < 25) return; // nobody is here
     for (const s of stands) {
@@ -187,7 +189,7 @@ export function buildTrophies(ctx) {
         show(s, calm);
         sfx[s.hidden ? 'sink' : 'unveil'](s);
         if (calm) away(s);
-        else s.cloth?.slide(20 - s.x || 0.2, s.x === 20 ? -1 : -0.5); // towards the carpet and who comes in
+        else veil(s)?.slide(20 - s.x || 0.2, s.x === 20 ? -1 : -0.5); // towards the carpet and who comes in
       }
       if (!s.shown) continue;
       if (!calm) poses[s.i].w += dt * 0.55;
@@ -219,7 +221,7 @@ function moving(poses) {
   m.uniforms.pose = { value: poses };
   m.uniforms.time = time;
   const after = (what, code) => (m.vertexShader = m.vertexShader.replace(what, `${what}\n${code}`));
-  after('attribute vec4 pal;', ` attribute vec2 own; uniform vec4 pose[${poses.length}]; uniform float time;`);
+  after('attribute vec4 pal;', ` attribute vec2 own; uniform vec4 pose[${poses.length}];`);
   after(
     '#include <beginnormal_vertex>',
     `vec4 mine = pose[int(own.x + .5)]; float angle = own.y > .5 ? mine.w : 0.; vec2 way = vec2(cos(angle), sin(angle));

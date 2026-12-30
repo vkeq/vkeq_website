@@ -93,8 +93,8 @@ export function createCutaway() {
   return {
     sides,
     side,
-    /** Something that goes with one or more walls: it stays up while one of them does. Returns the slot to build it with. */
-    like: (walls, depth = TALL - STUB) => slot({ like: walls, depth }),
+    /** Something that goes with one or more walls: it stays up while one of them does. Returns the slot to build it with. `inside`: it comes so far into the room, and goes as soon as the camera is that near to the wall. */
+    like: (walls, depth = TALL - STUB, inside = 0) => slot({ like: walls, depth, inside }),
     /** Anything tall inside a room: it sinks when it is in the way. Returns its slot. */
     add: (x, z, r, h, stub = 0.14) => slot({ x, z, r, h, depth: h - stub }),
     /** The tops of the tall things, where bats sit. Not the statues, which are 1.5 high: a bat on the head of the bear is a hat. */
@@ -117,7 +117,7 @@ export function createCutaway() {
       for (const t of things) {
         if (!t.slot) continue;
         if (t.at !== undefined) t.up = stands(t, hero, eye, t.up ? 0.12 : 0);
-        else if (t.like) t.up = t.like.some((s) => s.up);
+        else if (t.like) t.up = t.like.some((s) => s.up && (!t.inside || (eye[s.axis] - s.at) * s.inside > t.inside - (t.up ? 0.12 : 0)));
         else t.up = !covers(t, hero, eye);
         const goal = t.up ? 0 : (t.depth ?? TALL - STUB);
         drops.value[t.slot] += (goal - drops.value[t.slot]) * k;

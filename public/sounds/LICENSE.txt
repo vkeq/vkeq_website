@@ -94,7 +94,7 @@ Red Library: Foley Props 4, by USC Cinema / Sunset Editorial Collection, tapes d
   https://archive.org/details/Red_Library_Foley_Props_4
   R26-19-Foley Chains.flac, R26-20-Foley Saddle Leather and Chains.flac
 
-180207_1752 plate and bowl 2 (faster).wav, by toiletrolltube, CC0 1.0
+180207_1752 plate and bowl 2 (faster).wav (also in FSD50K, https://doi.org/10.5281/zenodo.4060432), by toiletrolltube, CC0 1.0
   https://freesound.org/s/417724/
 
 Coin Drop 2.wav, by Lynx_5969, CC0 1.0
@@ -341,7 +341,7 @@ Anvil - Lokomo A 100 kg - Forging very hot steel 1 time, by ldezem, CC0 1.0
 Anvil - Lokomo A 100 kg - Forging hot steel 1 time, by ldezem, CC0 1.0
   https://freesound.org/s/386116/
 
-sizzle4-water-into-hot-pan.wav, by davidh4976, CC0 1.0
+sizzle4-water-into-hot-pan.wav (also in FSD50K, https://doi.org/10.5281/zenodo.4060432), by davidh4976, CC0 1.0
   https://freesound.org/s/405753/
 
 Intense Sizzling 4, by Yoyodaman234, CC0 1.0

@@ -229,12 +229,12 @@ const LIGHT = (looks) => `
     vec4 a = texelFetch(tColour, p, 0), s = texelFetch(tShape, p, 0);
     float deep = s.z + s.w;
     if (deep <= 0.) { o = vec4(night(p), 1.); return; }
-    bool hero = a.a > 12.; if (hero) a.a -= 16.;
+    bool hero = a.a > 15.; if (hero) a.a -= 16.;
     vec3 n = faceOf(s.xy), P = placeOf(p, deep), c = a.rgb;
     float px = deep * lens.y * 2. / size.y; // size of a pixel at that distance
 
     // outlines: the edge of a thing is dark, a corner towards us is light, a corner away from us is dark
-    float edge = 0., crease = 0., dent = 0., far = max(.08, px * 2.2);
+    float edge = 0., crease = 0., dent = 0., far = max(.08, px * max(2.2, deep * .15)); // in the cave, far away, a side seen from the edge would be a dashed line
     for (int i = 0; i < 4; i++) {
       ivec2 q = p; q[i >> 1] += (i & 1) * 2 - 1; q = clamp(q, ivec2(0), last);
       vec4 t = texelFetch(tShape, q, 0); float d = t.z + t.w; if (d <= 0.) d = 100.;
@@ -255,7 +255,8 @@ const LIGHT = (looks) => `
       ao = clamp(1. - ao * ${2.1 / looks}, 0., 1.);
 
       vec3 W = (back * vec4(P, 1.)).xyz, N = mat3(back) * n;
-      eye = normalize(back[3].xyz - W); if (a.a > 6.) { metal = 1.; a.a -= 8.; }
+      eye = normalize(back[3].xyz - W); if (a.a > 7.) { metal = 1.; a.a -= 8.; } // the rock of the observatory sinks 6.5
+     
       W.y += a.a; gone = smoothstep(.2, .8, a.a); // light falls as if nothing was sunk
       vec3 L = mix(below, above, N.y * .5 + .5);
       float sun = dot(N, moonWay);
