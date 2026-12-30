@@ -67,7 +67,7 @@
             page.style.background = theme.content = dark;
             sea.remove();
           };
-          setTimeout(() => (sea.animate({ opacity: 0 }, 400).onfinish = sea.leave), 5000); // the game has not come yet: what it says is under here
+          sea.late = setTimeout(() => (sea.animate({ opacity: 0 }, 400).onfinish = sea.leave), 5000); // the game has not come yet: what it says is under here
         }
       }
     </script>

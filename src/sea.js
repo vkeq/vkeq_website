@@ -10,6 +10,7 @@ export const broken = (s, row, rows, luck) => Math.floor((s - Math.max(1 - (row 
 export function openSea() {
   const sea = document.getElementById('sea');
   if (!sea) return;
+  clearTimeout(sea.late); // it is not late any more: nothing must fade them while they open
   const { width: wide, height: tall } = sea.firstChild;
   const canvas = Object.assign(document.createElement('canvas'), { width: wide * FINE, height: tall * FINE });
   const c = canvas.getContext('2d');

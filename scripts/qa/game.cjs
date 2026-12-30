@@ -39,6 +39,8 @@ let bad = 0;
       await p.evaluate(([x, z, yaw]) => (window.__dungeon.teleport(x, z), (window.__dungeon.view.yaw = yaw)), [x, z, yaw]);
       if (facing) await p.evaluate((to) => (window.__dungeon.player.facing = to), facing);
       await p.waitForTimeout(500);
+      // where to click is read from the camera: it must have arrived
+      for (let i = 0, was; i < 20 && was !== (was = await p.evaluate(() => window.__dungeon.camera.matrixWorld.elements.join())); i++) await p.waitForTimeout(200);
     };
 
     // on the layer of the lights what has a shape (see render.js) would have neither light nor shadow
