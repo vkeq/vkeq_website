@@ -7,10 +7,11 @@ const OUT = process.argv[2] || path.join(__dirname, '../../docs/readme');
 const ONLY = process.argv[3] || '';
 const URL = process.env.SITE_URL || 'http://localhost:5173/';
 
-// `photo` = what window.__dungeon.photo() takes. The pixels are always 2, as on a good computer: a slow one would draw bigger ones by itself.
+// `photo` = what window.__dungeon.photo() takes. The pixels are as fine as on a good computer: a slow one would draw bigger ones by itself.
+const PIXEL = 4 / 3;
 const SHOTS = [
   // banner: no UI, no text — the portal room, wide and low
-  { name: 'banner', w: 1920, h: 640, dsf: 2, player: [33.5, 20.6], photo: { hideUI: true, facing: 3.14, fov: 30, camera: { pos: [33.5, 4.4, 29.6], target: [33.5, 1.6, 17.6] } } },
+  { name: 'banner', w: 1920, h: 640, dsf: 2, player: [33.5, 20.6], photo: { pixelScale: 1.5, hideUI: true, facing: 3.14, fov: 30, camera: { pos: [33.5, 4.4, 29.6], target: [33.5, 1.6, 17.6] } } },
   // highlights: the real site with its UI, 1280x720 at 3x = 3840x2160 (4K)
   { name: 'shot-intro', w: 1280, h: 720, dsf: 3, intro: true },
   { name: 'shot-welcome', w: 1280, h: 720, dsf: 3, keepWelcome: true },
@@ -18,7 +19,7 @@ const SHOTS = [
   { name: 'shot-treasury', w: 1280, h: 720, dsf: 3, player: [20, 8.4] },
   { name: 'shot-performance', w: 1280, h: 720, dsf: 3, player: [20, 8.6], act: 'chest' },
   { name: 'shot-library', w: 1280, h: 720, dsf: 3, player: [6.5, 20.4], act: 'bio' },
-  { name: 'shot-tape', w: 1280, h: 720, dsf: 3, player: [9.5, 17.5], act: 'pc' },
+  { name: 'shot-tape', w: 1280, h: 720, dsf: 3, player: [4.4, 21], act: 'pc' },
   { name: 'shot-trophies', w: 1280, h: 720, dsf: 3, player: [20, 34.4] },
   { name: 'shot-oil', w: 1280, h: 720, dsf: 3, player: [16.6, 22.6], act: 'oil' },
 ];
@@ -33,7 +34,7 @@ const SHOTS = [
     await p.goto(URL);
     await p.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
     if (s.intro) {
-      await p.evaluate(() => window.__dungeon.photo({ pixelScale: 2 }));
+      await p.evaluate((pixelScale) => window.__dungeon.photo({ pixelScale }), PIXEL);
       await p.waitForTimeout(3000);
       await p.screenshot({ path: path.join(OUT, s.name + '.png') });
       console.log('saved', s.name);
@@ -41,11 +42,11 @@ const SHOTS = [
       continue;
     }
     await start(p, { leave: !s.keepWelcome });
-    await p.evaluate((s) => {
+    await p.evaluate(([s, pixelScale]) => {
       const d = window.__dungeon;
       if (s.player) d.teleport(s.player[0], s.player[1]);
-      d.photo({ pixelScale: 2, ...s.photo });
-    }, s);
+      d.photo({ pixelScale, ...s.photo });
+    }, [s, PIXEL]);
     if (s.act) {
       await p.waitForTimeout(1500);
       await p.evaluate((id) => {

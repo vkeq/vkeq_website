@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const OUT = process.argv[2] || path.join(__dirname, '../../docs/readme/map.png');
 const URL = process.env.SITE_URL || 'http://localhost:5173/';
-const NAMES = [['Treasure Room', 20, -1.8], ['Library', 6.5, 26.6], ['Portal Room', 33.5, 26.6], ['Trophy Hall', 20, 39.8], ['Entrance Hall', 20, 13.2]];
+const NAMES = [['Treasure Room', 20, -1.8], ['Library', 6.5, 26.6], ['Portal Room', 33.5, 26.6], ['Trophy Hall', 20, 38.7], ['Entrance Hall', 20, 12.45]];
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -23,7 +23,7 @@ const NAMES = [['Treasure Room', 20, -1.8], ['Library', 6.5, 26.6], ['Portal Roo
   await p.evaluate(async (names) => {
     const d = window.__dungeon;
     d.teleport(20, 20.5);
-    d.photo({ pixelScale: 1, hideUI: true, facing: 0, fov: 26, camera: { pos: [20, 77, 57], target: [20, 0, 19.5] } });
+    d.photo({ pixelScale: 1, hideUI: true, facing: 0, fov: 26, camera: { pos: [20, 77, 58], target: [20, 0, 20.5] } });
     await document.fonts.load('16px "Press Start 2P"');
     await new Promise((r) => setTimeout(r, 2500)); // things that were sinking for the first view come back
     for (const [name, x, z] of names) {

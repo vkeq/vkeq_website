@@ -236,9 +236,12 @@ Press Start 2P only at 8/16/24/32/64 px (otherwise it blurs). Body text uses Pix
 `npm run build:single` writes `dist-single/vkeq-dungeon.html` (one self-contained page: JS, CSS, fonts, models and sounds inside).
 Publish that file with the Artifact tool to show the owner the site inside Claude; republish the same path to update it.
 The admin page is not part of that build (it needs the dev server or GitHub).
+The owner follows the work on private pages: a control room with every release, a design session for each site, this single page. Bring them
+up to date after a release and before the closing message. Their addresses and the way to do it are in the private repository `vkeq-home`,
+`.claude/skills/control-room/SKILL.md`: never write those addresses here, this repository is public.
 
 ## README images
-`README.md` shows `docs/readme/*.png` (banner 3840x1280, map 3200x1880, highlights 3840x2160).
+`README.md` shows `docs/readme/*.png` (banner 3840x1280, map 3200x2960, highlights 3840x2160).
 Regenerate with the dev server running: `npm run readme:images` (or `node scripts/readme/map.cjs`, `node scripts/readme/shots.cjs docs/readme <prefix>`).
 The map is a photo of the real dungeon from above, without the haze of the night (map.cjs takes it out of the shader on the fly).
 All of them use `window.__dungeon.photo({...})` (fixed camera, no UI).
