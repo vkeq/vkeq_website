@@ -37,6 +37,9 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
 - `src/kit.js` + `scripts/models.mjs` – the KayKit models (CC0) in one 205 KB file, `public/models/kaykit.bin`, and the table `COLOURS` that
   paints them. `new KitBatch(kit).add('barrel_large', x, y, z, { turn, lean, scale, slot, strips })`, then `world.put(batch)`: one draw call.
   `madeOf(faces)` makes a piece of ours. New models: add the name in models.mjs and run it on a KayKit download.
+  `MADE` says what each strip is made of and `src/skins.js` draws it once at the start: bricks, cracks, grain, weave, moss, in squares of 1/32 of a tile
+  (three pixels next to the hero). `KitBatch` lays it along each face. A strip that is not in `MADE` stays clean, as faces, logos and texts must be; a skin
+  is as light as its colour on average, so it never changes the light of a room. A picture gets threads with `solid({ map, woven: true })`.
 - `src/cutaway.js` – what stands between the camera and the hero sinks: walls by side, pillars and the walls of a passage when in the way.
   What is cut away takes the dark of the night and keeps a thin light on its outline (`gone` in render.js). Whatever hangs on a wall must
   carry its slot (`ctx.on(side.slot, () => …)`, `{ slot: side.slot }`, `cut.follow(object, slot)`), or it stays in the air when the wall goes.
@@ -149,6 +152,9 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
 Whole dungeon: about 70 draw calls and 250k triangles in a frame (`engine.stats`). Used now: 36 of 40 lamps (`LIGHTS`: one too many stays dark
 and warns), 80 of 96 slots (`SLOTS`: one too many throws; six of them are the columns of the payouts, which can become twelve).
 A tile keeps its eight strongest lamps: a ninth nearby does nothing.
+The dearest thing in a frame is the light pass (`LIGHT` in render.js, every pixel): lamps are a third of it, the shade in the corners a quarter, then shadows
+and outlines. Whatever is added there must end early where it changes nothing. On the first screen it is drawn twice, so that `createTrial` judges the
+heaviest room. `forget()` throws away what will not be read again: on a phone it would be written to memory for nothing.
 No NaN in shaders: no `pow` of a negative, no division without `max(d, 1e-4)`, `normalize(v + 1e-5)`, `smoothstep` with growing edges, peaks clamped.
 Shaders are template strings: no backticks in their comments.
 Everything is drawn once during the intro (`engine.warm`), so nothing is compiled later: build things at the start, hide them, show them when needed.

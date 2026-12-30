@@ -326,11 +326,12 @@ const MAGIC = `${CLEAR}${NOISE}
     // each altar has its own light around it. When the hero is near, a light runs from there to the circle, and on to the portal
     for (int i = 0; i < altars; i++) {
       vec2 a = altar[i].xy - vec2(${CIRCLE.x}, ${CIRCLE.z}), d = normalize(a);
-      float far = length(a) - .62, s = abs(dot(p, vec2(-d.y, d.x))), along = dot(p, d), ring = distance(p, a);
-      float near = smoothstep(2.3, .9, distance(altar[i].xy, hero.xz)), run = along - mix(far, 2.06, fract(time * .7)), border = line(s - .11), k = line(ring - .62) * (.6 + near);
+      float s = abs(dot(p, vec2(-d.y, d.x))), ring = distance(p, a), border = line(s - .11), k = line(ring - .62), near = smoothstep(2.3, .9, distance(altar[i].xy, hero.xz));
+      lead += tint[i] * near; lit = max(lit, near);
+      if (s > .3 && ring > 1.7) continue; // most of the floor is far from its light and from its path
+      float far = length(a) - .62, along = dot(p, d), run = along - mix(far, 2.06, fract(time * .7)); k *= .6 + near;
       if (along > 2.06 && along < far) k += border * (.25 + near) + near * step(s, .11) * (.25 + 2. * exp(-24. * run * run));
       c += tint[i] * (k + .3 * pool(ring, 1.6));
-      lead += tint[i] * near; lit = max(lit, near);
       if (ring < .62) dark = .3;
     }
     c += mix(vec3(.4, .45, .6), lead, lit) * (line(r - 2.06) + .5 * line(r - 1.93)) * (.7 + wave * .6 + lit);

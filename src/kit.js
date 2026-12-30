@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
 import { bytesOf } from './files.js';
+import { CLOTH, CRYSTAL, DAMP, END, GOLD, IRON, LEATHER, MOSSY, PAPER, PAVING, SIZE, STONE, WOOD } from './skins.js';
 
 // The free 3D models by Kay Lousberg (KayKit, CC0), packed by scripts/models.mjs into one small file.
 // A piece has no picture of its own: every vertex says which colour strip it takes and where along it,
@@ -184,6 +185,90 @@ export function paint(piece, { strips, slot = 0 } = {}) {
   return out;
 }
 
+// What each strip is made of (see skins.js). The others stay clean
+const MADE = new Uint8Array(STRIPS);
+for (const [skin, strips] of [
+  [STONE, [1, 31, 62, 63]], [DAMP, [34, 47]], [PAVING, [0, 5, 26, 27, 28, 30, 32, 44, 58, 60, 61, 65, 80, 81, 86]], [MOSSY, [33, 46]], [WOOD, [2, 4, 7, 29, 41, 59]], [IRON, [3, 55, 56]],
+  [GOLD, [21, 23, 54, 57, 66]], [CLOTH, [19, 22, 76, 77]], [LEATHER, [35, 36, 37, 38, 39]], [PAPER, [48]], [CRYSTAL, [50, 51, 52]],
+]) for (const s of strips) MADE[s] = skin;
+
+/**
+ * How a skin lies on a piece, found once. For each vertex `way`: the two directions of its face (bits 0-1 and 2-3, the second is up when it can be),
+ * 16 the second is the longer one (wood has its grain that way), 32 the short end of a plank or a post, 64 iron, 128 rubble. `own`: another number for each part.
+ * `middle`: where the rings of that short end are.
+ */
+function laid(piece) {
+  if (piece.laid) return piece.laid;
+  const { position, normal, index, strip } = piece;
+  const n = strip.length;
+  // its parts (a plank, a brick): the faces that touch
+  const first = new Map();
+  const part = new Uint32Array(n);
+  const spot = (i) => Math.round(position[i] * 256) + 32768;
+  for (let i = 0; i < n; i++) {
+    const key = (spot(i * 3) * 65536 + spot(i * 3 + 1)) * 65536 + spot(i * 3 + 2);
+    const same = first.get(key);
+    if (same === undefined) first.set(key, i);
+    part[i] = same ?? i;
+  }
+  const root = (i) => {
+    while (part[i] !== i) i = part[i] = part[part[i]];
+    return i;
+  };
+  for (let i = 0; i < index.length; i += 3) part[root(index[i + 1])] = part[root(index[i + 2])] = root(index[i]);
+  const low = new Float32Array(n * 3).fill(Infinity);
+  const high = new Float32Array(n * 3).fill(-Infinity);
+  for (let i = 0; i < n; i++) {
+    const b = root(i) * 3;
+    for (let a = 0; a < 3; a++) {
+      const v = position[i * 3 + a];
+      if (v < low[b + a]) low[b + a] = v;
+      if (v > high[b + a]) high[b + a] = v;
+    }
+  }
+  const way = new Uint8Array(n);
+  const own = new Uint8Array(n);
+  const middle = new Float32Array(n * 2);
+  const furniture = !strip.includes(0) && strip.some((s) => s !== 1); // its strip 1 is iron, the one of walls is stone
+  const rubble = strip.every((s) => s === 7); // stones painted like dark wood
+  for (let i = 0; i < n; i++) {
+    const b = root(i) * 3;
+    const [x, y, z] = [Math.abs(normal[i * 3]), Math.abs(normal[i * 3 + 1]), Math.abs(normal[i * 3 + 2])];
+    const face = y > x && y > z ? 1 : x > z ? 0 : 2;
+    const u = face ? 0 : 2;
+    const w = face === 1 ? 2 : 1;
+    const [wide, tall, deep] = [high[b + u] - low[b + u], high[b + w] - low[b + w], high[b + face] - low[b + face]];
+    way[i] = u | (w << 2) | (tall > wide ? 16 : 0) | (deep > Math.max(wide, tall) * 1.2 ? 32 : 0) | (furniture && strip[i] === 1 ? 64 : 0) | (rubble ? 128 : 0);
+    own[i] = (b * 53) % 128;
+    middle[i * 2] = (low[b + u] + high[b + u]) / 2;
+    middle[i * 2 + 1] = (low[b + w] + high[b + w]) / 2;
+  }
+  return (piece.laid = { way, own, middle });
+}
+
+/** Writes in `skin`, from vertex `V` on, which skin an item wears (the third number: 2 is the first one, 1 none) and which place of it, in 1/256 of a tile. */
+function wear({ piece, strips, y }, nth, size, skin, V) {
+  const { way, own, middle } = laid(piece);
+  const { position, strip } = piece;
+  const from = [0, y * 256, 0];
+  for (let i = 0; i < strip.length; i++) {
+    // each slab and each plank takes another part of the skin, but walls keep their feet on its first row
+    from[0] = ((nth * 41 + own[i]) % SIZE) * 8;
+    from[2] = ((nth * 67 + own[i] * 3) % SIZE) * 8;
+    const other = strips?.[strip[i]];
+    let made = other !== undefined ? MADE[other] : way[i] & 64 ? IRON : way[i] & 128 ? PAVING : MADE[strip[i]];
+    if (made === WOOD && way[i] & 32) made = END;
+    if ((made === STONE || made === DAMP || made === MOSSY) && !(way[i] & 4)) made = PAVING; // rows of bricks and moss are for what stands
+    const turned = made === WOOD && way[i] & 16 ? 1 : 0;
+    skin[(V + i) * 4 + 2] = made + 1;
+    for (let k = 0; k < 2; k++) {
+      const a = (way[i] >> (k * 2)) & 3;
+      const at = position[i * 3 + a];
+      skin[(V + i) * 4 + (k ^ turned)] = made === END ? (at - middle[i * 2 + k]) * size[a] + 512 : at * size[a] + from[a];
+    }
+  }
+}
+
 // Collects many pieces and renders them as ONE mesh (one draw call), like VoxBatch does with boxes.
 export class KitBatch {
   constructor(kit) {
@@ -204,6 +289,7 @@ export class KitBatch {
     const position = new Float32Array(vertices * 3);
     const normal = new Int8Array(vertices * 4);
     const pal = new Uint8Array(vertices * 4);
+    const skin = new Int16Array(vertices * 4);
     const index = new Uint32Array(this.items.reduce((n, i) => n + i.piece.index.length, 0));
     const m = new THREE.Matrix4();
     const v = new THREE.Vector3();
@@ -213,7 +299,7 @@ export class KitBatch {
     const s = new THREE.Vector3();
     let V = 0;
     let I = 0;
-    for (const it of this.items) {
+    for (const [k, it] of this.items.entries()) {
       const { piece } = it;
       if (Array.isArray(it.scale)) s.fromArray(it.scale);
       else s.setScalar(it.scale);
@@ -221,10 +307,30 @@ export class KitBatch {
       n3.getNormalMatrix(m);
       const mirrored = m.determinant() < 0;
       pal.set(paint(piece, it), V * 4);
+      wear(it, k, [s.x * 256, s.y * 256, s.z * 256], skin, V);
+      // half a million vertices before the first picture: plain numbers, no vectors
+      const a = m.elements;
+      const b = n3.elements;
       for (let i = 0; i < piece.strip.length; i++) {
-        v.fromArray(piece.position, i * 3).applyMatrix4(m).toArray(position, (V + i) * 3);
-        v.fromArray(piece.normal, i * 3).applyMatrix3(n3).normalize().multiplyScalar(127);
-        normal.set([v.x, v.y, v.z], (V + i) * 4);
+        const f = i * 3;
+        const p = (V + i) * 3;
+        const n = (V + i) * 4;
+        const x = piece.position[f];
+        const y = piece.position[f + 1];
+        const z = piece.position[f + 2];
+        position[p] = a[0] * x + a[4] * y + a[8] * z + a[12];
+        position[p + 1] = a[1] * x + a[5] * y + a[9] * z + a[13];
+        position[p + 2] = a[2] * x + a[6] * y + a[10] * z + a[14];
+        const nx = piece.normal[f];
+        const ny = piece.normal[f + 1];
+        const nz = piece.normal[f + 2];
+        const wx = b[0] * nx + b[3] * ny + b[6] * nz;
+        const wy = b[1] * nx + b[4] * ny + b[7] * nz;
+        const wz = b[2] * nx + b[5] * ny + b[8] * nz;
+        const long = 127 / (Math.sqrt(wx * wx + wy * wy + wz * wz) || 1);
+        normal[n] = wx * long;
+        normal[n + 1] = wy * long;
+        normal[n + 2] = wz * long;
       }
       for (let i = 0; i < piece.index.length; i += 3) {
         index[I++] = piece.index[i] + V;
@@ -237,6 +343,7 @@ export class KitBatch {
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
     g.setAttribute('pal', new THREE.BufferAttribute(pal, 4, true));
+    g.setAttribute('skin', new THREE.BufferAttribute(skin, 4));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     return g;
   }

@@ -16,13 +16,14 @@ import { nextGoal } from '../src/hoard.js';
 import { clearOf, createHints } from '../src/hud.js';
 import { STAMPS } from '../src/icons.js';
 import { forThumb } from '../src/joystick.js';
-import { unpackKit } from '../src/kit.js';
+import { KitBatch, block, madeOf, unpackKit } from '../src/kit.js';
 import { CORRIDORS, H, ROOMS, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
 import { STEPS } from '../src/marks.js';
 import { createPlayer } from '../src/player.js';
 import { QUESTS, createQuests } from '../src/quests/index.js';
 import { createTrial, pixelSize, time } from '../src/render.js';
+import * as SKINS from '../src/skins.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
 import { rng } from '../src/textures.js';
@@ -586,5 +587,20 @@ const models = unpackKit(new Uint8Array(readFileSync('public/models/kaykit.bin')
   assert.ok(!rest.visible && !stains.size && breakFacts.broken === 4, 'and then nothing is left');
 }
 assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
+
+// r-fast: the skins paint details, not light, and lie on a model along its grain
+{
+  const { data, depth, width } = SKINS.skins().image;
+  const layer = (k) => data.subarray(k * width * width * 2, (k + 1) * width * width * 2);
+  const light = Array.from({ length: depth }, (_, k) => layer(k).reduce((n, v, i) => (i % 2 ? n : n + v), 0) / width / width / 128);
+  assert.ok(light.every((v) => Math.abs(v - 1) < 0.08), `a thing stays as light as it is without its skin: ${light}`);
+  assert.ok(layer(0).every((v, i) => v === (i % 2 ? 0 : 128)), 'what has no skin stays clean');
+  const plank = new KitBatch({ pieces: { plank: madeOf(block([0, 0, 0], [0.2, 0.1, 2], 4, { edge: 0 })) } }).add('plank', 3, 0, 4).build().attributes;
+  for (let i = 0; i < plank.position.count; i++) {
+    const end = Math.abs(plank.normal.getZ(i)) > 0.9;
+    assert.equal(plank.skin.getZ(i) - 1, end ? SKINS.END : SKINS.WOOD);
+    if (!end) assert.ok(Math.abs(plank.skin.getX(i) - plank.skin.getX(0) - (plank.position.getZ(i) - plank.position.getZ(0)) * 256) < 2, 'the grain runs along it');
+  }
+}
 
 console.log('check ok');

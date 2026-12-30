@@ -142,7 +142,7 @@ export function rug(ctx, x0, z0, x1, z1, { cloth = '#c4243c', dark = '#7e1236', 
     for (const s of [-1, 1]) g.fillRect(Math.floor(W / 2) + s * (7 - far), j, 1, 1);
   }
   const map = pixels(c);
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(W / 16, L / 16), solid({ map }));
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(W / 16, L / 16), solid({ map, woven: true }));
   top.rotation.set(-Math.PI / 2, 0, across ? Math.PI / 2 : 0);
   top.position.set(cx, 0.045, cz);
   top.layers.set(LAYER.flat);
@@ -181,7 +181,7 @@ export function banner(ctx, side, along) {
   const p = cloth.attributes.position;
   for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 4.4 + 1) * 0.025);
   cloth.computeVertexNormals();
-  const m = new THREE.Mesh(cloth, solid({ map, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(cloth, solid({ map, woven: true, side: THREE.DoubleSide }));
   const [x, z] = onWall(side, along, 0.08);
   m.position.set(x, 1.06, z);
   m.rotation.y = side.turn;

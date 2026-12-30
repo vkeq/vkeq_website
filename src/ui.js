@@ -706,6 +706,7 @@ export function createMinimap(grid, items) {
   const roomColor = Object.fromEntries(ROOMS.map((r) => [r.id, r.color]));
   const seen = Array.from({ length: H }, () => new Array(W).fill(false));
   let dirty = true;
+  let drawn; // what the last picture showed
 
   const see = (x, z) => {
     if (seen[z] && x >= 0 && x < W && !seen[z][x]) {
@@ -760,6 +761,9 @@ export function createMinimap(grid, items) {
     dirty = false;
   }
   function draw(px, pz, t, yaw) {
+    const all = ((Math.round(px * S) * 512 + Math.round(pz * S)) * 512 + Math.round(yaw * 40)) * 2 + (device.phone ? 0 : Math.floor(t * 2) % 2);
+    if (all === drawn && !dirty) return; // the hero stands still
+    drawn = all;
     if (dirty) redrawBase();
     const up = Math.round(Math.min(H - ROWS, Math.max(0, pz + 0.5 - ROWS / 2)) * S);
     g.setTransform(1, 0, 0, 1, 0, 0);

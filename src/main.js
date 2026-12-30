@@ -89,6 +89,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 90);
   let farther = 1; // narrow screens see the hero from farther away
   let renderHeight = 1;
+  let [wide, tall] = [1, 1]; // the window, kept here: some browsers lay the whole page out again to answer
   const trial = createTrial();
 
   // Photo mode (used only by the scripts that make README images): fixed camera, no UI.
@@ -97,8 +98,8 @@ async function boot() {
   let resized = false; // the canvas is empty since then
   function resize() {
     resized = true;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = (wide = window.innerWidth);
+    const h = (tall = window.innerHeight);
     const density = window.devicePixelRatio || 1;
     const size = photo.pixelScale || pixelSize(w, h, density, trial.coarser) / density; // of a game pixel, in CSS pixels
     const renderWidth = Math.ceil(w / size);
@@ -283,7 +284,7 @@ async function boot() {
     const [heroX, heroY] = [lv.x * camera.aspect, lv.y];
     labels.forEach((o, i) => {
       const el = labelEls[i];
-      o.getWorldPosition(lv);
+      lv.setFromMatrixPosition(o.matrixWorld);
       const dist = Math.hypot(lv.x - pos.x, lv.z - pos.z);
       lv.project(camera);
       let shown = lv.z < 1 && dist < LABEL_FAR;
@@ -291,9 +292,9 @@ async function boot() {
       if (nearest && !UI.isPanelOpen() && Math.hypot(o.position.x - nearest.x, o.position.z - nearest.z) < 1.3) shown = false;
       if (o.userData.label.key === 'labels.welcome' && onBoard()) shown = false; // the gold sign is over the board, in place of its name
       const [w, h] = labelSizes[i];
-      const y = Math.round((-lv.y * 0.5 + 0.5) * window.innerHeight);
-      const there = (lv.x * 0.5 + 0.5) * window.innerWidth;
-      const x = Math.round(THREE.MathUtils.clamp(there, w + 8, window.innerWidth - w - 8)); // whole at the edge of the screen
+      const y = Math.round((-lv.y * 0.5 + 0.5) * tall);
+      const there = (lv.x * 0.5 + 0.5) * wide;
+      const x = Math.round(THREE.MathUtils.clamp(there, w + 8, wide - w - 8)); // whole at the edge of the screen
       if (Math.abs(there - x) > w || taken.some((b) => x + w > b.left - 8 && x - w < b.right + 8 && y + h > b.top - 8 && y - h < b.bottom + 8)) shown = false;
       // A sign that is there can be read: it comes and goes (style.css), but does not get paler with the distance.
       // Only touch the DOM when something actually changed.
@@ -587,7 +588,7 @@ async function boot() {
   /** Where a point of the dungeon is on the screen. `tmp.z` over 1: behind the camera. */
   function onScreen(x, y, z) {
     tmp.set(x, y, z).project(camera);
-    return { x: (tmp.x * 0.5 + 0.5) * window.innerWidth, y: (-tmp.y * 0.5 + 0.5) * window.innerHeight };
+    return { x: (tmp.x * 0.5 + 0.5) * wide, y: (-tmp.y * 0.5 + 0.5) * tall };
   }
 
   function surfaceAt(x, z) {
@@ -604,7 +605,8 @@ async function boot() {
     const dt = real * action.pace(); // the game almost stops for the moment of a blow
     const time = timer.getElapsed();
     clock.value = time;
-    if (!photo.pixelScale && entering < 1 && trial.watch(timer.getDelta())) resize();
+    const trying = !photo.pixelScale && entering < 1 && !trial.over;
+    if (trying && trial.watch(timer.getDelta())) resize();
 
     // ---- movement (keyboard has priority over click-to-walk) ----
     let mx = 0;
@@ -749,7 +751,7 @@ async function boot() {
       const over = onScreen(board.x, 2.7, board.z);
       const hint = hints.update(real, {
         walk: true,
-        board: currentRoom === 'entrance' && tmp.z < 1 && over.x > 40 && over.x < window.innerWidth - 40, // in the picture, and not behind the visitor
+        board: currentRoom === 'entrance' && tmp.z < 1 && over.x > 40 && over.x < wide - 40, // in the picture, and not behind the visitor
         strike: action.things.some((o) => !o.gone && Math.hypot(o.x - pos.x, o.z - pos.z) < 2.2),
       });
       UI.setHint(hint, hint === 'board' && over, taken);
@@ -770,7 +772,7 @@ async function boot() {
     if (started) minimap.draw(pos.x, pos.z, time, view.view.yaw);
     updateLabels();
     // behind an open panel one frame in three is enough
-    if (frames++ % 3 === 0 || resized || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position);
+    if (frames++ % 3 === 0 || resized || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position, trying);
     resized = false;
   }
   // everything is drawn once now, also what is not in sight: nothing will have to stop later to prepare it

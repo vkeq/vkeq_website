@@ -1,10 +1,9 @@
 import * as THREE from 'three';
-import { LAYER, drops, heroSpot, speck, time } from './render.js';
+import { BAYER, LAYER, drops, heroSpot, speck, time } from './render.js';
 
 // Lights you can see. All of them move in the shader, so they cost nothing to the processor,
 // and all of them sink with the wall they hang on (`slot`, see cutaway.js).
 
-const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
 const SINK = `uniform float drops[${drops.value.length}]; uniform float time, speck;\n`;
 // Light in the air gets thinner between the hero and the camera, so he is always the clearest shape
 export const CLEAR = `uniform vec3 hero;
@@ -24,9 +23,11 @@ const BOARD = `
   void main() {
     float d = drops[int(tint.w + .5)];
     vec4 v = viewMatrix * vec4(at.x, at.y - d, at.z, 1.);
-    u = position.xy * 2.; s = seed;
     c = tint.rgb * (1. - smoothstep(.4, 1.5, d)) * (tall > 0. ? 1. : smoothstep(2.5, 7.5, -v.z)); // halos: none in our face
-    vec2 q = position.xy * at.w * shape + vec2(0., tall * at.w);
+    if (dot(c, vec3(1.)) < 1e-3) { gl_Position = vec4(2., 2., 2., 1.); return; } // out, or gone with its wall
+    vec2 p = position.xy * (tall > 0. ? 1. : .825); // the outer ring of a halo is always dark
+    u = p * 2.; s = seed;
+    vec2 q = p * at.w * shape + vec2(0., tall * at.w);
     v.xy += q; w = at.xyz - vec3(0., d, 0.) + q * mat3x2(viewMatrix[0].xy, viewMatrix[1].xy, viewMatrix[2].xy);
     v.z += .06; // a little towards us, so it does not cut into the torch
     gl_Position = projectionMatrix * v;
@@ -168,7 +169,7 @@ export class Glows {
         new THREE.Mesh(
           g,
           make(
-            'attribute vec4 tint; out vec2 u; out vec3 c, w; void main(){ u = uv; w = position; float d = drops[int(tint.w + .5)]; c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+            'attribute vec4 tint; out vec2 u; out vec3 c, w; void main(){ u = uv; w = position; float d = drops[int(tint.w + .5)]; c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = d < 1.2 ? projectionMatrix * viewMatrix * vec4(position, 1.) : vec4(2., 2., 2., 1.); }',
             // five sheets make a shaft: seen across they lie one on the other and would be milk, seen along there is more air to light
             CLEAR + `in vec2 u; in vec3 c, w; void main(){
               float d = (1. - u.x) * (1. - u.x * .4) * smoothstep(0., .2, u.y) * smoothstep(1., .8, u.y) * clear(w);

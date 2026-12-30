@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { W as MAP_W, H as MAP_H } from './map.js';
+import { CLOTH, CRYSTAL, skins } from './skins.js';
 
 // How a picture is made. Everything happens on the small canvas (one canvas pixel = 2 to 4 pixels of the screen, see `pixelSize`):
 // 1. shapes: every solid thing leaves its colour, which way it faces and how far it is
@@ -27,7 +28,8 @@ export const time = { value: 0 };
 export const speck = { value: 1 }; // how many pixels a spark is wide: the finer the picture, the more
 export const heroSpot = { value: new THREE.Vector3() }; // the middle of the hero, for his shadow and for the lights that must not cover him
 
-export const BAYER = 'float bayer(ivec2 p){ int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[(p.x&3)+(p.y&3)*4])+.5)/16.; }\n';
+/** The pattern of dots 4 x 4, 0 to 1, without a list of numbers: a phone would copy it for every pixel. */
+export const BAYER = 'float bayer(ivec2 p){ int d = p.x ^ p.y; return (float((d & 1) << 3 | (p.y & 1) << 2 | (d & 2) | (p.y & 2) >> 1) + .5) / 16.; }\n';
 
 export const NOISE = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float puff(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }\n`;
@@ -35,8 +37,8 @@ export const NOISE = `float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p 
 // ------------------------------------------------------------------ 1. shapes
 const SOLID_VERTEX = `
   uniform float drops[${SLOTS}];
-  attribute vec4 pal;
-  varying vec3 vFace, vAt, vTint; varying vec2 vUv; varying float vDeep, vDrop;
+  attribute vec4 pal; attribute vec3 skin;
+  varying vec3 vFace, vAt, vTint; varying vec2 vUv, vSkin; varying float vDeep, vDrop, vMade; // vMade is not flat: iPhones would write the list of triangles anew for every drawing
   #include <skinning_pars_vertex>
   void main() {
     #include <beginnormal_vertex>
@@ -64,27 +66,37 @@ const SOLID_VERTEX = `
     #endif
     #ifdef PALETTE
       vUv = pal.xy;
+      vMade = max(skin.z - 1., 0.); // a shape that says nothing says 0, or 1 if three.js has written its own there
+      vSkin = skin.xy / 1024.;
+      if (vMade == ${CRYSTAL}.) vSkin += normalize(vFace).xy * .09; // its inner planes turn with the camera
     #else
-      vUv = uv;
+      vUv = uv; vMade = 0.; vSkin = vec2(0.);
     #endif
     gl_Position = projectionMatrix * v;
   }`;
 const SOLID_FRAGMENT = `
   layout(location = 0) out highp vec4 gColour; // colour, then how much the thing is sunk (8 more if it is metal, 16 more if it is the hero) or -1 if it shines by itself
   layout(location = 1) out highp vec4 gShape; // the way it faces (2 numbers), then the distance split in two so that half floats are enough
-  uniform vec3 paint; uniform sampler2D map; uniform float shine, grain, hero;
-  varying vec3 vFace, vAt, vTint; varying vec2 vUv; varying float vDeep, vDrop;
+  uniform vec3 paint; uniform sampler2D map; uniform mediump sampler2DArray skins; uniform float shine, grain, hero;
+  varying vec3 vFace, vAt, vTint; varying vec2 vUv, vSkin; varying float vDeep, vDrop, vMade;
   float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   void main() {
-    vec3 c = paint * vTint; float own = shine, metal = 0.;
+    vec3 c = paint * vTint; float own = shine, metal = 0., dent = 0.;
     #ifdef PALETTE
       vec4 t = texture(map, vUv); c *= t.rgb; if (t.a < .4) { own = 1.; c *= t.a * 7.97; } else if (t.a < .9) metal = 8.;
+      vec2 skin = texture(skins, vec3(vSkin, vMade)).rg; // how light, how green
+      c = mix(c * skin.r * 1.992, vec3(.12, .3, .1) * (c.r + c.g + c.b), skin.g);
+      dent = metal * (skin.r - .5) * .1; // metal is not flat: its glints are small, and move from one dent to the next with the camera
     #elif defined(PICTURE)
       vec4 t = texture(map, vUv); if (t.a < .5) discard; c *= t.rgb;
+      #ifdef WOVEN
+        c *= texture(skins, vec3(vUv * vec2(textureSize(map, 0)) / 64., ${CLOTH}.)).r * 1.992; // a pixel of the picture is two threads
+      #endif
     #endif
     vec3 n = normalize(vFace + 1e-5);
     if (!gl_FrontFacing) n = -n;
-    if (grain > 0. && own <= 0.) { // pixels painted on the world, two sizes
+    if (metal > 0.) n = normalize(n + vec3(0., dent, 0.));
+    if (grain > 0. && own <= 0. && vMade < .5) { // pixels painted on the world, two sizes
       vec3 cell = floor((vAt + .003) * 16.);
       float g = hash(cell) * .6 + hash(floor(cell / 3.) + 7.) * .4;
       c *= 1. + (floor(g * 4.) / 3. - .5) * grain;
@@ -96,12 +108,12 @@ const SOLID_FRAGMENT = `
     gShape = vec4(o, near, vDeep - near);
   }`;
 
-/** A material for solid things. `paint` is a THREE.Color kept by reference: change it and the thing changes. `hero: 1` gives the line of moonlight. */
-export function solid({ paint = new THREE.Color(1, 1, 1), map = null, palette = false, shine = 0, grain = 0, hero = 0, side = THREE.FrontSide, vertexColors = false } = {}) {
+/** A material for solid things. `paint` is a THREE.Color kept by reference: change it and the thing changes. `hero: 1` gives the line of moonlight, `woven` threads to a picture. */
+export function solid({ paint = new THREE.Color(1, 1, 1), map = null, palette = false, woven = false, shine = 0, grain = 0, hero = 0, side = THREE.FrontSide, vertexColors = false } = {}) {
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    defines: palette ? { PALETTE: 1 } : map ? { PICTURE: 1 } : {},
-    uniforms: { drops, paint: { value: paint }, map: { value: map }, shine: { value: shine }, grain: { value: grain }, hero: { value: hero } },
+    defines: palette ? { PALETTE: 1 } : map ? { PICTURE: 1, ...(woven && { WOVEN: 1 }) } : {},
+    uniforms: { drops, paint: { value: paint }, map: { value: map }, skins: { value: palette || woven ? skins() : null }, shine: { value: shine }, grain: { value: grain }, hero: { value: hero } },
     vertexShader: SOLID_VERTEX,
     fragmentShader: SOLID_FRAGMENT,
     side,
@@ -139,6 +151,7 @@ export function adopt(root) {
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
 quad.frustumCulled = false;
 const flatCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const whole = (fragmentShader) => 'in highp vec2 u; layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader;
 const pass = (fragmentShader, uniforms) =>
   new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -146,13 +159,16 @@ const pass = (fragmentShader, uniforms) =>
     depthTest: false,
     depthWrite: false,
     vertexShader: 'out vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: 'in vec2 u; layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader,
+    fragmentShader: whole(fragmentShader),
   });
 
 // ------------------------------------------------------------------ 2. light
-const LIGHT = `
+// Where the corner shade looks around a pixel: a spiral, first every other place. If nothing is there the second half is not looked at.
+const spiral = (n) => Array.from({ length: n }, (_, k) => (k < n / 2 ? k * 2 : k * 2 - n + 1)).map((i) => `vec2(${[Math.cos(i * 2.4), Math.sin(i * 2.4)].map((v) => (v * Math.sqrt((i + 0.5) / n)).toFixed(4))})`);
+const LIGHT = (looks) => `
+  const vec2 SPIRAL[${looks}] = vec2[${looks}](${spiral(looks)});
   uniform sampler2D tColour, tShape, tCells; uniform highp sampler2DShadow tMoon, tHero;
-  uniform vec2 size, lens; uniform mat4 back, moonAt, heroAt; uniform vec3 moonWay, moon, above, below, haze; uniform int samples;
+  uniform vec2 size, lens; uniform mat4 back, moonAt, heroAt; uniform vec3 moonWay, moon, above, below, haze;
   uniform vec4 lampAt[${LIGHTS}]; uniform vec3 lamp[${LIGHTS}]; uniform vec4 ownAt; uniform vec3 own, heroSpot;
   const float BANDS = 4.34, DITHER = .16;
 
@@ -182,8 +198,8 @@ const LIGHT = `
   }
   vec3 glint = vec3(0.), eye; float metal = 0.; // what metal sends back towards the camera
   vec3 shine(vec4 at, vec3 c, vec3 P, vec3 n) {
-    vec3 d = at.xyz - P; float q = dot(d, d), r = sqrt(q + 1e-4), w = max(0., 1. - q * q / (at.w * at.w * at.w * at.w));
-    c *= w * w / (q * .55 + r * .45 + .02);
+    vec3 d = at.xyz - P; float q = dot(d, d), w = q / (at.w * at.w); if (w >= 1.) return vec3(0.); // it does not get this far
+    float r = sqrt(q + 1e-4); w = 1. - w * w; c *= w * w / (q * .55 + r * .45 + .02);
     if (metal > 0.) { float k = max(dot(n, normalize(d / r + eye + 1e-4)), 0.); k *= k; k *= k; k *= k; glint += c * k * k; }
     return c * max(dot(n, d) / r, 0.);
   }
@@ -197,38 +213,37 @@ const LIGHT = `
     float px = deep * lens.y * 2. / size.y; // size of a pixel at that distance
 
     // outlines: the edge of a thing is dark, a corner towards us is light, a corner away from us is dark
-    float edge = 0., crease = 0., dent = 0.;
-    ivec2 D[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    float edge = 0., crease = 0., dent = 0., far = max(.08, px * 2.2);
     for (int i = 0; i < 4; i++) {
-      ivec2 q = clamp(p + D[i], ivec2(0), last); vec4 t = texelFetch(tShape, q, 0); float d = t.z + t.w; if (d <= 0.) d = 100.;
-      vec3 Q = placeOf(q, d), m = faceOf(t.xy); float behind = dot(n, P - Q);
-      if (behind > max(.08, px * 2.2) && d > deep) edge = 1.;
-      else if (dot(n, m) < .72 && distance(P, Q) < px * 7. && i % 2 == 0) { if (dot(m, P - Q) + behind > 0.) crease = 1.; else dent = 1.; }
+      ivec2 q = p; q[i >> 1] += (i & 1) * 2 - 1; q = clamp(q, ivec2(0), last);
+      vec4 t = texelFetch(tShape, q, 0); float d = t.z + t.w; if (d <= 0.) d = 100.;
+      vec3 to = P - placeOf(q, d); float behind = dot(n, to);
+      if (behind > far && d > deep) edge = 1.;
+      else if ((i & 1) == 1 && dot(to, to) < px * px * 49.) { vec3 m = faceOf(t.xy); if (dot(n, m) < .72) { if (behind > dot(m, to)) crease = 1.; else dent = 1.; } }
     }
 
     float gone = 0.; // how much of a thing is cut away
     if (a.a >= 0.) {
       float ao = 0.; const float R = .5;
-      for (int i = 0; i < 32; i++) {
-        if (i >= samples) break;
-        float f = (float(i) + .5) / float(samples), w = float(i) * 2.4; ivec2 q = p + ivec2(vec2(cos(w), sin(w)) * sqrt(f) * R / px);
-        if (q.x < 0 || q.y < 0 || q.x > last.x || q.y > last.y) continue;
+      for (int i = 0; i < ${looks}; i++) {
+        if (i == ${looks / 2} && ao == 0.) break;
+        ivec2 q = p + ivec2(SPIRAL[i] * R / px); if (q != clamp(q, ivec2(0), last)) continue;
         vec4 t = texelFetch(tShape, q, 0); vec3 v = placeOf(q, t.z + t.w) - P; float k = length(v) + 1e-3;
-        ao += max(0., dot(v, n) / k - .12) * smoothstep(R * 1.8, R * .4, k);
+        ao += max(0., dot(v, n) / k - .12) * (1. - smoothstep(R * .4, R * 1.8, k));
       }
-      ao = clamp(1. - ao / float(samples) * 2.1, 0., 1.);
+      ao = clamp(1. - ao * ${2.1 / looks}, 0., 1.);
 
       vec3 W = (back * vec4(P, 1.)).xyz, N = mat3(back) * n;
       eye = normalize(back[3].xyz - W); if (a.a > 6.) { metal = 1.; a.a -= 8.; }
       W.y += a.a; gone = smoothstep(.2, .8, a.a); // light falls as if nothing was sunk
       vec3 L = mix(below, above, N.y * .5 + .5);
       float sun = dot(N, moonWay);
-      if (sun > 0.) { vec3 at = W + N * .03; float lit = min(shade(tMoon, moonAt, at), shade(tHero, heroAt, at)); L += moon * sun * lit; if (metal > 0.) glint += moon * lit * pow(max(dot(N, normalize(moonWay + eye + 1e-4)), 1e-3), 16.); }
+      if (sun > 0.) { vec3 at = W + N * .03; float lit = shade(tMoon, moonAt, at); if (lit > 0.) lit = min(lit, shade(tHero, heroAt, at)); L += moon * sun * lit; if (metal > 0.) glint += moon * lit * pow(max(dot(N, normalize(moonWay + eye + 1e-4)), 1e-3), 16.); }
       L += shine(ownAt, own, W, N) * (1. - gone) * (1. - smoothstep(2., 2.6, W.y)); // the lantern of the hero hangs on our side: near it a wall that is cut away, or the name over an arch, would be the lightest thing
       ivec2 cell = ivec2(floor(W.xz + .5)) + ${MARGIN};
       if (cell.x >= 0 && cell.y >= 0 && cell.x < ${CELLS[0]} && cell.y < ${CELLS[1]}) for (int k = 0; k < 2; k++) {
-        vec4 ids = texelFetch(tCells, ivec2(cell.x, cell.y + k * ${CELLS[1]}), 0) * 255. + .5;
-        for (int j = 0; j < 4; j++) { int i = int(ids[j]); if (i > 0) L += shine(lampAt[i - 1], lamp[i - 1], W, N); }
+        vec4 ids = texelFetch(tCells, ivec2(cell.x, cell.y + k * ${CELLS[1]}), 0) * 255. + .5; // the strongest first, then zeros
+        for (int j = 0; j < 4; j++) { int i = int(ids[j]); if (i == 0) { k = 2; break; } L += shine(lampAt[i - 1], lamp[i - 1], W, N); }
       }
       if (!hero && W.y < .2) { vec2 v = W.xz - heroSpot.xz; L *= 1. - .3 * max(0., 1. - dot(v, v) * 5.); } // the soft shadow under his feet
       L = min(L, 8.);
@@ -253,8 +268,14 @@ const LIGHT = `
   }`;
 
 // ------------------------------------------------------------------ 4. glow and final colours
-const BRIGHT = 'uniform sampler2D t; void main(){ vec3 c = texture(t, u).rgb; o = vec4(min(c * smoothstep(.85, 1.7, max(c.r, max(c.g, c.b))), 6.), 1.); }';
-const BLUR = 'uniform sampler2D t; uniform vec2 d; void main(){ vec3 c = vec3(0.); float s = 0.; for (int i = -6; i <= 6; i++) { float w = exp(-float(i * i) / 14.); c += texture(t, u + d * float(i)).rgb * w; s += w; } o = vec4(c / s, 1.); }';
+const BRIGHT = 'precision mediump float; uniform sampler2D t; void main(){ vec3 c = texture(t, u).rgb; o = vec4(min(c * smoothstep(.85, 1.7, max(c.r, max(c.g, c.b))), 6.), 1.); }';
+// 13 pixels on a line with 7 reads: a read between two of them gives both
+const bell = (i) => Math.exp((-i * i) / 14);
+const BLUR = `precision mediump float; uniform sampler2D t; uniform highp vec2 d;
+  void main() {
+    vec3 c = texture(t, u).rgb; ${[1, 3, 5].map((i) => [bell(i) + bell(i + 1), i + bell(i + 1) / (bell(i) + bell(i + 1))]).map(([w, at]) => `c += (texture(t, u + d * ${at.toFixed(5)}).rgb + texture(t, u - d * ${at.toFixed(5)}).rgb) * ${w.toFixed(5)};`).join(' ')}
+    o = vec4(c / ${(1 + 2 * [1, 2, 3, 4, 5, 6].reduce((s, i) => s + bell(i), 0)).toFixed(5)}, 1.);
+  }`;
 const END = `uniform sampler2D t, b1, b2, b3; uniform float fade;
   vec3 tone(vec3 x) { x *= 1.08; return clamp((x * (2.35 * x + .06)) / (x * (2.2 * x + .62) + .13), 0., 1.); }
   void main() {
@@ -276,9 +297,9 @@ export function shown(color) {
 }
 
 // ------------------------------------------------------------------ the engine
-const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType };
+const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
 const shadowMap = (size) => {
-  const t = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
+  const t = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
   t.depthTexture.compareFunction = THREE.LessEqualCompare;
   t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter;
   return t;
@@ -299,22 +320,29 @@ const caster = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   colorWrite: false,
 });
+const FLAT = 1 << LAYER.flat;
 const toMap = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 export function createEngine(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
   renderer.info.autoReset = false;
+  renderer.setOpaqueSort((a, b) => (a.object.layers.mask === FLAT) - (b.object.layers.mask === FLAT) || a.material.id - b.material.id || a.materialVariant - b.materialVariant || a.z - b.z); // floors last: most of them are covered
+  const gl = renderer.getContext();
+  /** Phones carry a picture in and out of a small fast memory: these parts of the one that is being drawn are not worth it. */
+  const forget = (...parts) => gl.invalidateFramebuffer(gl.FRAMEBUFFER, parts);
+  // colours that can be brighter than white, in half the room where the card can do it
+  const bright3 = renderer.extensions.has('EXT_color_buffer_float') ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType };
 
   // light comes from the south-west, high up
   const moonWay = new THREE.Vector3(-16, 26, 14).normalize();
   const cells = new THREE.DataTexture(new Uint8Array(CELLS[0] * CELLS[1] * 2 * 4), CELLS[0], CELLS[1] * 2);
-  const light = pass(LIGHT, {
+  const light = pass(LIGHT(16), {
     tColour: null, tShape: null, tCells: cells, tMoon: null, tHero: null,
     size: new THREE.Vector2(), lens: new THREE.Vector2(), back: new THREE.Matrix4(), moonAt: new THREE.Matrix4(), heroAt: new THREE.Matrix4(),
     moonWay, moon: new THREE.Color('#b4c0ff').multiplyScalar(0.46), above: new THREE.Color('#7f8cff').multiplyScalar(0.16), below: new THREE.Color('#4a2f78').multiplyScalar(0.16), haze: new THREE.Color(),
-    samples: 16, lampAt: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 0, 0, 1)), lamp: Array.from({ length: LIGHTS }, () => new THREE.Color(0, 0, 0)), ownAt: new THREE.Vector4(0, 0, 0, 1), own: new THREE.Color(0, 0, 0), heroSpot: heroSpot.value,
+    lampAt: Array.from({ length: LIGHTS }, () => new THREE.Vector4(0, 0, 0, 1)), lamp: Array.from({ length: LIGHTS }, () => new THREE.Color(0, 0, 0)), ownAt: new THREE.Vector4(0, 0, 0, 1), own: new THREE.Color(0, 0, 0), heroSpot: heroSpot.value,
   });
   const u = light.uniforms;
   const bright = pass(BRIGHT, { t: null });
@@ -334,13 +362,14 @@ export function createEngine(canvas) {
     speck.value = Math.max(1, Math.round(Math.min(w, h) / 300));
     for (const t of [shapes, picture, ...glows.flat()]) t?.dispose();
     const depthTexture = new THREE.DepthTexture(w, h);
-    shapes = new THREE.WebGLRenderTarget(w, h, { ...nearest, count: 2, depthTexture });
-    picture = new THREE.WebGLRenderTarget(w, h, { ...nearest, depthTexture });
-    glows = [2, 4, 8].map((k) => [0, 1].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / k), Math.ceil(h / k), { type: THREE.HalfFloatType, depthBuffer: false })));
+    shapes = new THREE.WebGLRenderTarget(w, h, { ...nearest, type: THREE.HalfFloatType, count: 2, depthTexture });
+    picture = new THREE.WebGLRenderTarget(w, h, { ...nearest, ...bright3, depthTexture });
+    glows = [2, 4, 8].map((k) => [0, 1].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / k), Math.ceil(h / k), { ...bright3, depthBuffer: false })));
   }
   function full(material, target) {
     quad.material = material;
     renderer.setRenderTarget(target);
+    if (target) forget(gl.COLOR_ATTACHMENT0); // what was there: every pixel is about to be painted
     renderer.render(quad, flatCamera);
   }
 
@@ -364,6 +393,7 @@ export function createEngine(canvas) {
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, camera);
+    forget(gl.COLOR_ATTACHMENT0); // only the distance counts
     scene.overrideMaterial = null;
     scene.background = sky;
   }
@@ -371,6 +401,7 @@ export function createEngine(canvas) {
   function recast(scene) {
     const middle = new THREE.Vector3(MAP_W / 2, 0, MAP_H / 2);
     stillCamera.position.copy(middle).addScaledVector(moonWay, 40);
+    stillCamera.up.set(0, 0, 1); // the map lies along the edges of the picture: turned any other way half of the picture stays empty
     stillCamera.lookAt(middle);
     stillCamera.updateMatrixWorld();
     const box = new THREE.Box3();
@@ -397,7 +428,7 @@ export function createEngine(canvas) {
             const d = Math.hypot(Math.max(0, Math.abs(at[i].x - x + MARGIN) - 0.5), Math.max(0, Math.abs(at[i].z - z + MARGIN) - 0.5));
             return [d < l.distance ? ((l.userData.peak ?? l.intensity) * (1 - (d / l.distance) ** 4) ** 2) / (d * d * 0.55 + d * 0.45 + 0.3) : 0, i + 1];
           })
-          .filter(([k]) => k > 0.02)
+          .filter(([k]) => k > 0.06) // less than that is lost between two steps of light
           .sort((a, b) => b[0] - a[0])
           .slice(0, 8);
         best.forEach(([, i], k) => (cells.image.data[((z + (k > 3 ? CELLS[1] : 0)) * CELLS[0] + x) * 4 + (k % 4)] = i));
@@ -408,16 +439,25 @@ export function createEngine(canvas) {
   }
 
   let own = null;
-  function render(scene, camera, hero) {
+  let turn = 0;
+  const stood = new THREE.Vector3(NaN); // where the hero was when his shadow was drawn
+  /** `twice`: only to see how long it takes (see createTrial). The heaviest room costs half as much again as the first screen, and so does one more light pass. */
+  function render(scene, camera, hero, twice) {
     renderer.info.reset();
     const sky = scene.background;
     scene.background = null;
     renderer.setClearColor(0, 0);
+    scene.updateMatrixWorld();
+    scene.matrixWorldAutoUpdate = false; // once is enough for all the drawings of a picture
 
     heroSpot.value.set(hero.x, hero.y + 0.6, hero.z);
-    movingCamera.position.copy(hero).addScaledVector(moonWay, 12);
-    movingCamera.lookAt(hero);
-    castShadows(scene, moving, movingCamera, u.heroAt.value);
+    // his shadow: always while he goes, one picture in two while he stands and breathes
+    if (++turn % 2 || !stood.equals(hero)) {
+      stood.copy(hero);
+      movingCamera.position.copy(hero).addScaledVector(moonWay, 12);
+      movingCamera.lookAt(hero);
+      castShadows(scene, moving, movingCamera, u.heroAt.value);
+    }
 
     // 1
     camera.layers.enableAll();
@@ -439,12 +479,15 @@ export function createEngine(canvas) {
       u.ownAt.value.set(corner.x, corner.y, corner.z, own.distance);
       u.own.value.copy(own.color).multiplyScalar(own.intensity / Math.PI);
     }
+    if (twice) full(light, null); // the last pass covers it
     full(light, picture);
 
     // 3
     camera.layers.set(LAYER.effect);
     renderer.render(scene, camera);
     camera.layers.enableAll();
+    scene.matrixWorldAutoUpdate = true;
+    forget(gl.DEPTH_ATTACHMENT);
 
     // 4
     bright.uniforms.t.value = picture.texture;
@@ -488,9 +531,10 @@ export function createEngine(canvas) {
       render(scene, camera, hero);
       for (const o of culled) o.frustumCulled = true;
     },
-    /** 'high' for computers and tablets, 'low' for phones and slow machines. */
+    /** 'high' for computers and tablets, 'low' for phones and slow machines: how many places the corner shade looks at. */
     quality(level) {
-      u.samples.value = level === 'high' ? 16 : 8;
+      light.fragmentShader = whole(LIGHT(level === 'high' ? 16 : 8));
+      light.needsUpdate = true;
     },
   };
 }

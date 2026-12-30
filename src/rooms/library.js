@@ -286,7 +286,7 @@ function roundRug(ctx, x, z, r) {
       g.fillStyle = tile ? gold : rings.find(([to]) => far < to)[1];
       g.fillRect(i, j, 1, 1);
     }
-  const top = new THREE.Mesh(new THREE.CircleGeometry(r, 26), solid({ map: pixels(c) }));
+  const top = new THREE.Mesh(new THREE.CircleGeometry(r, 26), solid({ map: pixels(c), woven: true }));
   top.rotation.x = -Math.PI / 2;
   top.position.set(x, 0.04, z);
   top.layers.set(LAYER.flat);
