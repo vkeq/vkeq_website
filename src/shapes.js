@@ -44,7 +44,7 @@ export function tube(points, radii, strip, sides = 6) {
     });
   });
   const faces = [];
-  for (let i = 0; i < steps; i++) for (let j = 0; j < sides; j++) faces.push({ points: [rings[i][j], rings[i][(j + 1) % sides], rings[i + 1][(j + 1) % sides], rings[i + 1][j]], strip, shade: 60 + ((i * 53 + j * 29) % 130) });
+  for (let i = 0; i < steps; i++) for (let j = 0; j < sides; j++) faces.push({ points: [rings[i][j], rings[i + 1][j], rings[i + 1][(j + 1) % sides], rings[i][(j + 1) % sides]], strip, shade: 60 + ((i * 53 + j * 29) % 130) });
   return faces;
 }
 

@@ -15,36 +15,49 @@ const GLOVES = ['#585a7c', '#30314c', '#161724'];
 const SHADOW = ['#ac8474', '#80594f', '#4e3438']; // what is seen of the face, under the hood
 const [SCARF, LACQUER, STRAP, SILVER] = [40, 41, 42, 54]; // strips of ours; 54 glints when the camera turns (METAL in kit.js)
 const CLOTHES = { 0: SHADOW, 3: STEEL, 5: STEEL, 6: GLOVES, 8: INK, 9: COAL, 15: COAL, 19: BLACK, 22: GLOVES, [SCARF]: ['#5d659c', '#262a50', '#101228'], [LACQUER]: ['#7f86b4', '#1b1b2c', '#08080f'], [STRAP]: LEATHER, [SILVER]: STEEL };
-const GILT = { [LACQUER]: ['#ffe9a0', '#b9791c', '#5e3410'], [SILVER]: ['#fff3b0', '#ffb32e', '#b06a14'] }; // with the golden katana
 
 // Speed of the ground under the feet when the clips play at their own pace, in tiles per second.
 const PACE = { walk: 1.35, run: 2.75 };
 
 const LONG = 1.42; // the blade
 const curve = (t) => 0.64 * (t - 0.5) ** 2; // how far it bends, from the tip (0) to the guard (1)
-const LOOKS = {
-  steel: { edge: '#dfe7fb', tip: '#dfe7fb', blade: '#17172a', collar: '#c9d4f2', back: '#4a4d78', guard: '#e6ecff', wrap: ['#e2e9ff', '#15152a'], end: '#dfe7fb' },
-  gold: { edge: '#fff6c0', tip: '#fffbe6', blade: '#ffc93c', collar: '#fff3b0', back: '#ffe27a', guard: '#ffb32e', wrap: ['#fff0a8', '#c47a12'], end: '#ffe27a' },
+/**
+ * How each katana looks: the four of the forge and the golden one of the garden. `sheath`: its scabbard, lacquer and rings.
+ * `arc`: the light a stroke leaves in the air. `shines`: how strong the blade shines by itself, or else the lamps light it.
+ */
+export const LOOKS = {
+  silver: { edge: '#dfe7fb', tip: '#dfe7fb', blade: '#17172a', collar: '#c9d4f2', back: '#4a4d78', guard: '#e6ecff', wrap: ['#e2e9ff', '#15152a'], end: '#dfe7fb', sheath: [CLOTHES[LACQUER], STEEL], arc: '#7fb4ff' },
+  red: { edge: '#ffb060', tip: '#ffd9a0', blade: '#380a10', collar: '#ffb84a', back: '#ff5a1c', guard: '#ff7a2c', wrap: ['#ff5a30', '#24080c'], end: '#ffa050', sheath: [['#ff6a44', '#b81710', '#3a060c'], ['#fff0b0', '#ff8a2a', '#a8300c']], arc: '#ff4a14', shines: 1.5 },
+  white: { edge: '#ffffff', tip: '#ffffff', blade: '#b4ccff', collar: '#ffffff', back: '#e8f1ff', guard: '#dbe8ff', wrap: ['#ffffff', '#8aa6e6'], end: '#ffffff', sheath: [['#ffffff', '#c3d5fb', '#7288c8'], ['#ffffff', '#9ec2ff', '#4f74c8']], arc: '#cfe0ff', shines: 1.25 },
+  green: { edge: '#c8fff0', tip: '#e4fff8', blade: '#0c7a68', collar: '#b8ffe8', back: '#3cf0c0', guard: '#6af0cc', wrap: ['#a4ffe4', '#0a4f4a'], end: '#8affdc', sheath: [['#6af0cc', '#0f8474', '#063c40'], ['#d8fff2', '#4ae0b8', '#12806e']], arc: '#24f0b0', shines: 1.3 },
+  gold: { edge: '#fff6c0', tip: '#fffbe6', blade: '#ffc93c', collar: '#fff3b0', back: '#ffe27a', guard: '#ffb32e', wrap: ['#fff0a8', '#c47a12'], end: '#ffe27a', sheath: [['#ffe9a0', '#b9791c', '#5e3410'], ['#fff3b0', '#ffb32e', '#b06a14']], arc: '#ffb52e', shines: 1 },
 };
 // At which part of each clip the left boot comes down: the right one half a clip later.
 const DOWN = { walk: 0.1, run: 0.2 };
 /**
- * The katana, about one tile and a half long in the units of the models: along y with the tip down, the edge towards +x,
- * the hand at the origin. `look` 'steel' or 'gold': the golden blade shines by itself.
+ * The boxes of the katana, about one tile and a half long in the units of the models: along y with the tip down, the edge
+ * towards +x, the hand at the origin. Each is [is it blade, x, y, z, w, h, d, colour, tilt]. `look`: one of LOOKS.
  */
-export function katana(look = 'steel') {
+export function boxesOf(look) {
   const c = LOOKS[look];
-  const g = new THREE.Group();
-  const lit = new VoxBatch(3);
-  const blade = look === 'gold' ? new VoxBatch(3, { glow: true }) : lit;
+  const light = (color) => new THREE.Color(color).multiplyScalar(c.shines ?? 1);
+  const boxes = [];
   for (let i = 0; i < 16; i++) {
     const t = i / 15;
-    blade.add(curve(t), (t - 1) * LONG, 0, 0.105, 0.105, 0.07, i === 0 ? c.tip : i === 15 ? c.edge : i === 14 ? c.collar : c.blade, 0, 0, -Math.atan((1.28 * (t - 0.5)) / LONG));
-    if (i && i < 14) blade.add(curve(t) + 0.05, (t - 1) * LONG, 0, 0.03, 0.105, 0.075, c.back, 0, 0, -Math.atan((1.28 * (t - 0.5)) / LONG)); // the edge
+    const tilt = -Math.atan((1.28 * (t - 0.5)) / LONG);
+    boxes.push([true, curve(t), (t - 1) * LONG, 0, 0.105, 0.105, 0.07, light(i === 0 ? c.tip : i === 15 ? c.edge : i === 14 ? c.collar : c.blade), tilt]);
+    if (i && i < 14) boxes.push([true, curve(t) + 0.05, (t - 1) * LONG, 0, 0.03, 0.105, 0.075, light(c.back), tilt]); // the edge
   }
-  lit.add(0.165, 0.055, 0, 0.26, 0.05, 0.22, c.guard, 0, 0, -0.22);
-  for (let i = 0; i < 7; i++) lit.add(0.18 + i * 0.014, 0.12 + i * 0.066, 0, 0.095, 0.075, 0.09, c.wrap[(i + 1) % 2], 0, 0, -0.2);
-  lit.add(0.278, 0.575, 0, 0.105, 0.055, 0.1, c.end, 0, 0, -0.2);
+  boxes.push([false, 0.165, 0.055, 0, 0.26, 0.05, 0.22, c.guard, -0.22]);
+  for (let i = 0; i < 7; i++) boxes.push([false, 0.18 + i * 0.014, 0.12 + i * 0.066, 0, 0.095, 0.075, 0.09, c.wrap[(i + 1) % 2], -0.2]);
+  boxes.push([false, 0.278, 0.575, 0, 0.105, 0.055, 0.1, c.end, -0.2]);
+  return boxes;
+}
+export function katana(look) {
+  const g = new THREE.Group();
+  const lit = new VoxBatch(3);
+  const blade = LOOKS[look].shines ? new VoxBatch(3, { glow: true }) : lit;
+  for (const [sharp, x, y, z, w, h, d, colour, tilt] of boxesOf(look)) (sharp ? blade : lit).add(x, y, z, w, h, d, colour, 0, 0, tilt);
   lit.build(g);
   if (blade !== lit) blade.build(g);
   adopt(g);
@@ -187,7 +200,7 @@ export function createPlayer(kit) {
     return mesh;
   };
   const clothes = solid({ map: palette(CLOTHES), palette: true, hero: 1 });
-  const colours = { steel: clothes.uniforms.map.value, gold: palette({ ...CLOTHES, ...GILT }) };
+  const colours = {}; // the clothes with each scabbard, painted when somebody wears it
   skin(clothes).layers.set(LAYER.mover);
 
   // the eyes shine by themselves, just under the glow
@@ -225,26 +238,36 @@ export function createPlayer(kit) {
   // ---- katana: in its scabbard, or in the right hand for the strokes
   const swords = {};
   let sword;
+  let look; // of the katana he has now, or null while he holds something else
   let held = false;
   function hold(inHand, up = 0) {
+    inHand ||= !look; // a tool does not go on his back
     held = inHand;
     push.value = inHand ? 1.7 : 1;
     bone(inHand ? 'handslotr' : 'chest').add(sword);
     (inHand ? grip(up) : BACK).decompose(sword.position, sword.quaternion, sword.scale);
   }
-  /** Steel or gold. */
-  function gild(on) {
-    const look = on ? 'gold' : 'steel';
+  /** Something else in his hand in place of the katana: a tool made like it, see mallet() in quests/blade.js. */
+  function wield(tool) {
     sword?.removeFromParent();
-    sword = swords[look] ??= katana(look);
+    sword = tool;
+    look = null;
     sword.traverse((o) => {
       o.layers.set(LAYER.mover);
       if (o.material) o.material.uniforms.hero.value = 1;
     });
-    clothes.uniforms.map.value = colours[look];
-    hold(held);
+    hold(true);
   }
-  gild(false);
+  /** Gives him a katana, one of LOOKS. */
+  function wear(name) {
+    const inHand = !!look && held;
+    wield((swords[name] ??= katana(name)));
+    look = name;
+    const [lacquer, rings] = LOOKS[name].sheath;
+    clothes.uniforms.map.value = colours[name] ??= palette({ ...CLOTHES, [LACQUER]: lacquer, [SILVER]: rings });
+    hold(inHand);
+  }
+  wear('silver');
 
   // ---- moves
   const mixer = new THREE.AnimationMixer(model);
@@ -308,7 +331,12 @@ export function createPlayer(kit) {
     animate,
     play,
     hold,
-    gild,
+    wear,
+    wield,
+    /** The look of the katana he has now, null while he holds a tool. */
+    get look() {
+      return look;
+    },
     bone,
     /** Turns him towards something, dx and dz from where he is. */
     face: (dx, dz) => (goal = Math.atan2(dx, dz)),

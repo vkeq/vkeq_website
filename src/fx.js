@@ -125,9 +125,14 @@ export class Glows {
   sparks(x, y, z, r, h, n, color, slot = 0) {
     for (let i = 0; i < n; i++) this.rising.push({ x, y, z, r, h, slot, color: new THREE.Color(color) });
   }
-  /** From a window (centre, half width along x or z, half height) for `way` metres into the room. */
+  /** From a window (centre, half width along x or z, half height) for `way` metres into the room. Returns set(k), like a halo. */
   shaft(x, y, z, w, h, along, way, color, power, slot = 0) {
-    this.shafts.push({ x, y, z, w, h, along, way, slot, color: new THREE.Color(color).multiplyScalar(power / 6) });
+    const c = new THREE.Color(color).multiplyScalar(power / 6);
+    const i = this.shafts.push({ x, y, z, w, h, along, way, slot, color: c }) - 1;
+    return (k) =>
+      change(this.shaftsDrawn, 'tint', (a) => {
+        for (let j = i * 20; j < i * 20 + 20; j++) a.setXYZ(j, c.r * k, c.g * k, c.b * k); // five sheets of four corners
+      });
   }
   /** A small square of light that flashes now and then: on gold, on a crystal. */
   glint(x, y, z, color = '#fff0b0', slot = 0) {
@@ -166,7 +171,7 @@ export class Glows {
       g.setAttribute('tint', new THREE.Float32BufferAttribute(C, 4));
       g.setIndex(I);
       scene.add(
-        new THREE.Mesh(
+        (this.shaftsDrawn = new THREE.Mesh(
           g,
           make(
             'attribute vec4 tint; out vec2 u; out vec3 c, w; void main(){ u = uv; w = position; float d = drops[int(tint.w + .5)]; c = tint.rgb * (1. - smoothstep(.2, 1.2, d)); gl_Position = d < 1.2 ? projectionMatrix * viewMatrix * vec4(position, 1.) : vec4(2., 2., 2., 1.); }',
@@ -178,7 +183,7 @@ export class Glows {
             THREE.AdditiveBlending,
             { side: THREE.DoubleSide },
           ),
-        ),
+        )),
       );
     }
     if (this.glints.length) {

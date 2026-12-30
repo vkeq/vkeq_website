@@ -131,10 +131,17 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   Their names, hints and endings are `quests` in i18n.js (a hidden one has no hint), their trophies stand in `src/rooms/trophies.js`. Saved in `vkeq-quests`, only after a yes.
   Whoever comes and goes for a quest is a module of `src/quests/` in the list `life` of main.js: `update(t, dt, now)`, and `strike(hero, facing)` (how much one
   feels it, 0 to 1), `around()` (what the katana can aim at), `rehearse(on)` if it needs them. `now` = where the hero is, his speed, room and facing.
+- Bull and bear (`statues()` in rooms/treasury.js): a press turns one by a quarter, the bull is one press from the chart, the bear three. Both right: the
+  chart wakes up (`wake()` in rooms/screens.js), the wall of `hiding()` in rooms/forge.js sinks, the forge is open.
+- The forge: `quests/blade.js` is the work at the anvil, with what rooms/forge.js gives it (`props.made.forge`); `src/forging.js` holds its rules (three
+  blows while the steel is bright, a wrong one costs nothing). While one works the anvil has `breaks`, so A strikes like the key of the katana.
+  The chosen blade is `quests.kept('blade')`, one of `BLADES`: anything else read from the browser is black and silver.
 - `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `dress()` puts scarf, strap and scabbard in the same skin as the
   body: no draw call more, and `kit.hero` stays as it is for the statues. The eyes are a mesh of their own, they blink. `BACK` and `grip()` say where
   the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.
-  `play('use' | 'cheer' | 'stroke' | 'stroke2')`, `hold(true)` puts the katana in his hand, `gild(true)` makes it golden, with its scabbard.
+  `play('use' | 'cheer' | 'stroke' | 'stroke2')`, `hold(true)` puts the katana in his hand. `LOOKS` is the table of the five katanas (four of the forge and the
+  golden one: blade, handle, scabbard, light of the stroke), `boxesOf(look)` its boxes, `wear(look)` gives him one, `wield(tool)` puts something else
+  in his hand. Which one he carries is decided only in action.js: `gild(on)` the golden one, that wins, `forge(look)` his own, `wear()` whichever is due.
   Where something hides him, his shape shows through.
 - Labels over objects (`updateLabels` in main.js) disappear where buttons and minimap are (`hudBoxes` in ui.js), otherwise they are whole and never
   pale; the signs over the doors say the room behind them, taken from `rooms` in i18n.js.

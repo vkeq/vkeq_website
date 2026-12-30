@@ -294,6 +294,10 @@ const ICONS = {
   },
 };
 
+// the four katanas of the forge
+for (const [name, w, s, g, h] of [['silver', '#dfe7fb', '#6a72a0', '#e6ecff', '#15152a'], ['red', '#ffb060', '#f0480f', '#ff8a34', '#5a120c'], ['white', '#ffffff', '#b4ccff', '#dbe8ff', '#7288c8'], ['green', '#c8fff0', '#3cf0c0', '#6af0cc', '#0c5a52']])
+  ICONS['katana-' + name] = { rows: ICONS.katana.rows, pal: { ...ICONS.katana.pal, w, s, g, h } };
+
 export const ICON_NAMES = Object.keys(ICONS);
 
 // The same things as 8x8 stamps of one colour, for the small map: there a room is 20 of these pixels wide.

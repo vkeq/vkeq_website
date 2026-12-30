@@ -25,6 +25,8 @@ export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed =
   for (let i = 0; i < count; i++) push();
 
   let n = 0;
+  let awake = false; // the mean shines over a slope of light, and the volume is there too
+  let wave = w; // while it wakes up: the column the wave of light has come to, and nothing is drawn beyond it
   const f = (color, x, y, ww, hh) => ((g.fillStyle = color), g.fillRect(Math.round(x), Math.round(y), ww, hh));
   function draw() {
     f('#081226', 0, 0, w, h);
@@ -38,8 +40,13 @@ export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed =
       const before = mean;
       mean += (c.c - mean) * 0.22;
       const [a, b] = [Y(before), Y(mean)].sort((p, q) => p - q);
-      f('#f5b93c', 2 + i * step, a, 1, b - a + 1);
-      f('#f5b93c', 2 + i * step, Y(mean), step, 1);
+      if (awake) {
+        f('#12406a', 2 + i * step, Y(mean), step, h);
+        f('#1c5f94', 2 + i * step, Y(mean), step, 3);
+        f('#2f8fd0', 2 + i * step, h - 2 - Math.round((Math.abs(c.c - c.o) / vol) * 9), body, h);
+      }
+      f(awake ? '#ffd860' : '#f5b93c', 2 + i * step, a, 1, b - a + 1);
+      f(awake ? '#ffd860' : '#f5b93c', 2 + i * step, Y(mean), step, 1);
     });
     candles.forEach((c, i) => {
       const x = 2 + i * step;
@@ -53,6 +60,10 @@ export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed =
     // where the price is now
     const last = candles[candles.length - 1];
     for (let x = n % 2; x < w; x += 4) f('#ffffff', x, Y(last.c), 1, 1);
+    if (wave < w) {
+      f('#050c1a', wave, 0, w, h);
+      ['#1c5f94', '#2f8fd0', '#8af0ff', '#ffffff'].forEach((c, i) => f(c, wave - 9 + i * 3, 0, 3, h));
+    }
     if (header) {
       f('#14254a', 0, 0, w, 11);
       f('#f5b93c', 0, 11, w, 1);
@@ -71,6 +82,10 @@ export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed =
 
   let acc = 0;
   function tick(dt) {
+    if (wave < w) {
+      wave += dt * w * 0.95;
+      return draw();
+    }
     acc += dt;
     if (acc < 0.35) return;
     acc = 0;
@@ -83,5 +98,14 @@ export function chartScreen(w, h, { header = '', start = 21000, vol = 40, seed =
     if (n % 8 === 0) push();
     draw();
   }
-  return { texture, tick };
+  return {
+    texture,
+    tick,
+    /** From now on there is more light in it. A wave draws it again from the left, unless it was awake already in another visit. */
+    wake(already) {
+      awake = true;
+      if (!already) wave = 0;
+      draw();
+    },
+  };
 }

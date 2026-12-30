@@ -297,6 +297,7 @@ export const sfx = {
   },
   smash: (kind, at) => run('smash-' + kind, at),
   crystal: (i = 0, at) => run('crystal', at, { tune: CRYSTALS[i % CRYSTALS.length] }),
+  anvil: (i, at) => run('anvil', at, { tune: i ? 1.12 ** (i - 1) : 0.6 }), // the three good blows go up, 0 is a dull one
   // higher and higher when they come one after the other
   coin: (i = 0, at) => run('coin', at, { tune: 1.07 ** Math.min(i, 12) }),
   pile: (i = 0, at) => run('pile', at, { tune: 1.05 ** Math.min(i, 12) }),

@@ -6,7 +6,7 @@ export const ZOOM = [0.7, 1.4];
 const START = { pitch: 0.36, zoom: 1 };
 // The best side of each room, from its door and from its middle: the view turns there by itself the first time the hero
 // walks in. In the hall he starts: straight on the carpet, a bit from the side where the screen is wide.
-export const BEST = { treasury: 0, bio: 0.5, social: -0.5, shrine: -1.3, trophies: Math.PI, forge: 1.3, observatory: -1.3 };
+export const BEST = { treasury: 0, bio: 0.5, social: -0.5, shrine: -1.3, trophies: Math.PI, forge: 0.45, observatory: -1.3, sinking: 1.45, anvil: -0.2 }; // sinking: the wall in the west of the treasury
 const RIDE = 0.8; // seconds that turn takes
 const REST = 0.25; // and how long nobody has moved the hero before it begins
 // The first screen: low and close, the hero looks at the visitor. On wide screens he stands left of the words.

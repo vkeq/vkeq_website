@@ -93,6 +93,7 @@ kbd {
 }
 /* small things have a violet line */
 #prompt,
+#blades button,
 .hud-buttons button,
 #ask {
   box-shadow:
@@ -304,6 +305,60 @@ kbd {
 }
 @keyframes bob {
   50% { translate: 0 -4px; }
+}
+
+/* The four katanas of the forge: over the keys, where the thumbs are */
+#blades {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 14px;
+  translate: -50% 0;
+  animation: pop 0.18s steps(3);
+}
+#blades[hidden] {
+  display: none;
+}
+#blades button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  font: 600 17px/1.1 var(--body);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--panel);
+  border: 0;
+}
+#blades button:focus {
+  color: var(--gold);
+  background: var(--panel-2);
+}
+html[data-input='touch'] #blades {
+  bottom: calc(max(40px, env(safe-area-inset-bottom, 0px) + 24px) + var(--key) * 2 + 28px); /* over the A */
+}
+html[data-device='phone'] #blades button {
+  gap: 6px;
+  padding: 0 10px 0 6px;
+  font-size: 15px;
+}
+@media (max-width: 760px) {
+  #blades {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* a phone on its side: in a column beside the keys, so hero and anvil stay in sight */
+html[data-device='phone'][data-orient='landscape'] #blades {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  left: auto;
+  right: calc(max(24px, env(safe-area-inset-right, 0px)) + var(--key) * 2 + 20px);
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  translate: none;
 }
 
 /* What a finger can do, said once: a gold sign with an arrow towards the joystick, the board or the katana */
@@ -1373,6 +1428,7 @@ canvas.equity {
 body.photo #hud,
 body.photo #lang,
 body.photo #prompt,
+body.photo #blades,
 body.photo #labels,
 body.photo #intro {
   display: none !important;
@@ -1835,7 +1891,8 @@ html[data-device='phone'] #panel {
   .btn-row:hover {
     border-color: var(--accent);
   }
-  #prompt:hover {
+  #prompt:hover,
+  #blades button:hover {
     background: var(--panel-2);
   }
   .pair button:hover {
@@ -1928,6 +1985,7 @@ a,
 .tabs a:active,
 #legal a:active,
 #prompt:active,
+#blades button:active,
 #start:active {
   translate: 0 2px;
   filter: brightness(0.88);

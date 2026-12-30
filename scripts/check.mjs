@@ -13,6 +13,7 @@ import { moveBat, moveMouse, moveSlime, newBat, newMouse, newSlime } from '../sr
 import { CAVE, TALL_FROM, cave, ground, outside } from '../src/cave.js';
 import { castFloor, covers, createCutaway, stands, wallSides } from '../src/cutaway.js';
 import { byFirm, columns, ends } from '../src/figures.js';
+import { BLADES, BLOWS, createWork, heat, ready } from '../src/forging.js';
 import { nextGoal } from '../src/hoard.js';
 import { clearOf, createHints } from '../src/hud.js';
 import { STAMPS } from '../src/icons.js';
@@ -21,11 +22,12 @@ import { KitBatch, block, madeOf, unpackKit } from '../src/kit.js';
 import { CORRIDORS, H, ROOMS, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
 import { STEPS } from '../src/marks.js';
-import { createPlayer } from '../src/player.js';
+import { LOOKS, boxesOf, createPlayer } from '../src/player.js';
 import { QUESTS, createQuests } from '../src/quests/index.js';
 import { LEVEL, createTrial, pixelSize, time } from '../src/render.js';
 import * as SKINS from '../src/skins.js';
 import { createSky } from '../src/sky.js';
+import { tube } from '../src/shapes.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
 import { rng } from '../src/textures.js';
@@ -633,6 +635,31 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   sky.paint(12, 0.1);
   assert.ok(rough(middle(45)) < sharp / 3, 'it starts out of focus');
   assert.ok(sky.bytes.every((v, i) => i % 4 < 3 || v === 255), 'nothing of it is transparent');
+}
+
+// r-forge: the steel is bright for more than half of each breath, three blows make a katana, a wrong one takes nothing away
+{
+  const bright = Array.from({ length: 1300 }, (_, i) => ready(i / 1000)).filter(Boolean).length / 1300;
+  assert.ok(bright > 0.5 && bright < 0.7 && !ready(0) && ready(0.65) && heat(0) === 0, `${bright}`);
+  const work = createWork();
+  assert.ok(!work.blow(), 'nothing on the anvil');
+  work.begin('red');
+  assert.ok(!work.blow() && work.done === 0, 'too early');
+  for (let n = 1; n <= BLOWS; n++) {
+    work.t += 0.65;
+    assert.ok(work.blow() && work.done === n && work.t === 0 && !work.blow() && work.done === n, 'one good, one wrong');
+  }
+  work.t += 0.65;
+  assert.ok(!work.blow() && work.done === BLOWS, 'a fourth is not needed');
+  work.stop();
+  work.begin('white');
+  assert.ok(work.done === 0 && work.blade === 'white', 'the next one begins from the start');
+  // the boxes of the one on the anvil are painted one by one with the colours of the one that is being made
+  for (const look of BLADES) assert.deepEqual(boxesOf(look).map((b) => [b[0], b[2]]), boxesOf('silver').map((b) => [b[0], b[2]]), look);
+  assert.deepEqual(Object.keys(LOOKS), [...BLADES, 'gold']);
+  const horn = madeOf(tube([[0, 0, 0], [-1, 0, 0]], [0.2, 0.1], 0));
+  assert.ok(horn.normal.every((n, i) => i % 3 === 0 || n * horn.position[i] >= -1e-6), 'a tube is seen from outside');
+  for (const lang of ['en', 'it']) assert.ok(BLADES.every((id) => STRINGS[lang].blades[id]) && STRINGS[lang].prompts.blow);
 }
 
 console.log('check ok');

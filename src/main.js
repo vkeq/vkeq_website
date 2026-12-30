@@ -28,6 +28,7 @@ import { createSeals } from './quests/seals.js';
 import { createSlime } from './quests/slime.js';
 import { createCrow } from './quests/crow.js';
 import { createShadow } from './quests/shadow.js';
+import { createBlade } from './quests/blade.js';
 import { showSky } from './telescope.js';
 
 const $ = (s) => document.querySelector(s);
@@ -181,6 +182,16 @@ async function boot() {
       player.play('cheer', 1.3);
     },
     gaze: after(250, showSky),
+    /** For something heavy that moves in a room: what flies from it (burst.js), a jolt of the picture, the view that turns to it (BEST in camera.js). */
+    get bursts() {
+      return bursts;
+    },
+    feel: (jolt) => action.feel(jolt),
+    // at the anvil: a tool in his hand, the katana he has made, and what he carried before
+    wield: (tool) => action.wield(tool),
+    forge: (look) => action.forge(look),
+    wear: () => action.wear(),
+    show: (side) => view.show(side),
     /** Somebody has found the way into a secret room (its id). `silent`: it was open already in another visit. */
     open(id, silent) {
       if (grid.knows({ to: id })) return;
@@ -198,7 +209,7 @@ async function boot() {
   const bursts = createBursts(scene);
   const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
   // whoever comes and goes for a quest. Each has update(seconds, dt, now), and strike(hero, facing) and around() if the katana can touch it
-  const life = [createSeals, createSlime, createCrow, createShadow].map((make) => make({ scene, world, grid, kit, cut, bursts, player, hero: pos, props, actions, quests, calm }));
+  const life = [createSeals, createSlime, createCrow, createShadow, createBlade].map((make) => make({ scene, world, grid, kit, cut, bursts, player, hero: pos, props, actions, quests, calm }));
   const action = createAction({
     scene, camera, world, kit, grid, cut, player, hero: pos, props, shrine, bursts, look: engine.look.light, lantern, calm, life, quests,
     changed: () => engine.recast(scene),

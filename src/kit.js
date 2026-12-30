@@ -69,7 +69,11 @@ const COLOURS = [
   ['#c9a68c', '#8e6a66', '#543a4c'],
   ['#dcbfb4', '#a5828a', '#694c68', '#432f4c'],
   ['#8d8794', '#5a5264', '#352f42', '#201c2c'], // 63 forge: stone black with smoke
-  // 64..71 are free for the forge, 72..79 for the trophies, 80..87 for the observatory and the cave, 88..95 for whoever lives here
+  ['#686076', '#2a2532', '#0f0d14'], // 64 coal and soot, 65 the bricks of the furnace, 66 copper, 67 water in the dark
+  ['#c08e78', '#7c4c42', '#3a2228'],
+  ['#ffbe8a', '#c06a38', '#6e2f22', '#2e1216'],
+  ['#8ec4f0', '#23507a', '#0b1a2e'],
+  // 68..71 are free for the forge, 72..79 for the trophies, 80..87 for the observatory and the cave, 88..95 for whoever lives here
 ];
 const STRIPS = 96;
 const STEPS = 9;

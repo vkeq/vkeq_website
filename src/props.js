@@ -16,6 +16,7 @@ import { Glows } from './fx.js';
 export function buildProps(scene, grid, world, kit, actions, quests) {
   const items = [];
   const secret = {}; // the interactables of the secret rooms, until they are found
+  const made = {}; // what a room gives to the quest that lives in it (`life` in main.js)
   const updaters = [];
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
@@ -73,7 +74,7 @@ export function buildProps(scene, grid, world, kit, actions, quests) {
     ctx.kit = new KitBatch(kit);
     ctx.vb = new VoxBatch(5);
     ctx.lit = new VoxBatch(6, { glow: true });
-    build(ctx);
+    made[id] = build(ctx);
     world.put(ctx.kit, LAYER.solid, ctx.parent, ctx.glows);
     ctx.vb.build(ctx.parent);
     ctx.lit.build(ctx.parent);
@@ -85,6 +86,7 @@ export function buildProps(scene, grid, world, kit, actions, quests) {
   return {
     items,
     secret,
+    made,
     breakables: ctx.breakables,
     rugCells: ctx.rugCells,
     update(t, dt, now) {

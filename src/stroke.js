@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BAYER, LAYER } from './render.js';
+import { LOOKS } from './player.js';
 
 // The stroke of the katana: what it reaches, when it cuts, the light it leaves in the air, the jolt of the picture.
 
@@ -137,8 +138,8 @@ export function createStroke(scene, player, { start, cut }) {
       if (t < AGAIN) waits = true;
       else begin();
     },
-    /** 'silver' or 'gold' */
-    colour: (which) => hue.value.set(which === 'gold' ? '#ffb52e' : '#7fb4ff'),
+    /** One of LOOKS in player.js. */
+    colour: (look) => hue.value.set(LOOKS[look].arc),
     /** At the origin before the first stroke: it only has to be drawn once while the game loads. */
     rehearse: (on) => (arc.visible = on),
     update(dt) {
@@ -149,7 +150,7 @@ export function createStroke(scene, player, { start, cut }) {
         arc.position.set(player.root.position.x, 0.52, player.root.position.z);
         arc.rotation.set(0, player.root.rotation.y, move.lean);
         life.value = 0;
-        arc.visible = true;
+        arc.visible = !!player.look; // a hammer leaves no light in the air
         cut(move.lean);
       }
       if (arc.visible && (life.value += dt / 0.24) >= 1) arc.visible = false;

@@ -9,6 +9,7 @@ import { turned } from '../shapes.js';
 import { arms, pillar, rug } from './decor.js';
 import { chartScreen } from './screens.js';
 import { payoutColumns } from './columns.js';
+import { sfx } from '../audio.js';
 
 // Treasure room: x 13..27, z 2..11. A gold chest on round steps between a bull and a bear, gold in every corner.
 // Two ways into secret rooms: the tiles x 25..27, z 5..8 stay free for the hollow wall of the garden (rooms/shrine.js),
@@ -29,20 +30,8 @@ export function buildTreasury(ctx) {
   const [north, south, west, east] = ['north', 'south', 'west', 'east'].map((w) => cut.side('treasury', w));
 
   chest(ctx, payoutColumns(ctx, CHEST, rng(9)));
-  chart(ctx, north);
+  statues(ctx, chart(ctx, north), between);
   rug(ctx, 19, 8, 21, 11, { inset: 0.4 });
-
-  // ---------- the bull and the bear look at each other across the gold
-  for (const [name, x, turn] of [['bull', 15.9, 0], ['bear', 24.05, Math.PI]]) {
-    const z = 6.2;
-    const slot = cut.add(x, z, 0.62, 1.5, -0.5);
-    kit.add('plinth', x, 0, z, { slot, strips: STONE });
-    kit.add(name, x, 0.5, z, { turn, slot, scale: 1.12 });
-    if (name === 'bull') kit.add('horns', x, 0.5, z, { turn, slot, scale: 1.12 });
-    ctx.solid(x, z, 0.62, 0.42);
-    glows.halo(x, 0.95, z, 2.2, '#ffb84a', 0.2, slot);
-    for (let i = 0; i < 6; i++) glows.glint(x + between(-0.45, 0.45), between(0.8, 1.45), z + between(-0.2, 0.2), '#fff0b0', slot);
-  }
 
   // ---------- gold in the corners → anecdotes about gold
   const spot = (id, x, z, radius) => ctx.item({ id, x, z, radius, prompt: () => T('prompts.gold'), hitBox: [x, 0.35, z, radius * 1.3, 0.7, radius * 1.3], sound: 'gold', action: () => ctx.actions.fact('gold') });
@@ -266,10 +255,106 @@ function chart(ctx, north) {
     pillar(ctx, x, north.at + 0.4, slot, STONE);
     ctx.solid(x, north.at + 0.4, 0.4);
   }
-  const light = new THREE.PointLight('#5ad1ff', 4, 6);
+  const light = new THREE.PointLight('#5ad1ff', 4, 7);
   light.position.set(20, 0.9, north.at + 1.7);
+  light.userData.peak = 12;
   scene.add(light);
   updaters.push((t, dt) => view.tick(dt));
+  return { wake: view.wake, light };
+}
+
+// ------------------------------------------------ the bull and the bear: a press turns one by a quarter. When both look at the chart the way to the forge opens
+const TURNING = 0.95; // seconds of a quarter
+/** How much of a quarter is done after k of that time: it sticks, gives way, and settles. */
+const heave = (k) => ((k = Math.max(0, k - 0.2) / 0.8), k * k * (3 - 2 * k));
+function statues(ctx, { wake, light }, between) {
+  const { world, kit, actions, quests, updaters } = ctx;
+  const { cut, glows } = world;
+  const z = 6.2;
+  let solved = quests.has('statues');
+  let since = solved ? Infinity : 0; // seconds after both looked
+  if (solved) wake(true);
+  // `quarters` from the chart, where it looks when you find it; `eye` of the model
+  const both = [['bull', 15.9, -1, [0.6, 0.44, 0.09]], ['bear', 24.05, -3, [0.19, 0.91, 0.07]]].map(([name, x, quarters, [ex, ey, ez]], i) => {
+    const right = Math.atan2(z - 2, 20 - x); // how it is turned when it looks at the chart
+    const slot = cut.add(x, z, 0.62, 1.5, -0.5);
+    kit.add('plinth', x, 0, z, { slot, strips: STONE });
+    kit.add('compass', x, 0, z, { turn: right, slot });
+    const model = new KitBatch(kit.kit).add('turntable', 0, 0, 0, { slot }).add(name, i ? 0 : 0.14, 0.07, 0, { slot, scale: 1.12 });
+    if (!i) model.add('horns', 0.14, 0.07, 0, { slot, scale: 1.12 });
+    const mesh = world.put(model);
+    mesh.position.set(x, 0.5, z);
+    ctx.solid(x, z, 0.6);
+    glows.halo(x, 0.95, z, 2.2, '#ffb84a', 0.2, slot);
+    for (let k = 0; k < 6; k++) glows.glint(x + between(-0.45, 0.45), between(0.8, 1.45), z + between(-0.2, 0.2), '#fff0b0', slot);
+    // the light of the chart on its face, and its eyes
+    const at = (px, pz) => [x + Math.cos(right) * px + Math.sin(right) * pz, z - Math.sin(right) * px + Math.cos(right) * pz];
+    const y = 0.57 + ey * 1.12;
+    const [fx, fz] = at(ex * 1.12, 0);
+    const [sx, sy, sz] = [20 + Math.sign(x - 20) * 1.1, 1.2, 2.1];
+    const lights = [
+      ...[-1, 1].map((k) => (([px, pz]) => glows.halo(px, y, pz, 0.3, '#c8f4ff', 2, slot))(at(ex * 1.12 + 0.02, k * ez * 1.12))),
+      glows.halo(fx, y, fz, 1.5, '#4ac4ff', 0.55, slot),
+      glows.shaft(sx, sy, sz, 0.34, 0.3, 'x', [(fx - sx) * 1.3, (y - sy) * 1.3, (fz - sz) * 1.3], '#5ad1ff', 1.9, slot),
+    ];
+    const it = { x, z, mesh, right, quarters: solved ? 0 : quarters, k: 1, lit: -1, set: (k) => lights.forEach((l) => l(k)) };
+    ctx.item({
+      id: name,
+      x,
+      z,
+      get radius() {
+        return it.quarters ? 1.75 : 0; // when it looks at the chart it has done its part, and nobody can spoil it
+      },
+      prompt: () => T('prompts.' + name),
+      hitBox: [x, 0.75, z, 1.3, 1.5, 1.3],
+      action() {
+        if (it.k < 1) it.again = true; // in a hurry: another quarter after this one
+        else it.turn();
+      },
+    });
+    it.turn = () => {
+      it.again = false;
+      it.k = 0;
+      it.quarters++;
+      mesh.layers.set(LAYER.mover);
+      actions.recast();
+      actions.bursts.dust(x, 0.5, z, '#b7a0a4', 6, { size: 0.24, spread: 0.5, force: 0.7, up: 0.3 });
+      sfx.statue(it);
+    };
+    return it;
+  });
+  updaters.push((t, dt) => {
+    for (const [i, it] of both.entries()) {
+      const sees = !it.quarters;
+      if (it.k < 1) {
+        it.k = Math.min(1, it.k + dt / TURNING);
+        if (it.k === 1) {
+          it.mesh.layers.set(LAYER.solid);
+          actions.recast();
+          actions.feel(0.22);
+          actions.bursts.dust(it.x, 0.5, it.z, '#b7a0a4', 4, { size: 0.2, spread: 0.5, force: 0.5, up: 0.2 });
+          if (sees) sfx.crystal(i * 2, it);
+          else if (it.again) it.turn();
+        }
+      }
+      it.mesh.rotation.y = it.right + (it.quarters - 1 + heave(it.k)) * (Math.PI / 2) + (it.k < 1 ? Math.sin(it.k * 90) * 0.008 : 0);
+      const lit = Math.max(0, Math.min(1, it.lit + (sees && it.k === 1 ? dt * 2.5 : -dt * 6)));
+      if (lit !== it.lit) it.set((it.lit = lit));
+    }
+    light.intensity = 4 + (both[0].lit + both[1].lit) * 3;
+    if (!solved && both.every((it) => it.lit === 1)) {
+      solved = true;
+      sfx.screen({ x: 20, z: 2 });
+      wake();
+    }
+    if (!solved || since > 1.1) return;
+    since += dt;
+    light.intensity += 2;
+    if (since <= 1.1) return;
+    actions.open('forge');
+    actions.show('sinking');
+    quests.finish('statues', { x: 12, z: 6.5 });
+  });
 }
 
 // ------------------------------------------------ pieces KayKit does not have (sizes of `turned` are in half tiles)
@@ -277,13 +362,17 @@ function makePieces(pieces, random) {
   pieces.dais ??= turned([[3.36, 0, 30], [3.36, 0.22, 30], [3.24, 0.32, GOLD], [2.5, 0.32, 28], [2.5, 0.54, 30], [2.38, 0.65, GOLD], [2.16, 0.65, 28], [2.12, 0.67, GOLD], [0, 0.67, RED]], 20);
   pieces.goblet ??= turned([[0.24, 0, GOLD], [0.26, 0.06, GOLD], [0.08, 0.14, GOLD], [0.07, 0.34, GOLD], [0.13, 0.4, GOLD], [0.27, 0.56, GOLD], [0.3, 0.86, GOLD], [0.25, 0.84, GOLD], [0.2, 0.62, 12], [0, 0.6, 12]], 10);
   pieces.coinlet ??= turned([[0.19, 0, 23], [0.19, 0.07, 23]], 8);
-  pieces.plinth ??= madeOf([
-    ...block([0, 0.09, 0], [1.24, 0.18, 0.84], 30, { edge: 0.04 }),
-    ...block([0, 0.29, 0], [1.02, 0.24, 0.64], 1, { edge: 0.03, shade: 130 }),
-    ...block([0, 0.45, 0], [1.14, 0.1, 0.76], 30, { edge: 0.035 }),
-    ...block([0, 0.29, 0], [0.5, 0.14, 0.67], GOLD, { edge: 0.015, shade: 90 }),
-    ...block([0, 0.29, 0], [1.05, 0.14, 0.3], GOLD, { edge: 0.015, shade: 90 }),
-  ]);
+  pieces.plinth ??= turned([[1.36, 0, 0], [1.36, 0.26, 0], [1.24, 0.38, 0], [1.08, 0.42, 1], [1.08, 0.7, 1], [1.26, 0.8, 0], [1.32, 0.86, 0], [1.32, 0.96, 0], [1.24, 1, 0]], 12);
+  // round it, what tells that the statue turns: four plates of gold, three knobs, and a crystal on the side of the chart (+x)
+  pieces.compass ??= madeOf(
+    [0, 1, 2, 3].flatMap((i) => {
+      const a = (i * Math.PI) / 2;
+      const at = (r, y) => [Math.cos(a) * r, y, -Math.sin(a) * r];
+      return [...block(at(0.54, 0.28), [0.04, 0.15, 0.3], GOLD, { edge: 0.015, shade: 90, turn: a }), ...block(at(0.65, 0.455), i ? [0.08, 0.07, 0.1] : [0.12, 0.11, 0.15], i ? GOLD : 50, { edge: 0.03, turn: a })];
+    }),
+  );
+  // the disc under the feet, with teeth that show how far it has gone
+  pieces.turntable ??= turned([[1.14, 0, GOLD], [1.2, 0.03, GOLD], [1.2, 0.1, GOLD], [1.1, 0.14, 30]], 16);
   pieces.pallet ??= madeOf([-0.36, 0, 0.36].flatMap((dx) => block([dx, 0.05, 0], [0.26, 0.1, 1.04], 4, { edge: 0.02 })));
   pieces.cushion ??= madeOf([...block([0, 0.06, 0], [0.44, 0.12, 0.44], RED, { edge: 0.05 }), ...[-1, 1].flatMap((i) => [-1, 1].flatMap((j) => block([i * 0.21, 0.05, j * 0.21], [0.07, 0.07, 0.07], GOLD, { edge: 0.02 })))]);
   // a bar is narrower above

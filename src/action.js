@@ -5,6 +5,7 @@ import { coinFacts, createHoard, nextGoal } from './hoard.js';
 import { createMarks } from './marks.js';
 import { createTorches } from './torches.js';
 import { rng } from './textures.js';
+import { BLADES } from './forging.js';
 import { sfx } from './audio.js';
 import { haptic } from './device.js';
 
@@ -69,7 +70,13 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     },
     cut: strike,
   });
-  stroke.colour('silver');
+  let forged = BLADES.includes(quests.kept('blade')) ? quests.kept('blade') : 'silver'; // his own katana, as it came out of the forge
+  let golden = false; // he carries the one of the garden, and his own waits
+  function wear(look = golden ? 'gold' : forged) {
+    stroke.colour(look);
+    player.wear(look);
+  }
+  wear();
 
   function strike(lean) {
     const { facing } = player;
@@ -118,6 +125,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     get things() {
       return shrine.open ? all : things;
     },
+    feel,
     /** 1, or almost 0 for the moment of a blow. */
     pace: () => (performance.now() < still ? 0.04 : 1),
     get busy() {
@@ -132,8 +140,19 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
       stroke.swing();
     },
     gild(on) {
-      stroke.colour(on ? 'gold' : 'silver');
-      player.gild(on);
+      golden = on;
+      wear();
+    },
+    /** His own katana has a new look, one of BLADES. He shows it even if he carries the golden one, until the next wear(). */
+    forge(look) {
+      forged = look;
+      wear(look);
+    },
+    wear: () => wear(),
+    /** Something else in his hand, until the next wear(). */
+    wield(tool) {
+      stroke.colour('red');
+      player.wield(tool);
     },
     /** The hero is in another room: what he broke elsewhere comes back. */
     moved(room) {
