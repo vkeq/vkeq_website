@@ -44,9 +44,10 @@ export const STRINGS = {
     welcomeTitle: 'Notice board',
     welcomeLead: (n) => `Welcome to <b>${n}</b>'s dungeon, traveller. Every room holds a piece of my trading world.`,
     welcomeRooms: { bio: 'who I am and how I trade', treasury: 'performance and P&L', social: 'socials and contacts' },
-    controls: ['move', 'go there', 'interact', 'run', 'menu', 'look around', 'zoom', 'DRAG', 'WHEEL', 'katana', 'SPACE'],
+    controls: ['move', 'go there', 'interact', 'run', 'menu', 'look around', 'zoom', 'DRAG', 'WHEEL', 'katana', 'SPACE', 'roll (same key twice)'],
     controlsTouch: [
       'Drag from the bottom left to walk, a joystick comes under your thumb: all the way to run',
+      'A quick flick of the thumb on the joystick is a roll',
       'Or tap the floor to walk there',
       'Drag anywhere else to look around, two fingers to zoom',
       'Tap an object, its prompt or the A button to interact',
@@ -154,9 +155,10 @@ export const STRINGS = {
     welcomeTitle: 'Bacheca',
     welcomeLead: (n) => `Ecco il dungeon di <b>${n}</b>, viandante. Ogni stanza custodisce un pezzo del mio mondo da trader.`,
     welcomeRooms: { bio: 'chi sono e come opero', treasury: 'performance e P&L', social: 'social e contatti' },
-    controls: ['muoviti', 'vai lì', 'interagisci', 'corri', 'menu', 'gira la vista', 'zoom', 'TRASCINA', 'ROTELLA', 'katana', 'SPAZIO'],
+    controls: ['muoviti', 'vai lì', 'interagisci', 'corri', 'menu', 'gira la vista', 'zoom', 'TRASCINA', 'ROTELLA', 'katana', 'SPAZIO', 'capriola (stesso tasto due volte)'],
     controlsTouch: [
       'Trascina dal basso a sinistra per camminare, il joystick compare sotto il pollice: fino in fondo per correre',
+      'Un colpetto veloce del pollice sul joystick fa fare una capriola',
       'Oppure tocca il pavimento per andare lì',
       'Trascina in un altro punto per girare la vista, con due dita fai lo zoom',
       'Tocca un oggetto, la sua scritta o il tasto A per interagire',

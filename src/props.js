@@ -40,7 +40,7 @@ export function buildProps(scene, grid, world, kit, actions, quests, bursts) {
     solid(x, z, hw = 0.35, hd = hw) {
       grid.addCollider(x, z, hw, hd);
     },
-    // Something the katana can break: 'barrel', 'crate' or 'vase'. src/breakables.js draws it and makes it solid.
+    // Something the katana can break: 'barrel', 'crate', 'vase', 'stool' or 'bottle'. src/breakables.js draws it and makes it solid.
     breakable(kind, x, z, turn = 0) {
       ctx.breakables.push({ kind, x, z, turn });
     },

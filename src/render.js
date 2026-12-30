@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { W as MAP_W, H as MAP_H } from './map.js';
 import { CLOTH, CRYSTAL, skins } from './skins.js';
+import { SWAY, air, gusts } from './sway.js';
 
 // How a picture is made. Everything happens on the small canvas (one canvas pixel = 2 to 4 pixels of the screen, see `pixelSize`):
 // 1. shapes: every solid thing leaves its colour, which way it faces and how far it is
@@ -46,6 +47,7 @@ export const RIPPLE = `float ripple(vec2 w, float far, float t) {
 // ------------------------------------------------------------------ 1. shapes
 const SOLID_VERTEX = `
   uniform float drops[${SLOTS}];
+  uniform float time; ${SWAY}
   attribute vec4 pal; attribute vec3 skin;
   varying vec3 vFace, vAt, vTint; varying vec2 vUv, vSkin; varying float vDeep, vDrop, vMade; // vMade is not flat: iPhones would write the list of triangles anew for every drawing
   #include <skinning_pars_vertex>
@@ -61,11 +63,13 @@ const SOLID_VERTEX = `
     #endif
     vec4 w = m * vec4(transformed, 1.);
     vAt = w.xyz;
+    vec4 blown = sway(w.xyz, pal.w);
+    w.xyz += blown.xyz;
     vDrop = drops[int(pal.z * 255. + .5)];
     w.y -= vDrop;
     vec4 v = viewMatrix * w;
     vDeep = -v.z;
-    vFace = mat3(viewMatrix) * (mat3(m) * objectNormal);
+    vFace = mat3(viewMatrix) * (mat3(m) * objectNormal + vec3(0., blown.w, 0.));
     vTint = vec3(1.);
     #ifdef USE_COLOR
       vTint *= color;
@@ -122,7 +126,7 @@ export function solid({ paint = new THREE.Color(1, 1, 1), map = null, palette = 
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: palette ? { PALETTE: 1 } : map ? { PICTURE: 1, ...(woven && { WOVEN: 1 }) } : {},
-    uniforms: { drops, paint: { value: paint }, map: { value: map }, skins: { value: palette || woven ? skins() : null }, shine: { value: shine }, grain: { value: grain }, hero: { value: hero } },
+    uniforms: { drops, time, air, gusts, paint: { value: paint }, map: { value: map }, skins: { value: palette || woven ? skins() : null }, shine: { value: shine }, grain: { value: grain }, hero: { value: hero } },
     vertexShader: SOLID_VERTEX,
     fragmentShader: SOLID_FRAGMENT,
     side,

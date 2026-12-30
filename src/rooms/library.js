@@ -6,7 +6,7 @@ import { KitBatch, block, madeOf, palette } from '../kit.js';
 import { LAYER, solid } from '../render.js';
 import { onWall } from '../cutaway.js';
 import { turned } from '../shapes.js';
-import { arms, candles, candlestick, pixels, rug } from './decor.js';
+import { arms, candles, candlestick, hanger, pixels, rug } from './decor.js';
 import { chartScreen } from './screens.js';
 
 // Library: x 2..11, z 15..24. Books on every side around a lit fireplace, and in the middle the one about vkeq.
@@ -86,11 +86,12 @@ export function buildLibrary(ctx) {
   // ---------- on the walls
   for (const side of [south, west, east]) for (let along = side.from + 0.5; along < side.to; along++) if (side !== east || Math.abs(along - 19.5) > 1) on(side, 'panel', along);
   for (const [side, along] of [[east, 15.55], [east, 23.6], [west, 15.55], [west, 23.5]]) arms(ctx, side, along, BLUE);
+  for (const along of [17.4, 21.6]) hanger(ctx, east, along, 6, 25);
   for (const along of [2.6, 10.4]) on(south, 'ledge', along, 1.02);
   candles(ctx, 2.0, 20.75, 1);
 
   // ---------- what the katana can break
-  for (const [kind, x, z] of [['vase', 2.0, 16.2], ['vase', 11.05, 21.2], ['crate', 10.98, 15.7], ['vase', 2.75, 24.05], ['vase', 6.49, 24.12], ['barrel', 7.45, 24.05]]) ctx.breakable(kind, x, z, x * 5 + z); // 6.49: from 6.5 on it is the violet urn, which the torch above burns out
+  for (const [kind, x, z] of [['vase', 2.0, 16.2], ['vase', 11.05, 21.2], ['crate', 10.98, 15.7], ['vase', 2.75, 24.05], ['vase', 6.49, 24.12], ['barrel', 7.45, 24.05], ['stool', 5.8, 22.5], ['stool', 10.35, 16.85]]) ctx.breakable(kind, x, z, x * 5 + z); // 6.49: from 6.5 on it is the violet urn, which the torch above burns out
 }
 
 // ------------------------------------------------ the fire

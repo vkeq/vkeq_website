@@ -239,6 +239,11 @@ export function createCreatures(scene, grid, homes, say, random = Math.random) {
   const pose = (c, w = 1, h = 1, lean = 0, sway = 0) => m.compose(at.set(c.x, c.y, c.z), q.setFromEuler(e.set(lean, c.facing + sway, 0)), size.set(w, h, w));
 
   let startled = 0;
+  /** A slime is off at once, without crouching first. */
+  const leap = (c, hero) => {
+    const to = flee(c, 1.4, hero, free, random);
+    if (to) [c.hop, c.t, c.scared] = [{ from: { x: c.x, z: c.z }, to }, CROUCH, true];
+  };
   return {
     /** Everything the hero could turn towards when he strikes. */
     around: () => [...mice, ...slimes.flatMap((s) => s.halves ?? [s.whole])],
@@ -262,12 +267,13 @@ export function createCreatures(scene, grid, homes, say, random = Math.random) {
           const { x, z } = s.whole;
           s.halves = [0, 1].map(() => newSlime(x, z, random, 0.66));
         }
-        for (const c of s.halves) {
-          const w = flee(c, 1.4, hero, free, random);
-          if (w) [c.hop, c.t, c.scared] = [{ from: { x: c.x, z: c.z }, to: w }, CROUCH, true];
-        }
+        for (const c of s.halves) leap(c, hero);
       }
       return n;
+    },
+    /** The hero comes rolling: whoever is in his way jumps aside at once. */
+    dodge(hero) {
+      for (const s of slimes) for (const c of s.halves ?? [s.whole]) if (!c.hop && far(c, hero) < 1.4) leap(c, hero);
     },
     update(dt, hero, time) {
       mice.forEach((c, i) => {

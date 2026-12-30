@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BAYER, LAYER, drops, heroSpot, speck, time } from './render.js';
+import { GUST, gusts, stirred } from './sway.js';
 
 // Lights you can see. All of them move in the shader, so they cost nothing to the processor,
 // and all of them sink with the wall they hang on (`slot`, see cutaway.js).
@@ -16,7 +17,7 @@ export const make = (vertexShader, fragmentShader, blending = THREE.AdditiveBlen
   new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending, uniforms: { drops, time, speck, hero: heroSpot }, vertexShader: SINK + vertexShader, fragmentShader: 'layout(location = 0) out highp vec4 o;\n' + BAYER + fragmentShader, ...extra });
 
 // Squares that always look at the camera: `at` = place and size, `tint` = colour and slot, `seed` = so they do not move together
-const BOARD = `
+const BOARD = `${GUST}
   attribute vec4 at, tint; attribute float seed;
   out vec2 u; out vec3 c, w; out float s;
   uniform vec2 shape; uniform float tall;
@@ -28,6 +29,7 @@ const BOARD = `
     vec2 p = position.xy * (tall > 0. ? 1. : .825); // the outer ring of a halo is always dark
     u = p * 2.; s = seed;
     vec2 q = p * at.w * shape + vec2(0., tall * at.w);
+    if (tall > 0.) { vec2 g = gust(at.xz, 0.) * (position.y + .5) * at.w * 3.; q += vec2(dot(g, vec2(viewMatrix[0].x, viewMatrix[2].x)), -length(g) * .3); } // a flame leans in the wind
     v.xy += q; w = at.xyz - vec3(0., d, 0.) + q * mat3x2(viewMatrix[0].xy, viewMatrix[1].xy, viewMatrix[2].xy);
     v.z += .06; // a little towards us, so it does not cut into the torch
     gl_Position = projectionMatrix * v;
@@ -119,6 +121,7 @@ export class Glows {
   /** `cold`: blue instead of orange. Returns set(k), how large it is: 1 as it was made, 0 out. */
   flame(x, y, z, size, slot = 0, cold = false) {
     const i = this.flames.push({ x, y, z, size, slot, color: new THREE.Color(cold ? 0 : 1, 1, 1) }) - 1;
+    stirred.push({ x, z, what: 'flame' });
     return (k) => change(this.flamesDrawn, 'at', (a) => a.setW(i, size * k));
   }
   /** Pixels that rise from a circle (x, z) of radius r at height y, for h tiles, `n` of them. */
@@ -149,7 +152,7 @@ export class Glows {
     };
   }
   build(scene) {
-    const shape = (x, y, tall) => ({ shape: { value: new THREE.Vector2(x, y) }, tall: { value: tall }, drops, time, hero: heroSpot });
+    const shape = (x, y, tall) => ({ shape: { value: new THREE.Vector2(x, y) }, tall: { value: tall }, drops, time, gusts, hero: heroSpot });
     if (this.halos.length) scene.add((this.halosDrawn = boards(this.halos, make(BOARD, HALO, THREE.AdditiveBlending, { uniforms: shape(1, 1, 0) }))));
     if (this.flames.length) scene.add((this.flamesDrawn = boards(this.flames, make(BOARD, FLAME, THREE.NormalBlending, { uniforms: shape(1, 1.7, 0.4) }))));
     if (this.shafts.length) {

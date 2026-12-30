@@ -3,6 +3,7 @@ import { LAYER, solid } from '../render.js';
 import { block, madeOf } from '../kit.js';
 import { onWall } from '../cutaway.js';
 import { turned } from '../shapes.js';
+import { stirred, hangs } from '../sway.js';
 
 // What more than one room uses. Every builder draws into the shared batches of `ctx`.
 
@@ -93,9 +94,41 @@ export function arms(ctx, side, along, colour) {
     const [x, z] = onWall(side, along, out);
     kit.add(name, x, y, z, { turn: side.turn, slot: side.slot, ...more });
   };
-  if (colour) hang('pennant', 1.86, 0.06, { strips: { [RED]: colour } });
+  if (colour) hang('pennant', 1.86, 0.06, { strips: { [RED]: colour }, hang: 'wall' });
   else hang('blades', 1.2, 0.04);
-  hang('shield', 1.18, 0.09, { scale: colour ? 0.86 : 1 });
+  hang('shield', 1.18, 0.09, { scale: colour ? 0.86 : 1, ...(colour && { hang: 'wall', nail: 1.86 }) }); // it is sewn on the cloth
+}
+
+/** Links of iron from a nail down, `n` of them, then a small lantern with a light of this strip in it, or a hook. In tiles. */
+function chain(n, light) {
+  const step = 0.066;
+  const iron = (at, size, strip = SILVER) => block(at, size, strip, { edge: 0, shade: 130 });
+  const links = Array.from({ length: n }, (_, i) => {
+    const y = -0.04 - i * step;
+    const way = (a, b) => (i % 2 ? [0, b, a] : [a, b, 0]); // each link is turned across the one above
+    const size = (a, b) => (i % 2 ? [0.014, b, a] : [a, b, 0.014]);
+    return [-1, 1].flatMap((s) => [...iron(way(s * 0.021, y), size(0.014, 0.088)), ...iron(way(0, y + s * 0.037), size(0.03, 0.014))]);
+  });
+  const y = -0.04 - n * step;
+  const end = light
+    ? [...iron([0, y, 0], [0.05, 0.05, 0.05]), ...iron([0, y - 0.035, 0], [0.15, 0.025, 0.15], STEEL), ...block([0, y - 0.115, 0], [0.08, 0.12, 0.08], light, { edge: 0.02, shade: 60 }), ...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => iron([a * 0.056, y - 0.115, b * 0.056], [0.016, 0.14, 0.016], STEEL))), ...iron([0, y - 0.195, 0], [0.15, 0.025, 0.15], STEEL)]
+    : [...iron([0, y - 0.03, 0], [0.022, 0.1, 0.022]), ...iron([0.035, y - 0.085, 0], [0.09, 0.022, 0.022]), ...iron([0.075, y - 0.055, 0], [0.022, 0.05, 0.022])];
+  return madeOf([...links.flat(), ...end]);
+}
+
+/** A chain that hangs from an iron arm, `n` links long, and swings when somebody runs by. `light`: 25 fire, 50 crystal, or else it ends with a hook. */
+export function hanger(ctx, side, along, n, light) {
+  const { kit, world } = ctx;
+  const { pieces } = kit.kit;
+  const name = `chain${n}_${light ?? 'hook'}`;
+  const [nail, out] = [1.84, 0.2];
+  pieces[name] ??= chain(n, light);
+  pieces.arm ??= madeOf([...block([0, 0, 0.015], [0.09, 0.2, 0.03], STEEL, { edge: 0.01 }), ...block([0, 0.03, 0.12], [0.03, 0.03, 0.22], STEEL, { edge: 0 }), ...block([0, -0.03, 0.07], [0.024, 0.024, 0.16], STEEL, { edge: 0, lean: -0.7 })]);
+  const at = onWall(side, along, 0);
+  const [x, z] = onWall(side, along, out);
+  kit.add('arm', at[0], nail, at[1], { turn: side.turn, slot: side.slot });
+  kit.add(name, x, nail, z, { turn: side.turn, slot: side.slot, hang: 'wall' });
+  if (light) ctx.glows.halo(x, nail - 0.15 - n * 0.066, z, 0.8, light === 25 ? '#ffae4a' : '#6fd8ff', 0.3, side.slot);
 }
 
 /** A pillar with the arms of the house on its south side. */
@@ -103,8 +136,8 @@ export function pillar(ctx, x, z, slot, strips) {
   const { kit } = ctx;
   heraldry(kit.kit.pieces);
   kit.add('pillar', x, 0, z, { slot, strips });
-  kit.add('sash', x, 1.6, z + 0.3, { slot });
-  kit.add('shield', x, 1.06, z + 0.33, { slot, scale: 0.9 });
+  kit.add('sash', x, 1.6, z + 0.3, { slot, hang: 'wall' });
+  kit.add('shield', x, 1.06, z + 0.33, { slot, scale: 0.9, hang: 'wall', nail: 1.6 });
 }
 
 /** A drawing as a texture: hard pixels near, a quiet average far away (nothing trembles while you walk). */
@@ -207,8 +240,10 @@ export function banner(ctx, side, along) {
   const p = cloth.attributes.position;
   for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 4.4 + 1) * 0.025);
   cloth.computeVertexNormals();
+  cloth.setAttribute('pal', new THREE.Uint8BufferAttribute(Array.from({ length: p.count }, (_, i) => [0, 0, 0, hangs(0.735 - p.getY(i), side.turn)]).flat(), 4, true));
   const m = new THREE.Mesh(cloth, solid({ map, woven: true, side: THREE.DoubleSide }));
   const [x, z] = onWall(side, along, 0.08);
+  stirred.push({ x, z, what: 'cloth' });
   m.position.set(x, 1.06, z);
   m.rotation.y = side.turn;
   ctx.scene.add(m);

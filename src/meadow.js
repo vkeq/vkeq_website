@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROOMS } from './map.js';
 import { BAYER, LAYER, NOISE, time } from './render.js';
 import { REACH, reaches } from './stroke.js';
+import { gusts } from './sway.js';
 
 // What lies and grows on the ground of the secret garden, in two draw calls. The first is the soil with the pond. The second is the
 // grass: it sways, it opens where the hero passes, the katana mows it in a half moon and after a while it grows back.
@@ -138,7 +139,7 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
   const uniforms = {
     field: { value: field }, look: { value: paint }, time, wind: { value: calm ? 0 : 1 },
     green: { value: linear(GREENS) }, flower: { value: linear(FLOWERS) }, petal: { value: linear(PETALS) },
-    tree: { value: new THREE.Vector2(...tree) }, pond: { value: new THREE.Vector4(pond.x, pond.z, pond.rx, pond.rz) }, lantern: { value: near.map((l) => new THREE.Vector2(...l)) },
+    tree: { value: new THREE.Vector2(...tree) }, pond: { value: new THREE.Vector4(pond.x, pond.z, pond.rx, pond.rz) }, lantern: { value: near.map((l) => new THREE.Vector2(...l)) }, gusts,
   };
   const add = (geometry, vertexShader, fragmentShader) => {
     const m = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, side: THREE.DoubleSide, vertexShader, fragmentShader: LIE + FIELD + fragmentShader }));
@@ -159,7 +160,7 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
       for (int i = 0; i < 6; i++) { float k = float(i) * 2.4; adrift[i] = pond.xy + pond.zw * .7 * vec2(sin(t * .05 + k), cos(t * .037 + k * 1.7)); } // petals on the water
       for (int i = 0; i < 3; i++) { float k = float(i), n = t * .2 + k * .37, f = fract(n); ring[i] = vec4(pond.xy + pond.zw * (vec2(h2(vec2(floor(n), k)), h2(vec2(k + 9., floor(n)))) - .5), f * .5, f); } // where one has touched it
     }`,
-    `${BAYER}${NOISE}in vec3 at; in float deep; in vec2 adrift[6]; in vec4 ring[3]; uniform sampler2D look; uniform vec3 petal[2]; uniform vec4 pond; uniform vec2 lantern[2];
+    `${BAYER}${NOISE}in vec3 at; in float deep; in vec2 adrift[6]; in vec4 ring[3]; uniform sampler2D look; uniform vec3 petal[2]; uniform vec4 pond, gusts[4]; uniform vec2 lantern[2];
     vec3 water(vec2 u, float edge) {
       float t = time * wind, b = bayer(ivec2(gl_FragCoord.xy)), slow = sin(u.x * 6. + t * .7 + sin(u.y * 5. + t * .4)) * sin(u.y * 7. - t * .5);
       float down = (1. - edge) * 2.1 + slow * .1 + (b - .5) * .3;
@@ -167,6 +168,7 @@ export function createMeadow({ parent, many, random, things, path, tree, lantern
       float w = (sin(u.x * 8. + t * .9 + sin(u.y * 6. + t * .6) * 1.3) * .5 + .5) * (sin(u.y * 10. - t * .7 + u.x * 4.) * .5 + .5);
       if (w > .93) c = vec3(.3, .5, .75); // the moon in the ripples
       for (int i = 0; i < 3; i++) if (abs(distance(at.xz, ring[i].xy) - ring[i].z) < .018 && ring[i].w + b * .4 < .95) c += vec3(.12, .2, .28) * (1. - ring[i].w);
+      for (int i = 0; i < 4; i++) { float a = time - gusts[i].z, d = distance(at.xz, gusts[i].xy); if (a > 0. && a < 1.8 && d < .4 + a && abs(fract(d * 4. - a * 3.) - .5) < .1) c += vec3(.16, .26, .34) * gusts[i].w * (1. - a / 1.8); } // somebody runs by
       // the lanterns seen in the water: strokes of yellow, which the ripples pull apart
       vec3 way = at - cameraPosition; way /= length(way.xz);
       for (int i = 0; i < 2; i++) {

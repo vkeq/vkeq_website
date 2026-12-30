@@ -1,4 +1,5 @@
 import { aim, createShake, createStroke } from './stroke.js';
+import { bumps } from './walk.js';
 import { createBreakables } from './breakables.js';
 import { createCreatures } from './creatures.js';
 import { coinFacts, createHoard, nextGoal } from './hoard.js';
@@ -98,7 +99,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
         torches.opened();
       }
     } else if (broken.length) {
-      for (const [kind, b] of new Map(broken.map((b) => [b.kind, b]))) sfx.smash(kind, b); // two barrels at once make one sound
+      for (const [like, b] of new Map(broken.map((b) => [b.like, b]))) sfx.smash(like, b); // two barrels at once make one sound
       haptic(18);
       feel(0.38, 0.045);
       torches.strike(facing); // the one that burns over it
@@ -124,6 +125,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
   }
 
   return {
+    breakables,
     get things() {
       return shrine.open ? all : things;
     },
@@ -140,6 +142,15 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     swing(at = null) {
       goal = at;
       stroke.swing();
+    },
+    /** He rolls towards `facing`: what stands in his way and can break does. */
+    ram(facing) {
+      creatures.dodge(hero);
+      const [b] = breakables.strike(hero, facing, performance.now() / 1000, bumps);
+      if (!b) return;
+      sfx.smash(b.like, b);
+      haptic(12);
+      feel(0.2, 0.03);
     },
     gild(on) {
       golden = on;

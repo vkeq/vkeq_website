@@ -23,12 +23,14 @@ import { t, tr, onLangChange } from './i18n.js';
 import { CONFIG, IS_DRAFT } from './config.js';
 import { device, onDeviceChange, haptic } from './device.js';
 import { createJoystick } from './joystick.js';
+import { ROLL, arriving, createWalk } from './walk.js';
 import { createQuests } from './quests/index.js';
 import { createSeals } from './quests/seals.js';
 import { createSlime } from './quests/slime.js';
 import { createCrow } from './quests/crow.js';
 import { createShadow } from './quests/shadow.js';
 import { createBlade } from './quests/blade.js';
+import { createStir } from './stir.js';
 import { showSky } from './telescope.js';
 import { showPlaque, showQuests } from './questbook.js';
 
@@ -43,6 +45,9 @@ const LEAN = 0.15; // how much closer the camera comes while something opens
 // which sound a category of anecdotes makes when you ask for "another one"
 const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shelf', trading: 'pc' };
 const WHITE = new THREE.Color('#ffffff');
+const [UP, DOWN, LEFT, RIGHT] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+const WAYS = { w: UP, arrowup: UP, s: DOWN, arrowdown: DOWN, a: LEFT, arrowleft: LEFT, d: RIGHT, arrowright: RIGHT };
+const TWICE = 250; // milliseconds between two presses of the same direction: a roll
 const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' }; // the others are of stone
 
 async function boot() {
@@ -225,6 +230,7 @@ async function boot() {
       quests.finish('garden', shrine.target(pos));
     },
   });
+  life.push(createStir({ scene, kit, grid, props, bursts, breakables: action.breakables, calm, changed: actions.recast }));
   quests.on('done', ({ id }) =>
     setTimeout(() => {
       sfx.trophy();
@@ -361,6 +367,7 @@ async function boot() {
     return out;
   }
 
+  const walk = createWalk();
   let path = null;
   let pendingItem = null;
   function showMarker(x, z) {
@@ -392,7 +399,19 @@ async function boot() {
     const [name, ...more] = typeof it.sound === 'function' ? it.sound() : [it.sound];
     sfx[name]?.(...more, it);
   }
+  /** Head over heels, `right` and `down` as the visitor sees them. */
+  function roll(right, down) {
+    const { x, z } = heading(right, down, view.view.yaw);
+    if (UI.isPanelOpen() || action.busy || !walk.roll(x, z)) return;
+    stopPath();
+    letGo();
+    if (!calm.matches) player.roll(ROLL.time); // or else it is a quick step
+    sfx.roll(pos);
+    quests.tell('roll', { x: pos.x, z: pos.z });
+  }
+  let later = null; // what was asked for during a roll waits until he is on his feet
   function swing(at) {
+    if (walk.rolling) return void (later = () => swing(at));
     initAudio();
     stopPath();
     action.swing(at);
@@ -400,6 +419,7 @@ async function boot() {
   }
   function interact(it) {
     if (it.breaks) return swing(it);
+    if (walk.rolling) return void (later = () => (Math.hypot(pos.x - it.x, pos.z - it.z) < it.radius ? interact(it) : goToItem(it)));
     if (coming?.it === it) return openNow(); // a second press is for who is in a hurry
     letGo();
     initAudio();
@@ -408,6 +428,7 @@ async function boot() {
     joystick.reset();
     view.drop();
     stopPath();
+    walk.stop();
     player.face(it.x - pos.x, it.z - pos.z);
     player.play('use', 1.4);
     playItemSound(it);
@@ -423,7 +444,8 @@ async function boot() {
   // ---------------- Input ----------------
   const keys = new Set();
   let started = false;
-  const joystick = createJoystick($('#stick'), canvas, { onStart: () => (initAudio(), stopPath()), tap });
+  let pressed = { t: -TWICE }; // the last direction, and when
+  const joystick = createJoystick($('#stick'), canvas, { onStart: () => (initAudio(), stopPath()), tap, flick: roll });
 
   window.addEventListener('keydown', (e) => {
     if (!started) {
@@ -449,7 +471,12 @@ async function boot() {
     }
     if (k === 'escape') return letGo();
     keys.add(k);
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) stopPath();
+    const way = WAYS[k];
+    if (!way) return;
+    stopPath();
+    if (e.repeat) return;
+    if (way === pressed.way && e.timeStamp - pressed.t < TWICE) roll(...way);
+    pressed = { way, t: e.timeStamp };
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
@@ -625,6 +652,7 @@ async function boot() {
     // ---- movement (keyboard has priority over click-to-walk) ----
     let mx = 0;
     let mz = 0;
+    let top = RUN_SPEED;
     const striking = action.busy;
     if (striking) {
       if (action.rising) [mx, mz] = [Math.sin(player.facing), Math.cos(player.facing)];
@@ -641,20 +669,18 @@ async function boot() {
       }
       if (mx || mz) ({ x: mx, z: mz } = heading(mx, mz, view.view.yaw)); // up is where the camera looks
       if (!mx && !mz && path) {
-        const wp = path[0];
-        const dx = wp.x - pos.x;
-        const dz = wp.z - pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 0.12) {
+        if (Math.hypot(path[0].x - pos.x, path[0].z - pos.z) < 0.12) {
           path.shift();
           if (!path.length) arrive();
-        } else {
-          mx = dx / d;
-          mz = dz / d;
+        }
+        if (path) {
+          mx = path[0].x - pos.x;
+          mz = path[0].z - pos.z;
+          if (path.length === 1) top = arriving(Math.hypot(mx, mz));
         }
       }
     }
-    let speed = 0;
+    let speed = 0; // as fast as he wants to go: how fast he goes is walk.speed
     if (mx || mz) {
       const len = Math.hypot(mx, mz);
       mx /= len;
@@ -664,23 +690,31 @@ async function boot() {
       else if (stickMag > 0 && !keys.size) {
         // analog stick: gentle push walks slower, pushing all the way runs
         speed = stickMag > 0.92 ? RUN_SPEED : WALK_SPEED * Math.max(0.55, stickMag / 0.92);
-      } else speed = keys.has('shift') ? RUN_SPEED : WALK_SPEED;
-      const ox = pos.x;
-      const oz = pos.z;
-      // small sub-steps so the player slides right up to walls and props
-      const steps = Math.max(1, Math.ceil((speed * dt) / 0.04));
-      for (let k = 0; k < steps; k++) {
-        const nx = pos.x + (mx * speed * dt) / steps;
-        const nz = pos.z + (mz * speed * dt) / steps;
-        if (!collides(nx, pos.z)) pos.x = nx;
-        if (!collides(pos.x, nz)) pos.z = nz;
-      }
-      // stuck while following a path, or sliding along a wall by less and less → give up
-      if (path && dt > 0 && Math.hypot(pos.x - ox, pos.z - oz) < speed * dt * 0.1) {
-        if (++stuckFrames > 12) stopPath();
-      } else stuckFrames = 0;
+      } else speed = Math.min(top, keys.has('shift') ? RUN_SPEED : WALK_SPEED);
+      if (!striking) player.face(mx, mz); // also towards a wall that stops him
     }
-    if (player.animate(dt, striking ? 0 : speed, mx, mz)) sfx.step(surfaceAt(pos.x, pos.z));
+    const go = walk.step(dt, speed, mx, mz, !!path);
+    if (walk.rolling) action.ram(Math.atan2(walk.way.x, walk.way.z));
+    const ox = pos.x;
+    const oz = pos.z;
+    // small sub-steps so the player slides right up to walls and props
+    const steps = Math.max(1, Math.ceil((Math.hypot(go.x, go.z) * dt) / 0.04));
+    for (let k = 0; k < steps; k++) {
+      const nx = pos.x + (go.x * dt) / steps;
+      const nz = pos.z + (go.z * dt) / steps;
+      if (!collides(nx, pos.z)) pos.x = nx;
+      if (!collides(pos.x, nz)) pos.z = nz;
+    }
+    walk.went(pos.x - ox, pos.z - oz, dt);
+    if (walk.event === 'up' && later) {
+      later();
+      later = null;
+    }
+    // stuck while following a path, or sliding along a wall by less and less → give up
+    if (path && speed && dt > 0 && Math.hypot(pos.x - ox, pos.z - oz) < speed * dt * 0.1) {
+      if (++stuckFrames > 12) stopPath();
+    } else stuckFrames = 0;
+    if (player.animate(dt, striking ? 0 : walk.speed, walk.way.x, walk.way.z)) sfx.step(surfaceAt(pos.x, pos.z));
     const jolt = action.update(dt, real, time);
 
     // ---- rooms ----
@@ -728,7 +762,7 @@ async function boot() {
     const { eye, target, distance } = place({ ...v, zoom: v.zoom * (1 - LEAN * lean) }, shown.x, shown.z, farther);
     const pixel = (2 * (distance - 2) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderHeight; // its size where the hero is
     // While he walks the hero moves by whole pixels, and the camera with him: what is near him does not shimmer.
-    if (speed || Math.hypot(shown.x - pos.x, shown.z - pos.z) > 0.2) {
+    if (walk.speed || Math.hypot(shown.x - pos.x, shown.z - pos.z) > 0.2) {
       const s = snap(pos.x, pos.z, v, pixel);
       for (const p of [eye, target]) (p.x += s.x - shown.x), (p.z += s.z - shown.z);
       shown = s;
@@ -779,7 +813,8 @@ async function boot() {
     if (started) ambient(pos, view.view.yaw, currentRoom, world.torches);
 
     // what everybody may want to know of this moment: where the hero is and what he does. `playing`: the visitor is in the game, no panel is open
-    const now = { x: pos.x, z: pos.z, speed, room: currentRoom, facing: player.facing, striking: action.busy, playing, camera };
+    // `speed` and `way`: how he goes; `will`: how fast he wants to, also against a wall; `event`: see walk.js
+    const now = { x: pos.x, z: pos.z, speed: walk.speed, will: speed, way: walk.way, event: walk.event, room: currentRoom, facing: player.facing, striking: action.busy, playing, camera };
     world.update(time, dt);
     props.update(time, dt, now);
     for (const l of life) l.update(time, dt, now);
@@ -844,6 +879,7 @@ async function boot() {
     teleport(x, z) {
       pos.set(x, 0, z);
       stopPath();
+      walk.stop();
     },
   };
 }

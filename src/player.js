@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { UNIT, block, madeOf, paint, palette } from './kit.js';
 import { LAYER, adopt, shown, solid } from './render.js';
 import { VoxBatch } from './voxel.js';
+import { createPosture, turnTo } from './walk.js';
 
 // The hero: black hood, a scarf up to the eyes, black and silver katana on the back, like the one of vkeq.com.
 // Body, bones and moves are KayKit's (see kit.js), the colours, the katana and what holds it are ours.
@@ -34,6 +35,13 @@ export const LOOKS = {
 };
 // At which part of each clip the left boot comes down: the right one half a clip later.
 const DOWN = { walk: 0.1, run: 0.2 };
+// The two ends of his scarf: they come out from under the scabbard, where they are tied, and hang down his back in three parts each.
+const TAILS = [{ at: [-0.27, 1.12, -0.3], long: 1.08, wide: 0.17 }, { at: [-0.04, 0.98, -0.33], long: 0.9, wide: 0.15 }];
+const PARTS = 3;
+const FOLDS = [0, 1, 2, 3, 4, 5, 5.7, 6]; // the rows of points of a tail, two for each part: the last bit is the silver hem
+// The roll: how far each bone bends when he is all curled up, in radians, from the hips outwards, and what he turns around, in tiles.
+const CURL = { spine: 0.7, chest: 0.65, head: 0.45, upperlegl: -2, upperlegr: -2, lowerlegl: 2.3, lowerlegr: 2.3, upperarml: -2.1, upperarmr: -2.1, lowerarml: -0.6, lowerarmr: -0.6 };
+const MIDDLE = { y: 0.36, z: 0.1 };
 /**
  * The boxes of the katana, about one tile and a half long in the units of the models: along y with the tip down, the edge
  * towards +x, the hand at the origin. Each is [is it blade, x, y, z, w, h, d, colour, tilt]. `look`: one of LOOKS.
@@ -73,11 +81,26 @@ const grip = (up) => pose(0, 0, 0, 0.5 + up * 0.84, up * 0.32, Math.PI - 0.1 - u
 /** Faces between rows of points: the first row is the top one, each goes from left to right for who looks from outside. */
 const sheet = (rows, strip, shade) => rows.slice(1).flatMap((row, j) => row.slice(1).map((p, i) => ({ points: [rows[j][i], row[i], p, rows[j][i + 1]], strip: strip(j), shade: shade(j, i) })));
 
+/** The bones of KayKit's hero and, after them, the ones of the two tails of cloth: they hang from the chest. */
+function withTails(bones) {
+  const chest = bones.findIndex((b) => b.name === 'chest');
+  const [t, r, s] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
+  return TAILS.reduce((all, { at: [x, y, z], long }, n) => {
+    const step = long / PARTS;
+    for (let k = 0; k < PARTS; k++) {
+      const down = new THREE.Matrix4().makeTranslation(x, y - k * step, z);
+      if (!k) new THREE.Matrix4().fromArray(bones[chest].inverse).multiply(down).decompose(t, r, s);
+      all.push({ name: `tail${n}${k}`, parent: k ? all.length - 1 : chest, t: k ? [0, -step, 0] : t.toArray(), r: k ? [0, 0, 0, 1] : r.toArray(), s: k ? [1, 1, 1] : s.toArray(), inverse: down.invert().toArray() });
+    }
+    return all;
+  }, [...bones]);
+}
+
 /**
  * KayKit's body with what he wears over it: scarf, strap, scabbard. It is all one skin, drawn once.
  * The eyes and brows of the model (strips 1 and 2) go away, his own are in createPlayer.
  */
-function dress({ body, joint, weight, bones }) {
+function dress({ body, joint, weight }, bones) {
   const id = (name) => bones.findIndex((b) => b.name === name);
   const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
   const all = { joint: [...joint], weight: [...weight], index: [] };
@@ -150,6 +173,25 @@ function dress({ body, joint, weight, bones }) {
     }),
   );
   put(sheet(rings, (j) => tube[j][2], (_, i) => [150, 200, 230, 200, 150, 60, 10, 90][i]), 'chest'); // light along its upper side
+
+  // the two tails, seen from both sides: a fold down the middle, silver at the end. Where two bones meet each of them pulls by a half
+  TAILS.forEach(({ at: [x, y, z], long, wide }, n) => {
+    const cloth = FOLDS.map((f) => {
+      const w = wide * (0.55 + f * 0.09);
+      return [w, 0, -w].map((d) => [x + d, y - (long * f) / 6, z - (d ? 0 : 0.02 + f * 0.008)]);
+    });
+    const from = all.strip.length;
+    const strip = (j) => (j === FOLDS.length - 2 ? SILVER : SCARF);
+    put(sheet(cloth, strip, (j, i) => 15 + j * 8 + i * 55), `tail${n}0`);
+    put(sheet(cloth.map((row) => row.map(([a, b, c]) => [a, b, c + 0.012]).reverse()), strip, (_, i) => 110 + i * 30), `tail${n}0`);
+    for (let i = from; i < all.strip.length; i++) {
+      const j = Math.floor(((y - all.position[i * 3 + 1]) / long) * 6 + 0.01);
+      const k = Math.min(PARTS - 1, j >> 1);
+      const half = j === 2 || j === 4;
+      all.joint.splice(i * 4, 2, id(`tail${n}${k}`), half ? id(`tail${n}${k - 1}`) : 0);
+      all.weight.splice(i * 4, 2, half ? 128 : 255, half ? 127 : 0);
+    }
+  });
   return all;
 }
 
@@ -164,8 +206,9 @@ function eyeShape() {
 }
 
 export function createPlayer(kit) {
-  const { bones, clips } = kit.hero;
-  const body = dress(kit.hero);
+  const { clips } = kit.hero;
+  const bones = withTails(kit.hero.bones);
+  const body = dress(kit.hero, bones);
   const root = new THREE.Group();
   const model = new THREE.Group();
   model.scale.setScalar(UNIT);
@@ -201,7 +244,8 @@ export function createPlayer(kit) {
   };
   const clothes = solid({ map: palette(CLOTHES), palette: true, hero: 1 });
   const colours = {}; // the clothes with each scabbard, painted when somebody wears it
-  skin(clothes).layers.set(LAYER.mover);
+  const shape = skin(clothes);
+  shape.layers.set(LAYER.mover);
 
   // the eyes shine by themselves, just under the glow
   const eyes = new THREE.Mesh(eyeShape(), solid({ paint: shown(new THREE.Color('#cfdcee')), shine: 1 }));
@@ -273,10 +317,12 @@ export function createPlayer(kit) {
   const mixer = new THREE.AnimationMixer(model);
   const actions = Object.fromEntries(clips.map((c) => [c.name, mixer.clipAction(c)]));
   for (const name of ['idle', 'walk', 'run']) actions[name].play().setEffectiveWeight(name === 'idle' ? 1 : 0);
+  actions.idle.setEffectiveTimeScale(0.5); // a breath in two seconds
   let once = null; // a move played one time over the others
-  let foot = 0; // which boot came down last
+  let foot = 0; // which boot came down last: 0 and 1 walking, 2 and 3 running
   let started = 0; // the second of the clip it started from
   let moving = 0; // 0 still, 1 walking, 2 running: eased, so clips blend
+  const posture = createPosture();
   let goal = Math.PI; // where he turns to: he starts looking north, towards the treasure
 
   /** Plays 'use', 'cheer', 'stroke' or 'stroke2' one time, from second `from` of the clip. Returns how many seconds it takes. */
@@ -288,12 +334,106 @@ export function createPlayer(kit) {
     return (once.getClip().duration - from) / speed;
   }
 
+  // ---- what the body does by itself, on top of the clips
+  const [here, turn] = [new THREE.Vector3(), new THREE.Quaternion()];
+  const [aside, upright] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)];
+  /** The turn of a bone in the space of the model. */
+  const turnOf = (b, out) => {
+    for (out.identity(); b !== model; b = b.parent) out.premultiply(b.quaternion);
+    return out;
+  };
+
+  /** Bends a bone, with all that hangs from it, around a line of the model: `aside` to nod, `upright` to look around. */
+  const [before, over] = [new THREE.Quaternion(), new THREE.Quaternion()];
+  function bow(b, axis, angle) {
+    over.setFromAxisAngle(axis, angle);
+    turnOf(b.parent, before);
+    b.quaternion.premultiply(before).premultiply(over).premultiply(before.invert());
+  }
+
+  // The mixer does not write a turn again that has not changed in the clip: it finds these bones as it has left them (`own`).
+  const mine = Object.entries(CURL).map(([name, angle]) => ({ bone: bone(name), angle, own: new THREE.Quaternion() }));
+  const fold = (curl) => {
+    for (const f of mine) bow(f.bone, aside, f.angle * curl);
+  };
+
+  // standing still he breathes, and now and then he looks around
+  const glance = { at: 0, to: 0, wait: 3 }; // radians, seconds
+  function rest(dt, still) {
+    const breath = Math.sin((actions.idle.time / actions.idle.getClip().duration) * Math.PI * 2);
+    bow(bone('chest'), aside, breath * -0.045 * still);
+    if ((glance.wait -= dt) < 0) {
+      glance.to = glance.to ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.35);
+      glance.wait = glance.to ? 0.8 + Math.random() : 2.5 + Math.random() * 4;
+    }
+    glance.at += (glance.to * still - glance.at) * (1 - Math.exp(-dt * 8));
+    bow(bone('head'), upright, glance.at);
+  }
+
+  // the roll: he curls up, goes over once and opens again on his feet
+  let round = []; // the points of him that touch the floor on the way, as numbers of his skin
+  let tumble = null; // { t, time }
+  let curl = 0; // 0 open, 1 a ball
+  function curlUp(dt) {
+    if (!tumble) return;
+    const p = Math.min(1, (tumble.t += dt) / tumble.time);
+    curl = Math.min(1, p / 0.2, (1 - p) / 0.24);
+    curl *= curl * (3 - 2 * curl);
+    fold(curl);
+    const a = 2 * Math.PI * (p - Math.sin(2 * Math.PI * p) * 0.05);
+    model.rotation.x += a;
+    model.position.z = MIDDLE.z - MIDDLE.y * Math.sin(a) - MIDDLE.z * Math.cos(a);
+    // whatever is lowest in this moment lies on the floor
+    model.position.y = 0;
+    root.updateMatrixWorld(true);
+    let low = Infinity;
+    for (const i of round) low = Math.min(low, touch(i).applyMatrix4(model.matrixWorld).y);
+    model.position.y = -low / root.scale.y;
+    if (p === 1) {
+      tumble = null;
+      curl = model.position.y = model.position.z = 0;
+    }
+  }
+  const touch = (i) => shape.applyBoneTransform(i, here.fromBufferAttribute(g.attributes.position, i));
+
+  // the tails of the scarf hang, fly behind him when he runs and stay behind when he turns: each part follows the one above a moment later
+  const tails = TAILS.map((_, n) => ({ parts: Array.from({ length: PARTS }, (_, k) => ({ bone: bone(`tail${n}${k}`), back: 0.4, side: 0, vBack: 0, vSide: 0 })) }));
+  const down = new THREE.Vector3(0, -1, 0);
+  const [above, whole] = [new THREE.Quaternion(), new THREE.Quaternion()];
+  let wind = 0; // seconds, for the flutter
+  function trail(dt, speed, turned) {
+    const run = Math.min(1, speed / 5.6);
+    wind += dt * (3 + run * 9);
+    turnOf(bone('chest'), turn);
+    const lies = 2 * Math.atan2(turn.x, turn.w); // how far his back leans forward: no cloth goes through it
+    tails.forEach(({ parts }, n) => {
+      above.copy(turn);
+      parts.forEach((p, k) => {
+        const flies = curl > 0.5 ? lies - k * 0.6 : run ** 0.7 * (1.1 + k * 0.12) + Math.sin(wind - k * 1.2 + n * 1.9) * (0.04 + run * 0.13) - posture.bend;
+        const goes = { back: Math.max(flies, lies + (k ? 0 : 0.12)), side: Math.max(-0.7, Math.min(0.7, (dt ? turned / dt : 0) * 0.07 + posture.lean)) + (n ? 0.1 : -0.08) };
+        const stiff = 15 - k * 3;
+        for (const [at, v] of [['back', 'vBack'], ['side', 'vSide']]) {
+          p[v] += ((goes[at] - p[at]) * stiff - 1.1 * p[v]) * stiff * dt;
+          p[at] = Math.max(-1.9, Math.min(1.9, p[at] + p[v] * dt));
+        }
+        if (!k) p.back = Math.max(p.back, lies + 0.05);
+        here.set(Math.sin(p.side), -Math.cos(p.back), -Math.sin(p.back)).normalize();
+        whole.setFromUnitVectors(down, here);
+        p.bone.quaternion.copy(above.invert().multiply(whole));
+        above.copy(whole);
+      });
+    });
+  }
+
   /** Call every frame. speed in tiles per second, (dirX, dirZ) where he goes. Returns true when a boot touches the ground. */
   function animate(dt, speed, dirX, dirZ) {
     if (speed > 0) goal = Math.atan2(dirX, dirZ);
-    const left = Math.atan2(Math.sin(goal - root.rotation.y), Math.cos(goal - root.rotation.y));
-    root.rotation.y += left * (1 - Math.exp(-dt * 13));
-    const pace = speed <= 0 ? 0 : speed < 3 ? 1 : 2;
+    const turned = turnTo(root.rotation.y, goal, dt * (tumble ? 3 : 1));
+    root.rotation.y += turned;
+    posture.update(dt, speed, turned);
+    model.rotation.set(posture.bend, 0, -posture.lean);
+    model.position.y = Math.abs(Math.sin(posture.lean)) * 0.09; // the boot on the inside does not sink into the floor
+    const pace = speed <= 0 || curl > 0.5 ? 0 : speed < 3 ? 1 : 2;
     moving += (pace - moving) * (1 - Math.exp(-dt * 12));
     if (Math.abs(pace - moving) < 0.01) moving = pace;
 
@@ -315,16 +455,33 @@ export function createPlayer(kit) {
       actions.walk.setEffectiveTimeScale(speed / PACE.walk);
       actions.run.setEffectiveTimeScale(speed / PACE.run);
     }
+    for (const f of mine) f.bone.quaternion.copy(f.own);
     mixer.update(dt);
+    for (const f of mine) f.own.copy(f.bone.quaternion);
+    rest(dt, (1 - own) * Math.max(0, 1 - moving));
+    curlUp(dt);
+    trail(dt, speed, turned);
     if ((blink -= dt) < -0.09) blink = 4 + Math.random() * 2;
     eyes.scale.y = blink < 0 ? 0.1 : 1;
     const clip = pace < 2 ? 'walk' : 'run';
     const last = foot;
-    foot = Math.floor((actions[clip].time / actions[clip].getClip().duration - DOWN[clip]) * 2 + 2) % 2;
-    return speed > 0 && foot !== last;
+    foot = (Math.floor((actions[clip].time / actions[clip].getClip().duration - DOWN[clip]) * 2 + 2) % 2) + (pace < 2 ? 0 : 2);
+    return pace > 0 && (foot ^ last) === 1; // the other boot of the same clip
   }
   root.rotation.y = goal;
   animate(0, 0, 0, 0);
+  // half and all curled up, seen from every side: the points that stick out most
+  for (const curl of [0, 0.5, 0.5]) {
+    fold(curl); // one after the other: they add up
+    root.updateMatrixWorld(true);
+    const at = Array.from({ length: g.attributes.position.count }, (_, i) => (body.joint[i * 4] < kit.hero.bones.length ? touch(i).toArray() : null)); // not the cloth
+    for (let k = 0; k < 16; k++) {
+      const [y, z] = [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)];
+      let best = 0;
+      at.forEach((p, i) => p && p[1] * y + p[2] * z > at[best][1] * y + at[best][2] * z && (best = i));
+      if (!round.includes(best)) round.push(best);
+    }
+  }
 
   return {
     root,
@@ -338,6 +495,11 @@ export function createPlayer(kit) {
       return look;
     },
     bone,
+    /** Head over heels once, in so many seconds, the way he goes. */
+    roll(time) {
+      hold(false);
+      tumble = { t: 0, time };
+    },
     /** Turns him towards something, dx and dz from where he is. */
     face: (dx, dz) => (goal = Math.atan2(dx, dz)),
     /** The way he looks: 0 south, a quarter of a turn is east. Set it to turn him at once. */

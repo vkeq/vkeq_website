@@ -95,6 +95,14 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   its only flag is the language in use, and a tap on it goes to the other one. Tablets and computers keep the larger keys under the map.
 - An object answers in two steps: sound, gesture and the object itself at once, the panel a moment later (`after(ms, show)` in main.js), with the camera a
   little closer. A second press opens it now, Escape or a step away cancels it (`letGo`), reduced motion has no wait.
+- `src/walk.js` – how the hero goes, only maths: he gathers speed, brakes, plants his feet before he turns back, rolls (`ROLL`), and how much his body leans
+  (`createPosture`, never over `MOST`). main.js moves him by it, player.js bends him; `now.speed` is how fast he really goes, `now.will` how fast he wants to,
+  `now.event` what has just happened ('start', 'stop', 'skid', 'roll', 'up'). A roll: the same direction twice in `TWICE` ms, or a flick of the thumb
+  (`createFlick` in joystick.js: who only begins to run must never roll, check.mjs tries both). It breaks what stands in its way (`action.ram`).
+- What answers when he passes: `src/stir.js` (dust, vases that wobble, stools and crates that slide a hand's width and go home when he is elsewhere, the coins,
+  sheets and splinters of `LITTER`) and `src/sway.js` (cloths, chains and flames, moved in the shader: no draw call, their shadow stays still). What hangs is
+  added with `ctx.kit.add(piece, x, y, z, { hang: 'wall' })`, or `'free'`, and `nail` if it hangs from higher than `y`; `hanger()` in decor.js is a chain with a
+  lantern or a hook. Something new that stands loose is a kind of `ctx.breakable` and a line of `LOOSE`.
 - While the hero walks, he and the camera move by whole pixels (`snap()` in camera.js) so the low-res image never swims.
 - One pixel of the game is a whole number of pixels of the screen, chosen once (`createTrial` in render.js measures on the first screen and makes it
   bigger only for machines that need it). While one plays the picture NEVER changes size, and nothing enlarges the page: what one plays with has
@@ -108,7 +116,7 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   brown stone). All 14 of `WAY` (hall, treasure room) out: footprints from the hero to the hollow wall, or into the garden. Torches catch fire
   again after 120 s, out of the picture. Some free cell centre must be closer than 1.5 to a torch.
 - `src/marks.js` – what is painted on the floor (dark marks, footprints), one draw call, none when there is nothing: `stain`, `clean`, `lead`, `fade`.
-- `ctx.breakable(kind, x, z, turn)` in a room puts a barrel, a crate or a vase that breaks and comes back when the hero has been elsewhere for 25 s.
+- `ctx.breakable(kind, x, z, turn)` in a room puts a barrel, a crate, a vase, a stool or a bottle that breaks and comes back when the hero has been elsewhere for 25 s.
   Some free cell centre must be closer than 1.5 to it. Things to read and things to break are never the same object. Until it is back, parts of its
   own model lie there (`rest` in `LOOKS`: which angles and heights to cut out), all of them in one mesh whose list of triangles holds only the broken.
   Coins fly to the counter (`takeCoin` in ui.js); at 10, 25 and 50 (`GOALS` in `src/hoard.js`) the heap of gold by the door of the Treasure Room grows.

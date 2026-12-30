@@ -16,6 +16,8 @@ const LOOKS = {
   crate: { piece: 'box_small', scale: 1.1, r: 0.29, tall: 0.5, coins: [1, 4], pieces: ['#d58446', '#a9552f', '#6e2f26', '#8a86a8'], made: 'wood', rest: [[-0.8, 0.8, 0, 0.62], [0.8, 2.35, 0.45, 1], [2.36, 3.92, 0, 0.3], [3.93, 5.5, 0.75, 1]] },
   vase: { piece: 'vase_clay', scale: 1, r: 0.2, tall: 0.45, coins: [2, 5], pieces: ['#e79a55', '#c9713c', '#4aa0f0', '#9b4a31'], made: 'clay', rest: SHARDS },
   urn: { piece: 'vase_violet', scale: 1.1, r: 0.21, tall: 0.5, coins: [2, 5], pieces: ['#8848dc', '#c79aff', '#f5c542', '#41139a'], made: 'clay', rest: SHARDS },
+  stool: { piece: 'stool', scale: 1.15, r: 0.2, tall: 0.28, coins: [0, 1], pieces: ['#d58446', '#a9552f', '#6e2f26'], made: 'wood', like: 'crate', rest: [[0.1, 1.5, 0, 0.5], [2, 3.4, 0, 0.5], [4, 5.4, 0, 0.5]] },
+  bottle: { piece: 'bottle_B_brown', scale: 1.05, r: 0.13, tall: 0.42, coins: [0, 1], pieces: ['#ffa24a', '#e06a2b', '#8c2c2a'], made: 'clay', like: 'vase', rest: [[0.2, 1.7, 0, 0.5], [2.4, 3.6, 0, 0.5], [4.2, 5.6, 0, 0.5]] },
 };
 const BACK = 25; // seconds before a broken thing can come back
 const COINS = 48;
@@ -54,14 +56,16 @@ export function createBreakables(scene, kit, grid, bursts, marks, { changed, coi
   const at = new THREE.Vector3();
   const size = new THREE.Vector3();
   const e = new THREE.Euler();
+  const tilt = new THREE.Quaternion();
 
   const place = (t, up) => {
-    at.set(t.x, 0, t.z);
-    drawn[t.kind].setMatrixAt(t.i, m.compose(at, q.setFromEuler(e.set(0, t.turn, 0)), size.setScalar(up ? LOOKS[t.kind].scale : 0)));
+    at.set(t.x, Math.hypot(t.leanX, t.leanZ) * t.r * 0.7, t.z); // it rocks on the edge of its foot, not through the floor
+    q.setFromEuler(e.set(0, t.turn, 0)).premultiply(tilt.setFromEuler(e.set(t.leanZ, 0, -t.leanX)));
+    drawn[t.kind].setMatrixAt(t.i, m.compose(at, q, size.setScalar(up ? LOOKS[t.kind].scale : 0)));
     drawn[t.kind].instanceMatrix.needsUpdate = true;
   };
   const stand = (t) => {
-    t.gone = 0;
+    Object.assign(t, { gone: 0, x: t.home[0], z: t.home[1], leanX: 0, leanZ: 0 });
     t.box = grid.addCollider(t.x, t.z, t.r);
     place(t, true);
   };
@@ -140,7 +144,7 @@ export function createBreakables(scene, kit, grid, bursts, marks, { changed, coi
         // two kinds of vase, so that they do not look like copies
         const kind = t.kind === 'vase' && (Math.round(t.x) + Math.round(t.z)) % 2 ? 'urn' : t.kind;
         const same = things.filter((o) => o.kind === kind).length;
-        things.push({ ...t, kind, i: same, n: things.length, r: LOOKS[kind].r, room: grid.roomAt(Math.round(t.x), Math.round(t.z)), gone: 0 });
+        things.push({ ...t, kind, like: LOOKS[kind].like ?? kind, home: [t.x, t.z], i: same, n: things.length, r: LOOKS[kind].r, room: grid.roomAt(Math.round(t.x), Math.round(t.z)), gone: 0 });
       }
       for (const kind of Object.keys(LOOKS)) {
         const n = things.filter((t) => t.kind === kind).length;
@@ -152,9 +156,11 @@ export function createBreakables(scene, kit, grid, bursts, marks, { changed, coi
       litter();
       things.forEach(stand);
     },
-    /** Breaks everything the stroke reaches. Returns the broken things. */
-    strike(hero, facing, now) {
-      const hit = things.filter((t) => !t.gone && reaches(hero, facing, t.x, t.z, t.r));
+    /** One that stands is somewhere else now, or leans: `leanX`, `leanZ`, radians towards east and south. See stir.js. */
+    place: (t) => place(t, true),
+    /** Breaks everything the stroke reaches, or whatever else `near` says. Returns the broken things. */
+    strike(hero, facing, now, near = reaches) {
+      const hit = things.filter((t) => !t.gone && near(hero, facing, t.x, t.z, t.r));
       for (const t of hit) {
         const look = LOOKS[t.kind];
         t.gone = now;

@@ -18,7 +18,7 @@ import { BLADES, BLOWS, createWork, heat, ready } from '../src/forging.js';
 import { nextGoal } from '../src/hoard.js';
 import { clearOf, createHints } from '../src/hud.js';
 import { STAMPS } from '../src/icons.js';
-import { forThumb } from '../src/joystick.js';
+import { createFlick, forThumb } from '../src/joystick.js';
 import { KitBatch, block, madeOf, unpackKit } from '../src/kit.js';
 import { CORRIDORS, H, ROOMS, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
@@ -29,6 +29,9 @@ import { LEVEL, createTrial, pixelSize, solid, time } from '../src/render.js';
 import * as SKINS from '../src/skins.js';
 import { createSky } from '../src/sky.js';
 import { tube } from '../src/shapes.js';
+import { createStir } from '../src/stir.js';
+import { hangs } from '../src/sway.js';
+import { MOST, ROLL, arriving, createPosture, createWalk, turnTo } from '../src/walk.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
 import { rng } from '../src/textures.js';
@@ -685,6 +688,117 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   assert.deepEqual([known().length, known('garden').length, known('crow').length], [5, 5, 6], 'a hidden quest is in the list only when it is done');
   // rooms/trophies.js writes its movement after these two lines of the shader
   for (const line of ['attribute vec4 pal;', '#include <beginnormal_vertex>', '#include <begin_vertex>']) assert.equal(solid({}).vertexShader.split(line).length, 2, line);
+}
+
+// r-move: how the hero gathers speed, brakes, turns back, rolls, and what he stirs on his way
+{
+  for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+    const walk = createWalk();
+    let x = 0;
+    const go = (speed, way = 1, exact = false) => {
+      const v = walk.step(dt, speed, way, 0, exact);
+      walk.went(v.x * dt, v.z * dt, dt);
+      x += v.x * dt;
+      return walk.event;
+    };
+    const until = (done, f) => {
+      let t = 0;
+      while (!done()) assert.ok((t += dt) < 2, 'it ends'), f();
+      return t;
+    };
+    assert.equal(go(5.6), 'start');
+    assert.ok(x > 0.015, `he answers in the first frame, ${x}`);
+    assert.ok(until(() => walk.speed > 5.59, () => go(5.6)) < 0.13 + dt, 'and runs after an eighth of a second');
+    assert.equal(go(0), 'stop');
+    const stops = until(() => !walk.speed, () => go(0));
+    assert.ok(stops > 0.09 && stops < 0.17 + dt, `he brakes in a sixth, ${stops}`);
+    // who runs and wants to go back plants his feet first, once
+    until(() => walk.speed > 5.5, () => go(5.6));
+    const told = [];
+    until(() => walk.way.x < 0 && walk.speed > 5.5, () => told.push(go(5.6, -1)));
+    assert.deepEqual(told.filter(Boolean), ['skid']);
+    // along a path he comes to a halt where he should, and not after it
+    const stop = x + 3;
+    until(() => stop - x < 0.12, () => go(Math.min(5.6, arriving(stop - x)), 1, true));
+    until(() => !walk.speed, () => go(0));
+    assert.ok(Math.abs(stop - x) < 0.16, `he stops ${stop - x} from there`);
+    // the roll: as long on every screen, and not twice at once
+    walk.stop();
+    assert.ok(walk.roll(1, 0) && !walk.roll(1, 0));
+    const from = x;
+    const events = [];
+    until(() => !walk.rolling, () => events.push(go(0)));
+    assert.deepEqual(events.filter(Boolean), ['roll', 'up']);
+    assert.ok(Math.abs(x - from - 2.6) < 0.2, `a roll of ${x - from} tiles`);
+    until(() => walk.roll(-1, 0), () => go(0));
+  }
+  assert.ok(turnTo(3, -3, 0.01) > 0 && turnTo(-3, 3, 0.01) < 0 && turnTo(0, 0.001, 0.1) === 0.001, 'he turns the shortest way');
+  const body = createPosture();
+  for (let i = 0; i < 400; i++) {
+    body.update(0.05, i < 200 ? (i % 7) * 0.9 : 0, i < 200 ? Math.sin(i) * 0.5 : 0);
+    assert.ok(Math.abs(body.lean) <= MOST && Math.abs(body.bend) <= MOST, 'he never falls');
+  }
+  assert.ok(Math.abs(body.lean) + Math.abs(body.bend) < 0.01, 'and stands straight again');
+
+  // the thumb: [milliseconds, pixels] of a movement from the middle of the joystick, 60 times a second
+  const flicks = (long, far, back = 0) => {
+    const feel = createFlick();
+    let n = 0;
+    for (let t = -50; t < long + 200; t += 1000 / 60) {
+      const k = Math.max(0, Math.min(1, t / long));
+      if (feel(100 + (k * k * (3 - 2 * k) * (far + back) - back), 100, 1000 + t, [100, 100], 36)) n++;
+    }
+    return n;
+  };
+  for (const [long, far] of [[180, 60], [250, 55], [400, 90], [300, 36]]) assert.equal(flicks(long, far), 0, `a push of ${long} ms is not a flick`);
+  for (const [long, far] of [[60, 60], [80, 80], [100, 100]]) assert.equal(flicks(long, far), 1, `a flick of ${long} ms is one roll`);
+  assert.equal(flicks(80, 45, 45), 0, 'from one side to the other he turns back');
+
+  // head over heels: nothing of him goes under the floor but the cloth he lies on, and then he stands as before
+  const height = (name) => ninja.bone(name).getWorldPosition(new Vector3()).y;
+  for (let i = 0; i < 60; i++) ninja.animate(1 / 60, 0, 0, 1);
+  ninja.root.updateMatrixWorld(true);
+  const tall = height('head');
+  ninja.roll(ROLL.time);
+  let lowest = 9;
+  for (let i = 0; i < 30; i++) {
+    ninja.animate(1 / 60, 5, 0, 1);
+    ninja.root.updateMatrixWorld(true);
+    lowest = Math.min(lowest, height('head'));
+    for (const name of ['head', 'hips', 'handl', 'handr', 'footl', 'footr']) assert.ok(height(name) > 0, `${name} at ${height(name)}`);
+  }
+  assert.ok(lowest < tall * 0.6, 'the head goes down');
+  for (let i = 0; i < 90; i++) ninja.animate(1 / 60, 0, 0, 1);
+  ninja.root.updateMatrixWorld(true);
+  assert.ok(Math.abs(height('head') - tall) < 0.04 && Number.isFinite(ninja.bone('tail12').quaternion.x));
+
+  // a stool gives way to him, stays there and goes home when he is elsewhere; a vase only rocks; the coins jump and lie still again
+  const quiet = { pieces() {}, dust() {} };
+  const loose = createBreakables(new Scene(), models, site, quiet, { stain() {}, clean() {} }, { changed() {}, coin() {}, random });
+  loose.build([['stool', 18], ['vase', 22]].map(([kind, x]) => ({ kind, x, z: 20, turn: 0 })));
+  let shadows = 0;
+  const stir = createStir({ scene: new Scene(), kit: models, grid: site, props: { rugCells: new Set() }, bursts: quiet, breakables: loose, calm: { matches: false }, changed: () => shadows++, random });
+  const [stool, vase] = loose.things;
+  let seconds = 0;
+  const push = (x, z, will, n, room = 'entrance') => {
+    for (let i = 0; i < n; i++) stir.update((seconds += 1 / 60), 1 / 60, { x, z, speed: 0, will, way: { x: 1, z: 0 }, event: null, room });
+  };
+  push(17.5, 20, 5.6, 60);
+  push(17.5, 20, 0, 120);
+  assert.ok(stool.x > 18.2 && stool.x < 18.41 && !stool.alive && shadows === 1 && site.hitsProp(stool.x + 0.19, 20, 0.01), `the stool stands at ${stool.x}`);
+  push(21.55, 20, 4, 6);
+  assert.ok(vase.x === 22 && vase.leanX > 0.05, 'the vase leans away');
+  push(19, 15, 0, 240);
+  assert.ok(!vase.alive && vase.leanX === 0);
+  push(33, 20, 0, 2, 'social');
+  assert.ok(stool.x === 18 && !site.hitsProp(18.35, 20, 0.01), 'and it is home again');
+  const [{ bits }] = stir.litter;
+  const [{ x: cx, z: cz }] = bits;
+  for (let i = 0; i < 240; i++) stir.update((seconds += 1 / 60), 1 / 60, { x: i < 10 ? cx - 0.3 : 23, z: i < 10 ? cz : 7, speed: i < 10 ? 5 : 0, will: 0, way: { x: 1, z: 0 }, event: null, room: 'treasury' });
+  assert.ok(bits.every((o) => !o.flies && o.y >= 0 && !site.isWall(Math.round(o.x), Math.round(o.z))) && Math.hypot(bits[0].x - cx, bits[0].z - cz) > 0.1, 'a coin jumps away and lies still');
+  loose.things.forEach((t) => site.removeCollider(t.box));
+  // what hangs: how far under its nail, on which wall
+  assert.deepEqual([hangs(0), hangs(1.55), hangs(9), hangs(0.5, 0), hangs(0.5, Math.PI / 2), hangs(0.5, -Math.PI / 2)], [0, 31, 31, 42, 74, 138]);
 }
 
 console.log('check ok');

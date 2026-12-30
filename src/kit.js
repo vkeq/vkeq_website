@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
 import { bytesOf } from './files.js';
 import { CLOTH, CRYSTAL, DAMP, END, GOLD, IRON, LEATHER, MOSSY, PAPER, PAVING, SIZE, STONE, WOOD } from './skins.js';
+import { stirred, hangs } from './sway.js';
 
 // The free 3D models by Kay Lousberg (KayKit, CC0), packed by scripts/models.mjs into one small file.
 // A piece has no picture of its own: every vertex says which colour strip it takes and where along it,
-// and the strips are the table below. Changing a colour here repaints every model that uses it.
+// and the strips are the table below. Cstirred a colour here repaints every model that uses it.
 
 export const UNIT = 0.5; // one unit of the models is half a tile
 
@@ -289,11 +290,15 @@ export class KitBatch {
     this.items = [];
   }
 
-  /** x, y, z in tiles. `turn` around the vertical, `lean` around x and z, `scale` a number or [x, y, z]. */
-  add(name, x, y, z, { turn = 0, lean = [0, 0], scale = 1, slot = 0, strips } = {}) {
+  /**
+   * x, y, z in tiles. `turn` around the vertical, `lean` around x and z, `scale` a number or [x, y, z].
+   * `hang`: it moves in the air, from a `nail` at this height: 'wall' if there is one behind it, 'free' if not (see sway.js).
+   */
+  add(name, x, y, z, { turn = 0, lean = [0, 0], scale = 1, slot = 0, strips, hang, nail = y } = {}) {
     const piece = this.kit.pieces[name];
     if (!piece) throw new Error(`no model called ${name}: add it to scripts/models.mjs`);
-    this.items.push({ piece, x, y, z, turn, lean, scale, slot, strips });
+    this.items.push({ piece, x, y, z, turn, lean, scale, slot, strips, hang, nail });
+    if (hang) stirred.push({ x, z, what: name.startsWith('chain') ? 'chain' : 'cloth' });
     return this;
   }
 
@@ -344,6 +349,7 @@ export class KitBatch {
         normal[n] = wx * long;
         normal[n + 1] = wy * long;
         normal[n + 2] = wz * long;
+        if (it.hang) pal[(V + i) * 4 + 3] = hangs(it.nail - position[p + 1], it.hang === 'wall' ? it.turn : undefined);
       }
       for (let i = 0; i < piece.index.length; i += 3) {
         index[I++] = piece.index[i] + V;

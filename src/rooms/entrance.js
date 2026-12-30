@@ -5,7 +5,7 @@ import { t as T } from '../i18n.js';
 import { block, madeOf } from '../kit.js';
 import { LAYER } from '../render.js';
 import { make } from '../fx.js';
-import { arms, banner, candles, pillar, rug } from './decor.js';
+import { arms, banner, candles, hanger, pillar, rug } from './decor.js';
 
 const [INK, WOOD, GREEN, PINK, RED, PAPER, SCREEN, GOLD, STEEL, SILVER, NAME, OAK] = [3, 7, 16, 18, 19, 48, 49, 54, 55, 56, 57, 59]; // strips of the table in kit.js
 
@@ -31,12 +31,17 @@ export function buildEntrance(ctx) {
   candles(ctx, 23.15, 14.8);
   candles(ctx, 25.2, 16.9, 1.3);
   candles(ctx, 14.8, 21.1, 2.2);
+  hanger(ctx, north, 15.05, 7, 25);
+  for (const wall of ['west', 'east']) hanger(ctx, cut.side('entrance', wall), 23.6, 6); // what lifts the kegs and the crates
 
   // Pillars: each one sinks only while it covers the hero
   for (const [x, z] of [[17, 17], [23, 17], [17, 22], [23, 22]]) {
     const slot = cut.add(x, z, 0.46, 2);
     if (z < 20) pillar(ctx, x, z, slot);
-    else kit.add('pillar', x, 0, z, { slot });
+    else {
+      kit.add('pillar', x, 0, z, { slot });
+      hanger(ctx, { axis: 'z', at: z + 0.29, inside: 1, turn: 0, slot }, x, 8, 25);
+    }
     ctx.solid(x, z, 0.46);
   }
 
@@ -83,7 +88,7 @@ export function buildEntrance(ctx) {
   ctx.item({ id: 'crates', x: 24.6, z: 23.5, radius: 1.9, prompt: () => T('prompts.crates'), hitBox: [24.6, 0.5, 23.6, 1.6, 1.1, 1.6], sound: 'crate', action: () => actions.fact('futures') });
 
   // What the katana can break: along the walls, never on the way to something
-  for (const [kind, x, z] of [['vase', 18, 14.95], ['vase', 22.05, 14.95], ['barrel', 25.05, 14.98], ['crate', 24.35, 14.95], ['vase', 25.12, 15.68], ['barrel', 14.95, 15.0], ['vase', 18.05, 24.1], ['vase', 21.95, 24.1]]) ctx.breakable(kind, x, z, x * 3 + z);
+  for (const [kind, x, z] of [['vase', 18, 14.95], ['vase', 22.05, 14.95], ['barrel', 25.05, 14.98], ['crate', 24.35, 14.95], ['vase', 25.12, 15.68], ['barrel', 14.95, 15.0], ['vase', 18.05, 24.1], ['vase', 21.95, 24.1], ['stool', 15.15, 16.2], ['stool', 17.15, 23.45], ['stool', 24.75, 21.3], ['bottle', 16.75, 23.1], ['bottle', 15.2, 21.85]]) ctx.breakable(kind, x, z, x * 3 + z);
 }
 
 // ------------------------------------------------ the notice board

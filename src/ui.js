@@ -189,6 +189,7 @@ export function controlsHTML() {
   return `<div class="controls">
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>←</kbd><kbd>→</kbd> ${c[0]}</div>
       <div><kbd>SHIFT</kbd> ${c[3]}</div>
+      <div><kbd>D</kbd><kbd>D</kbd> ${c[11]}</div>
       <div><kbd>M</kbd> ${c[4]}</div>
       <div><kbd>CLICK</kbd> ${c[1]}</div>
       <div><kbd>E</kbd> ${c[2]}</div>

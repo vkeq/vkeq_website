@@ -12,6 +12,7 @@ import { createBamboo } from '../bamboo.js';
 import { sfx } from '../audio.js';
 import { device } from '../device.js';
 import { REACH } from '../stroke.js';
+import { stirred } from '../sway.js';
 import { t as T } from '../i18n.js';
 
 // The secret room: x 31..38, z 2..11, behind the cracked wall of the treasury. A garden among ruins:
@@ -244,6 +245,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   grid.addCollider(SWORD.x, SWORD.z, 0.6, 1.02);
   grid.addCollider(TREE.x, TREE.z, 0.42);
   grid.addCollider(POND.x, POND.z, POND.rx * 0.72, POND.rz * 0.72);
+  stirred.push({ x: POND.x - 0.5, z: POND.z, what: 'water' }, { x: POND.x + 0.5, z: POND.z, what: 'water' });
   put(still, garden);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bamboo = createBamboo({ parent: garden, kit, material: stone, spots: CANES, strips: { cane: CANE, leaf: LEAF, flesh: 24 }, grid, bursts, random, calm });
