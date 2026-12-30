@@ -16,7 +16,7 @@ import { createBursts } from './burst.js';
 import { createAction } from './action.js';
 import { REACH } from './stroke.js';
 import { createDeck } from './verses.js';
-import { initAudio, sfx, ambient, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
+import { initAudio, sfx, ambient, expect, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
 import * as UI from './ui.js';
 import { labels } from './voxel.js';
 import { t, tr, onLangChange } from './i18n.js';
@@ -204,6 +204,7 @@ async function boot() {
     open(id, silent) {
       if (grid.knows({ to: id })) return;
       grid.open(id);
+      expect(id);
       world.reveal(id);
       items.push(...(props.secret[id] ?? shrine.items));
       engine.recast(scene);

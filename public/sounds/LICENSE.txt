@@ -22,7 +22,7 @@ Single Clean Light Sword Whoosh, by deleted_user_6479820, CC0 1.0
 
 Fantasy Sound Effects (Tinysized SFX), by Vehicle, CC0 1.0
   https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
-  apple-cut-01.wav, book-page-01.wav, book-page-02.wav, drawer-open-01.wav, match-light-01.wav, sword-clash-01.wav, sword-clash-04.wav
+  book-page-01.wav, book-page-02.wav, drawer-open-01.wav, match-light-01.wav, sword-clash-01.wav, sword-clash-04.wav
 
 01SWORD06, by lostchocolatelab, CC0 1.0
   https://freesound.org/s/1434/
@@ -73,10 +73,41 @@ Impact Sounds, by Kenney, CC0 1.0
 
 RPG Audio, by Kenney, CC0 1.0
   https://kenney.nl/assets/rpg-audio
-  bookFlip2.ogg, bookPlace1.ogg, bookPlace2.ogg, bookPlace3.ogg, cloth1.ogg, cloth2.ogg, cloth3.ogg, creak1.ogg, creak2.ogg, creak3.ogg
+  bookFlip2.ogg, bookPlace1.ogg, bookPlace2.ogg, bookPlace3.ogg, creak1.ogg, creak2.ogg, creak3.ogg
 
 mechanical keyboard.wav, by NicoTech, CC0 1.0
   https://freesound.org/s/404298/
+
+SSE Library: Fight, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/SSE_Library_FIGHT
+  FGHTBf_Fight and body falls on stone_CS_USC.flac
+
+Red Library: Footsteps 2, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Footsteps_2
+  R10-38-Shoes Scraping on Hard Surface.flac
+
+Red Library: Foley Props 3, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Foley_Props_3
+  R24-18-Tent or Tarp Whoosh.flac, R26-07-Large Wooden Object Dragged on Wood Floor.flac, R26-10-Shaking Heavy Cloth.flac
+
+Red Library: Foley Props 4, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Foley_Props_4
+  R26-19-Foley Chains.flac, R26-20-Foley Saddle Leather and Chains.flac
+
+180207_1752 plate and bowl 2 (faster).wav, by toiletrolltube, CC0 1.0
+  https://freesound.org/s/417724/
+
+Coin Drop 2.wav, by Lynx_5969, CC0 1.0
+  https://freesound.org/s/422670/
+
+Coin Drop 1.wav, by Lynx_5969, CC0 1.0
+  https://freesound.org/s/422671/
+
+Drop Coins 1, by FlatHill, CC0 1.0
+  https://freesound.org/s/211447/
+
+Drop Coins 2, by FlatHill, CC0 1.0
+  https://freesound.org/s/211454/
 
 Red Library: Fire, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
   https://archive.org/details/Red_Library_Fire
@@ -87,7 +118,11 @@ Fire.000924_0418.wav, by AlexanderChe, CC0 1.0
 
 SSE Library: Wind, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
   https://archive.org/details/SSE_Library_WIND
-  WIND_Steady wind_CS_USC.wav
+  WIND_Steady wind_CS_USC.wav, WIND_Whistling wind; good rumble_CS_USC.wav
+
+Gold Tape 53-54: Water, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/GOLD_TAPE_53_54_Water
+  G53-16-Water Drip.wav, G54-05-Varied Slosh.wav, G54-31-Water Lapping.wav
 
 Dripping Water.wav, by spookymodem, CC0 1.0
   https://freesound.org/s/249806/
@@ -101,20 +136,24 @@ Water Dropping, by morganpurkis, CC0 1.0
 ratty squeaks.wav, by Reitanna, CC0 1.0
   https://freesound.org/s/217767/
 
+SSE Library: Bells, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/SSE_Library_BELLS
+  BELLHand_Glass bell; medium size_CS_USC.flac, BIRDMisc-WINGS_Bird wings flapping quickly; medium size_CS_USC.flac
+
 RPG Sound Pack, by artisticdude, CC0 1.0
   https://opengameart.org/content/rpg-sound-pack
   slime1.wav, slime4.wav, slime8.wav
 
 40 CC0 water / splash / slime SFX, by rubberduck, CC0 1.0
   https://opengameart.org/content/40-cc0-water-splash-slime-sfx
-  slime_04.ogg, slime_08.ogg, slime_10.ogg, slime_15.ogg, slime_16.ogg
+  bubble_01.ogg, bubble_03.ogg, slime_04.ogg, slime_15.ogg, slime_16.ogg, splash_05.ogg, splash_08.ogg
+
+25 CC0 mud sfx, by rubberduck, CC0 1.0
+  https://opengameart.org/content/25-cc0-mud-sfx
+  mud_02.ogg, mud_04.ogg, mud_08.ogg, mud_09.ogg, mud_11.ogg, mud_18.ogg, mud_20.ogg
 
 dungeondoorknock.wav, by mlestn1, CC0 1.0
   https://freesound.org/s/83241/
-
-Gold Tape 53-54: Water, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
-  https://archive.org/details/GOLD_TAPE_53_54_Water
-  G54-05-Varied Slosh.wav
 
 mourezebellsHPF1.wav, by AGC66, CC0 1.0
   https://freesound.org/s/394657/
@@ -240,3 +279,80 @@ pulling out a sword or knife and putting it back, by JoeDoe22, CC0 1.0
 Various Sound Effects, by Spring Spring, CC0 1.0
   https://opengameart.org/content/various-sound-effects-0
   rustling_of_the_weeds.wav
+
+Glass Bell.WAV, by Joedozer, CC0 1.0
+  https://freesound.org/s/396423/
+
+tibetan  ball.wav, by Daphne_in_Wonderland, CC0 1.0
+  https://freesound.org/s/127167/
+
+Scrape 2., by AntumDeluge, CC0 1.0
+  https://freesound.org/s/188050/
+
+Moving Boulder, by themightyglider, CC0 1.0
+  https://opengameart.org/content/moving-boulder
+  boulder_drop.ogg, move_boulder.ogg
+
+Red Library: Carts, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Carts
+  R29-17-Huge Industrial Metal Ore Cart.flac
+
+Red Library: Foley Props 1, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Foley_Props_1
+  R10-52-Large Object Dragged on Ground.flac, R15-81-Metal Clanking Coins.flac
+
+Crows-Clean_mixdown.wav, by 16coreyn, CC0 1.0
+  https://freesound.org/s/389609/
+
+Inhale_10115a.wav, by otherthings, CC0 1.0
+  https://freesound.org/s/65620/
+
+Red Library: Weapons, Swords, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Weapons_Swords
+  R26-29-Sword Whooshes.wav, R26-31-Large Sword Whooshes.wav
+
+Camera shutter analogue film SLR 1/4 02, by cabled_mess, CC0 1.0
+  https://freesound.org/s/338219/
+
+Gold Tape 39: Miscellaneous, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/GOLD_TAPE_39_Miscellaneous
+  G39-17-Flashbulb.flac
+
+Gold Tape 32: Electricity, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/GOLD_TAPE_32_Electricity
+  G32-17-Electrical Buzz.flac
+
+Medium bowl.wav, by airtaxi, CC0 1.0
+  https://freesound.org/s/76887/
+
+flame in furnace.wav, by jokallset, CC0 1.0
+  https://freesound.org/s/395883/
+
+31 pings and metal filing sounds, by bart, CC0 1.0
+  https://opengameart.org/content/31-pings-and-metal-filing-sounds
+  pings and scrapes - Marker #1.wav, pings and scrapes - Marker #2.wav, pings and scrapes - Marker #3.wav, pings and scrapes - Marker #4.wav
+
+Anvil - Lokomo A 100 kg - Forging extremely hot steel 1 time, by ldezem, CC0 1.0
+  https://freesound.org/s/386122/
+
+Anvil - Lokomo A 100 kg - Forging very hot steel 1 time, by ldezem, CC0 1.0
+  https://freesound.org/s/386119/
+
+Anvil - Lokomo A 100 kg - Forging hot steel 1 time, by ldezem, CC0 1.0
+  https://freesound.org/s/386116/
+
+sizzle4-water-into-hot-pan.wav, by davidh4976, CC0 1.0
+  https://freesound.org/s/405753/
+
+Intense Sizzling 4, by Yoyodaman234, CC0 1.0
+  https://freesound.org/s/334672/
+
+Red Library: Air, Industry, by USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith, CC0 1.0
+  https://archive.org/details/Red_Library_Air_Industry
+  R28-07-Big Blasts of Air.flac
+
+Water Echo.wav, by eeriedescence, CC0 1.0
+  https://freesound.org/s/419741/
+
+windingOldAlarmClock.wav, by tenkism, CC0 1.0
+  https://freesound.org/s/414260/

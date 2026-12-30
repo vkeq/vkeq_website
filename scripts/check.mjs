@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { CatmullRomCurve3, Color, Group, Matrix4, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three';
-import { AIR, ECHO, EVENTS, NOW_AND_THEN, PACKS, PLACES, heard, pick, sfx, takesOf } from '../src/audio.js';
+import { AIR, ECHO, EVENTS, NOW_AND_THEN, PACKS, PLACES, SECRET, heard, pick, sfx, takesOf } from '../src/audio.js';
 import { LEGAL, PAGES } from '../src/legal.js';
 import { createStore } from '../src/store.js';
 import { SIDE, createCloth } from '../src/cloth.js';
@@ -317,7 +317,7 @@ assert.deepEqual([ends('Jan 2024 – Oct 2026'), ends('Jan 2025 - Oct 2025'), en
 for (const [name, rows] of Object.entries(STAMPS)) assert.ok(rows.length === 8 && rows.every((row) => /^[.#]{8}$/.test(row)), `the stamp ${name} is not 8x8`);
 
 // the sounds: every take that is asked for is in one pack, with a real MP3, and none is there for nothing
-const packs = PACKS.map((name) => new Uint8Array(readFileSync(`public/sounds/${name}.bin`)));
+const packs = [...PACKS, ...SECRET].map((name) => new Uint8Array(readFileSync(`public/sounds/${name}.bin`)));
 const takes = packs.flatMap(takesOf);
 const index = (pack) => 4 + new DataView(pack.buffer).getUint32(0, true);
 for (const pack of packs) assert.equal(takesOf(pack).reduce((sum, t) => sum + t.mp3.byteLength, index(pack)), pack.length, 'a pack ends with its last take');
@@ -328,9 +328,10 @@ const loops = [...Object.keys(PLACES), ...new Set(Object.values(AIR).map(([name]
 assert.deepEqual(takes.filter((t) => t.loop).map((t) => t.name).sort(), loops.sort(), 'only what sounds all the time turns around');
 assert.ok(takes.every((t) => !t.loop || t.loop >= 12), 'a short loop is heard turning');
 for (const name in EVENTS) if (name.startsWith('step-')) assert.ok(takes.filter((t) => t.name === name).length >= 6, name);
-for (const room of PACKS.slice(1)) assert.ok(EVENTS['room-' + room] && AIR[room] && ECHO[room], room);
+for (const room in AIR) assert.ok(EVENTS['room-' + room] && ECHO[room] && [...PACKS, ...SECRET].includes(room), room);
 const kb = packs.map((pack) => pack.length / 1024);
-assert.ok(kb[0] <= 350 && Math.max(...kb) <= 400 && kb.reduce((a, b) => a + b) <= 2048, `light enough for a phone: ${kb.map(Math.round)}`);
+const common = kb.slice(0, PACKS.length).reduce((a, b) => a + b); // what everybody downloads, also who finds no secret room
+assert.ok(kb[0] <= 350 && Math.max(...kb) <= 400 && common <= 2048, `light enough for a phone: ${kb.map(Math.round)}`);
 // never the same take twice in a row, and all of them have their turn
 for (const n of [2, 3, 7]) {
   const picked = [0];

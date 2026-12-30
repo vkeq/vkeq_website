@@ -1,7 +1,7 @@
 // The sounds of the game: real recordings for all that happens, and quiet music that is played here, note by note.
 // - EVENTS: what each event is made of. A new sound is one more line in it
 // - PLACES, AIR, NOW_AND_THEN: what sounds all the time, by place and by room. ECHO: how each room answers
-// - the recordings come in packs, one for the hero and the interface and one for each room (scripts/sounds.mjs makes them)
+// - the recordings come in packs: one for the hero and the interface, one for each room, one for the quests (scripts/sounds.mjs makes them)
 // Nothing is loaded before the first touch. What has not arrived yet is not heard: a late sound is worse than none.
 
 import { store } from './store.js';
@@ -68,34 +68,34 @@ export const EVENTS = {
   split: [['split', -21]],
   join: [['join', -26]],
 
-  // the quests. shortcut: made of recordings that were already here, until theirs are chosen
-  seal: [['chime', -20, { speed: 1.5, echo: 1.2 }], ['coin', -25]],
-  'seal-near': [['chime', -33, { speed: 2, echo: 1.5 }]],
-  trophy: [['chimes', -20, { echo: 1.2 }], ['bell', -24, { wait: 0.2, speed: 1.5, echo: 1.5 }]],
-  unveil: [['regrow', -22]],
-  statue: [['lid', -19], ['thud', -20, { wait: 0.35 }]],
-  screen: [['wake', -19]],
-  sink: [['fall', -18], ['rubble', -23, { wait: 0.6 }]],
-  'round-door': [['fall', -17], ['thud', -17, { wait: 1.1 }]],
-  anvil: [['clank', -14, { speed: 0.8, echo: 1.2 }]],
-  quench: [['steam', -18]],
-  bellows: [['steam', -26, { speed: 0.6 }]],
-  telescope: [['lock', -22], ['lid', -25, { wait: 0.15 }]],
-  caw: [['squeak', -20, { speed: 0.45, echo: 1.2 }]],
-  wings: [['flap', -22, { speed: 0.8 }]],
-  'gold-hop': [['plop', -24, { speed: 1.3 }], ['coin', -28]],
-  'gold-burst': [['split', -18], ['pour', -16]],
-  shadow: [['chime', -24, { speed: 0.5, echo: 1.6 }]],
-  whirl: [['swing', -15, { speed: 0.85 }], ['swing', -17, { wait: 0.13 }], ['ring', -28, { wait: 0.1 }]],
+  // the quests
+  seal: [['charm', -19, { echo: 1.2 }], ['coin', -30, { speed: 1.5 }]],
+  'seal-near': [['far', -31, { echo: 1.6 }]],
+  trophy: [['honour', -19, { echo: 1.2 }]],
+  unveil: [['velvet', -20]],
+  statue: [['turned', -17]],
+  screen: [['tube', -20]],
+  sink: [['sunk', -16], ['rubble', -25, { wait: 1.9, pan: -0.3 }]],
+  'round-door': [['wheel', -15], ['rubble', -25, { wait: 2.6, pan: 0.3 }]],
+  anvil: [['anvil', -15, { echo: 1.1 }]],
+  quench: [['quench', -17]],
+  bellows: [['bellows', -23]],
+  telescope: [['brass', -23]],
+  caw: [['caw', -21, { echo: 1.2 }]],
+  wings: [['beats', -22]],
+  'gold-hop': [['blob', -25]],
+  'gold-burst': [['burst', -16.5]],
+  shadow: [['breath', -23, { echo: 1.5 }]],
+  whirl: [['turn', -14], ['ring', -30, { wait: 0.12, echo: 1.2 }]],
 
-  // how the hero moves, and what he brushes against. shortcut: as above
-  roll: [['swing', -25, { speed: 0.7 }], ['step-rug', -20, { wait: 0.24 }]],
-  skid: [['step-stone', -20, { speed: 0.8 }]],
-  cloth: [['flap', -28, { speed: 0.6 }]],
-  chain: [['bits-clay', -31, { speed: 1.7 }]],
-  wobble: [['bits-clay', -30]],
-  scrape: [['creak', -26]],
-  scatter: [['handful', -24]],
+  // how the hero moves, and what he brushes against
+  roll: [['roll', -19.5]],
+  skid: [['skid', -23]],
+  cloth: [['cloth', -29]],
+  chain: [['chain', -31]],
+  wobble: [['wobble', -28]],
+  scrape: [['scrape', -26]],
+  scatter: [['scatter', -25]],
 
   // the hero comes into a room
   'room-entrance': [['bell', -22, { echo: 1.5 }]],
@@ -103,9 +103,9 @@ export const EVENTS = {
   'room-treasury': [['chimes', -24, { echo: 1.2 }], ['handful', -28, { wait: 0.25 }]],
   'room-social': [['glass', -25], ['glass', -26, { wait: 0.14, speed: 1.5 }], ['glass', -27, { wait: 0.3, speed: 1.335 }], ['bowl', -29]],
   'room-shrine': [['chime', -25, { echo: 1.5 }], ['chime', -27, { wait: 0.4, echo: 1.5 }], ['leaves', -28, { wait: 0.1 }]],
-  'room-trophies': [['bell', -23, { speed: 0.75, echo: 1.5 }]],
-  'room-forge': [['light', -20], ['clank', -30, { wait: 0.3, speed: 0.6, echo: 1.5 }]],
-  'room-observatory': [['chime', -24, { speed: 0.5, echo: 1.6 }], ['drip', -28, { wait: 0.5, echo: 1.6 }]],
+  'room-trophies': [['bronze', -25, { echo: 1.4 }]],
+  'room-forge': [['bellows', -24], ['anvil', -31, { wait: 0.6, echo: 1.6 }], ['anvil', -33, { wait: 1.25, echo: 1.6 }]],
+  'room-observatory': [['vault', -25, { echo: 1.3 }], ['deep', -30, { wait: 1.6, echo: 1.6 }]],
 };
 // What sounds all the time in one place: [how loud next to it, how many tiles away it is still heard, room, place]. The torches are everywhere.
 export const PLACES = {
@@ -115,11 +115,12 @@ export const PLACES = {
   hum: [-24, 9, 'social', { x: 33.5, z: 14.9 }],
   whirl: [-28, 8, 'social', { x: 33.5, z: 14.9 }],
   brook: [-26, 7, 'shrine', { x: 33, z: 10 }],
+  furnace: [-25, 14, 'forge', { x: 5.5, z: 2.8 }],
 };
 // The air of each room, all around the hero: [loop, how loud].
-export const AIR = { entrance: ['air', -39], bio: ['air', -46], treasury: ['air', -42], social: ['air', -44], shrine: ['night', -34], trophies: ['air', -43], forge: ['air', -40], observatory: ['air', -38] };
+export const AIR = { entrance: ['air', -39], bio: ['air', -46], treasury: ['air', -42], social: ['air', -44], shrine: ['night', -34], trophies: ['air', -46], forge: ['air', -44], observatory: ['shaft', -35] };
 // Something near the hero, now and then: [takes, how loud, after so many seconds at least, and at most].
-export const NOW_AND_THEN = { entrance: ['drip', -28, 2, 7], treasury: ['settle', -32, 5, 12], shrine: ['leaves', -32, 5, 12], observatory: ['drip', -28, 3, 9] };
+export const NOW_AND_THEN = { entrance: ['drip', -28, 2, 7], treasury: ['settle', -32, 5, 12], shrine: ['leaves', -32, 5, 12], forge: ['cooling', -34, 4, 11], observatory: ['deep', -29, 3, 9] };
 // How each room answers: [seconds until it is silent, highest frequency, how much]. The hall is the small stone room that was chosen by ear.
 export const ECHO = { entrance: [0.75, 7000, 0.34], bio: [0.45, 4500, 0.28], treasury: [0.95, 9000, 0.34], social: [1.3, 8000, 0.36], shrine: [0.3, 5000, 0.18], trophies: [1.1, 7500, 0.34], forge: [0.6, 6000, 0.3], observatory: [1.8, 8000, 0.4] };
 const CRYSTALS = [0.667, 0.749, 0.891, 1, 1.122, 1.335]; // G, A, C, D, E, G: one note for each altar
@@ -208,8 +209,10 @@ export function toggleSfx() {
 }
 
 // ---------------- the recordings ----------------
-export const PACKS = ['hero', 'entrance', 'bio', 'treasury', 'social', 'shrine'];
+export const PACKS = ['hero', 'entrance', 'bio', 'treasury', 'social', 'trophies', 'quests'];
+export const SECRET = ['shrine', 'forge', 'observatory']; // rooms that many never find: their packs wait for who does
 const missing = new Set(PACKS);
+const secret = new Set(SECRET);
 const shelf = {}; // name: { takes: [{ sound, start, db, loop }], last, until }
 let loading = false;
 
@@ -246,6 +249,12 @@ async function load() {
   loading = false;
 }
 
+/** Somebody will be in this room soon: the way into a secret one is open. */
+export function expect(room) {
+  if (secret.delete(room)) missing.add(room);
+  if (ctx) load();
+}
+
 // ---------------- the player ----------------
 const ear = { x: 0, z: 0, yaw: 0 }; // where the hero is and how the camera is turned
 
@@ -259,14 +268,14 @@ export function heard(at, { x, z, yaw } = ear) {
 /** One of n takes, never the same twice in a row. */
 export const pick = (n, last, random = Math.random) => (n < 2 ? 0 : (last + 1 + Math.floor(random() * (n - 1))) % n);
 
-function play(name, level, at, { wait = 0, speed = 1, echo = 0.8, pan = 0 } = {}) {
+function play(name, level, at, { wait = 0, speed = 1, echo = 0.8, pan = 0, take } = {}) {
   const found = shelf[name];
   if (!found || !prefs.sfx || ctx.state !== 'running') return;
   const now = ctx.currentTime;
   const place = heard(at);
   found.until = found.until.filter((end) => end > now);
   if (found.until.length >= TOGETHER || place.far > HEARD) return;
-  found.last = pick(found.takes.length, found.last);
+  found.last = take ?? pick(found.takes.length, found.last);
   const { sound, start, db } = found.takes[found.last];
   const source = ctx.createBufferSource();
   source.buffer = sound;
@@ -282,9 +291,9 @@ function play(name, level, at, { wait = 0, speed = 1, echo = 0.8, pan = 0 } = {}
   found.until.push(now + wait + sound.duration / speed);
 }
 
-/** Plays an event. `at`: where, { x, z }. tune: how much higher all of it. */
-const run = (name, at, { tune = 1, pan = 0 } = {}) =>
-  ctx && EVENTS[name]?.forEach(([takes, level, more = {}]) => play(takes, level, at, { ...more, speed: (more.speed ?? 1) * tune, pan: (more.pan ?? 0) + pan }));
+/** Plays an event. `at`: where, { x, z }. tune: how much higher all of it. take: this one, not any of them. */
+const run = (name, at, { tune = 1, pan = 0, take } = {}) =>
+  ctx && EVENTS[name]?.forEach(([takes, level, more = {}]) => play(takes, level, at, { ...more, speed: (more.speed ?? 1) * tune, pan: (more.pan ?? 0) + pan, take }));
 
 let foot = 1;
 /** Every sound takes the place where it happens as its last argument, { x, z }. Without it, it is where the hero is. */
@@ -297,7 +306,7 @@ export const sfx = {
   },
   smash: (kind, at) => run('smash-' + kind, at),
   crystal: (i = 0, at) => run('crystal', at, { tune: CRYSTALS[i % CRYSTALS.length] }),
-  anvil: (i, at) => run('anvil', at, { tune: i ? 1.12 ** (i - 1) : 0.6 }), // the three good blows go up, 0 is a dull one
+  anvil: (i, at) => run('anvil', at, { tune: i ? 1.12 ** (i - 1) : 0.6, take: Math.max(0, i - 1) }), // three good blows, each one brighter; 0 is a dull one
   // higher and higher when they come one after the other
   coin: (i = 0, at) => run('coin', at, { tune: 1.07 ** Math.min(i, 12) }),
   pile: (i = 0, at) => run('pile', at, { tune: 1.05 ** Math.min(i, 12) }),
@@ -348,7 +357,7 @@ function enter(room) {
     send.disconnect(); // an echo that has faded away costs as much as one that is heard
     send.connect(gates[here]);
   }, 3000);
-  load();
+  expect(room);
 }
 
 const loops = {};

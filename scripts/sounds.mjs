@@ -30,22 +30,48 @@ const SOURCES = {
   sack: ['Sack of Gold', 'Amarikah', CC0, 'https://opengameart.org/content/sack-of-gold'],
   weeds: ['Various Sound Effects', 'Spring Spring', CC0, 'https://opengameart.org/content/various-sound-effects-0'],
   rustles: ['20 Rustles of dry leaves', 'qubodup', CC0, 'https://opengameart.org/content/20-rustles-dry-leaves'],
-  'usc-fire': ['Red Library: Fire', 'USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith', CC0, 'https://archive.org/details/Red_Library_Fire'],
-  'usc-rocks': ['SSE Library: Rocks', 'USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith', CC0, 'https://archive.org/details/SSE_Library_ROCKS'],
-  'usc-water': ['SSE Library: Water', 'USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith', CC0, 'https://archive.org/details/SSE_Library_WATER'],
-  'usc-wind': ['SSE Library: Wind', 'USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith', CC0, 'https://archive.org/details/SSE_Library_WIND'],
-  'usc-wind-gold': ['Gold Tape 55-56: Wind', 'USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith', CC0, 'https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind'],
-  'usc-water-gold': ['Gold Tape 53-54: Water', 'USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith', CC0, 'https://archive.org/details/GOLD_TAPE_53_54_Water'],
+  boulder: ['Moving Boulder', 'themightyglider', CC0, 'https://opengameart.org/content/moving-boulder'],
+  mud: ['25 CC0 mud sfx', 'rubberduck', CC0, 'https://opengameart.org/content/25-cc0-mud-sfx'],
+  pings: ['31 pings and metal filing sounds', 'bart', CC0, 'https://opengameart.org/content/31-pings-and-metal-filing-sounds'],
 };
+// the tapes of a school of cinema, all CC0: folder | title | page on archive.org
+const TAPES = `
+usc-fire | Red Library: Fire | Red_Library_Fire
+usc-rocks | SSE Library: Rocks | SSE_Library_ROCKS
+usc-water | SSE Library: Water | SSE_Library_WATER
+usc-wind | SSE Library: Wind | SSE_Library_WIND
+usc-wind-gold | Gold Tape 55-56: Wind | GOLD_TAPE_55_56_Weather-Wind
+usc-water-gold | Gold Tape 53-54: Water | GOLD_TAPE_53_54_Water
+usc-props-1 | Red Library: Foley Props 1 | Red_Library_Foley_Props_1
+usc-props-3 | Red Library: Foley Props 3 | Red_Library_Foley_Props_3
+usc-props-4 | Red Library: Foley Props 4 | Red_Library_Foley_Props_4
+usc-steps | Red Library: Footsteps 2 | Red_Library_Footsteps_2
+usc-air | Red Library: Air, Industry | Red_Library_Air_Industry
+usc-swords | Red Library: Weapons, Swords | Red_Library_Weapons_Swords
+usc-carts | Red Library: Carts | Red_Library_Carts
+usc-fight | SSE Library: Fight | SSE_Library_FIGHT
+usc-bells | SSE Library: Bells | SSE_Library_BELLS
+usc-electric | Gold Tape 32: Electricity | GOLD_TAPE_32_Electricity
+usc-flash | Gold Tape 39: Miscellaneous | GOLD_TAPE_39_Miscellaneous`;
+for (const line of TAPES.trim().split('\n')) {
+  const [folder, title, page] = line.split(' | ');
+  SOURCES[folder] = [title, 'USC Cinema / Sunset Editorial Collection, tapes digitized by Craig Smith', CC0, `https://archive.org/details/${page}`];
+}
 // the single recordings of freesound.org: number | title | author | licence, when it is not CC0
 const FREESOUND = `
 1434 | 01SWORD06 | lostchocolatelab
+65620 | Inhale_10115a.wav | otherthings
+76887 | Medium bowl.wav | airtaxi
 83241 | dungeondoorknock.wav | mlestn1
+127167 | tibetan  ball.wav | Daphne_in_Wonderland
 171070 | space pc1f122 clickhum | relwin
 187143 | coins from oak table into wooden box.wav | jankisjes
+188050 | Scrape 2. | AntumDeluge
 194683 | BreakingVase03.wav | kingsrow
 194684 | BreakingVase02.wav | kingsrow
 194685 | BreakingVase01.wav | kingsrow
+211447 | Drop Coins 1 | FlatHill
+211454 | Drop Coins 2 | FlatHill
 217767 | ratty squeaks.wav | Reitanna
 232935 | Computer Hum.mp3 | bmusic92
 249806 | Dripping Water.wav | spookymodem
@@ -56,15 +82,23 @@ const FREESOUND = `
 256222 | Wine Glass Sustained Note Bb3 | spectral9
 273883 | Windchime G3.wav | beskhu
 273886 | Windchime C3 b.wav | beskhu
+334672 | Intense Sizzling 4 | Yoyodaman234
+338219 | Camera shutter analogue film SLR 1/4 02 | cabled_mess
 369075 | VSH-02-fist-slam-concrete wall-long.wav | newagesoup
 380885 | Water Dropping | morganpurkis
+386116 | Anvil - Lokomo A 100 kg - Forging hot steel 1 time | ldezem
+386119 | Anvil - Lokomo A 100 kg - Forging very hot steel 1 time | ldezem
+386122 | Anvil - Lokomo A 100 kg - Forging extremely hot steel 1 time | ldezem
 388518 | SlippersOnWoodenFloor.wav | singingmonk02
 389523 | Singing Bowl_23042017 02 [RAW] | cabled_mess
+389609 | Crows-Clean_mixdown.wav | 16coreyn
 394657 | mourezebellsHPF1.wav | AGC66
 394877 | Single Clean Light Sword Whoosh | deleted_user_6479820
 395264 | Sword Movement Single 3 | deleted_user_6479820
 395265 | Sword Movement Single 2 | deleted_user_6479820
 395266 | Sword Movement Single 1 | deleted_user_6479820
+395883 | flame in furnace.wav | jokallset
+396423 | Glass Bell.WAV | Joedozer
 398496 | wind chimes - single 04.wav | Anthousai
 398897 | paper - crumple 02.wav | Anthousai
 400866 | metallic thumps.wav | eardeer
@@ -75,10 +109,16 @@ const FREESOUND = `
 405632 | footsteps - ice 03.wav | Anthousai
 405633 | footsteps - ice 02.wav | Anthousai
 405634 | footsteps - ice 01.wav | Anthousai
+405753 | sizzle4-water-into-hot-pan.wav | davidh4976
 410404 | Fire.000924_0418.wav | AlexanderChe
+414260 | windingOldAlarmClock.wav | tenkism
 415137 | singing bowl - single strike 4 | s-light
 415438 | Harp Up Run 1.wav | luckylittleraven
+417724 | 180207_1752 plate and bowl 2 (faster).wav | toiletrolltube
+419741 | Water Echo.wav | eeriedescence
 420220 | 37 - 11 Water drops - Short.WAV | 14FPanska_Nemec_Petr
+422670 | Coin Drop 2.wav | Lynx_5969
+422671 | Coin Drop 1.wav | Lynx_5969
 422756 | Footsteps_Stone_2.wav | KieranKeegan
 423332 | Clad Quarter 3 | greenvwbeetle
 423333 | Clad Quarter 2 | greenvwbeetle
@@ -110,6 +150,27 @@ const TORCH = 'usc-fire/R27-33-Torch Pulled Back and Forth.wav';
 const STONES = 'usc-rocks/ROCKCrsh_Heavy stone falling onto stone_CS_USC.wav';
 const GLASS = 'freesound/256222.wav';
 const WATER = 'usc-water/WATRFlow_large water flowing movement_CS_USC.wav';
+const CLOTH = 'usc-props-3/R26-10-Shaking Heavy Cloth.flac';
+const TARP = 'usc-props-3/R24-18-Tent or Tarp Whoosh.flac';
+const DRAG = 'usc-props-3/R26-07-Large Wooden Object Dragged on Wood Floor.flac';
+const SOLES = 'usc-steps/R10-38-Shoes Scraping on Hard Surface.flac';
+const FIGHT = 'usc-fight/FGHTBf_Fight and body falls on stone_CS_USC.flac';
+const LINKS = 'usc-props-4/R26-19-Foley Chains.flac';
+const PLATE = 'freesound/417724.wav';
+const PING = (n) => `pings/pings and scrapes - Marker #${n}.wav`;
+const DROPS = 'usc-water-gold/G53-16-Water Drip.wav';
+const TINKLE = 'freesound/396423.wav';
+const BELL = 'usc-bells/BELLHand_Glass bell; medium size_CS_USC.flac';
+const WINGS = 'usc-bells/BIRDMisc-WINGS_Bird wings flapping quickly; medium size_CS_USC.flac';
+const BOWL = 'freesound/127167.wav';
+const CROW = 'freesound/389609.wav';
+const SLAB = 'freesound/188050.flac';
+const ORE = 'usc-carts/R29-17-Huge Industrial Metal Ore Cart.flac';
+const GRIT = 'usc-props-1/R10-52-Large Object Dragged on Ground.flac';
+const BLADE = 'usc-swords/R26-31-Large Sword Whooshes.wav';
+const KATANA = 'usc-swords/R26-29-Sword Whooshes.wav';
+const BLAST = 'usc-air/R28-07-Big Blasts of Air.flac';
+const LEATHER = 'usc-props-4/R26-20-Foley Saddle Leather and Chains.flac';
 const chinks = (carpet, few) => [[`kenney-impact/footstep_carpet_00${carpet}.ogg`, 0, null, { db: -2 }], [`coins/Coins_Few_${few}.wav`, 0, 0.3, { at: 0.03, speed: 0.8 }]];
 const PACKS = {
   // what the hero and the interface need everywhere
@@ -131,16 +192,24 @@ const PACKS = {
     // two wooden blocks, both tuned to the A of the music
     block: [{}, ['hundred/wooden_01.ogg', 0, null, { speed: 1.149 }], ['wood-metal/wood_hit_07.ogg', 0, null, { speed: 0.786 }]],
     key: [{ lo: 90, on: -20 }, [KEYS, 0.51, 0.7], [KEYS, 1.52, 1.71], [KEYS, 2.62, 2.81], [KEYS, 5.23, 5.42], [KEYS, 7.9, 8.09], [KEYS, 11.19, 11.38]],
+    // he rolls and brakes, and what he brushes against: cloth, a chain, a jar on its foot, a stool, coins
+    roll: [{ lo: 70, shelf: [900, 5], rise: 0.05, hold: [0.3, 0.55] }, [FIGHT, 8.1, 8.7], [FIGHT, 4.22, 4.8], [FIGHT, 23.7, 24.3]],
+    skid: [{ lo: 200, hold: [0.2, 0.42] }, [SOLES, 3.62, 3.95], [SOLES, 6.65, 7.1], [SOLES, 9.05, 9.5]],
+    cloth: [{ lo: 90, rise: 0.08, hold: [0.3, 0.6], kbps: 48 }, [CLOTH, 2.04, 2.64], [CLOTH, 15.89, 16.4], [CLOTH, 16.57, 17.2], [CLOTH, 21.2, 21.8]],
+    chain: [{ lo: 500, speed: 0.72, hold: [0.2, 0.5] }, [LINKS, 5.88, 6.26], [LINKS, 8.29, 8.72], [LINKS, 23.94, 24.4], [LINKS, 12.88, 13.3]],
+    wobble: [{ lo: 120, speed: 0.5, hold: [0.05, 0.75], kbps: 48 }, ...[0.12, 1.1, 2.1, 3.2].map((from) => [PLATE, from, from + 0.4])],
+    scrape: [{ lo: 70, hold: [0.3, 0.55] }, [DRAG, 87.05, 87.7], [DRAG, 89.75, 90.4], [DRAG, 75.95, 76.6], [DRAG, 98.42, 99.05]],
+    scatter: [{ lo: 700, hi: 12000, speed: 0.72, hold: [0.4, 0.9], kbps: 64 }, ['freesound/422670.wav', 0, 0.8], ['freesound/422671.wav', 0, 0.8], ['freesound/211447.wav', 1.4, 2.1], ['freesound/211454.wav', 1.34, 2.1]],
   },
   // the hall, the torches of every room and the creatures
   entrance: {
     torch: [{ loop: 12.5, kbps: 64 }, [['usc-fire/R28-02-Large Fire Burning.wav', 0.4, 11.4], ['freesound/410404.wav', 0.6, 16.4, { lo: 500, db: -8 }]]],
-    air: [{ loop: 15, kbps: 40 }, ['usc-wind/WIND_Steady wind_CS_USC.wav', 0.3, 16.3]],
+    air: [{ loop: 15, kbps: 40 }, [['usc-wind/WIND_Steady wind_CS_USC.wav', 0.3, 16.3], ['usc-water-gold/G54-31-Water Lapping.wav', 20, 37, { lo: 120, hi: 900, db: -6 }]]], // and far away the water of the lake
     drip: [{ lo: 200, hold: [0.5, 1.1] }, ['freesound/249806.wav', 0.2, 1.5], ['freesound/249806.wav', 2.1, 3.3], ['freesound/380885.flac'], ['freesound/420220.wav', 0, 0.5]],
     squeak: [{ lo: 300 }, [RAT, 0.18, 0.68], [RAT, 2.7, 3.2], [RAT, 5.51, 6.01], [RAT, 9.21, 9.71], [RAT, 15.94, 16.32]],
-    flap: [{ lo: 150 }, ...[1, 2, 3].map((n) => [0, 1, 2, 3, 4].map((i) => [`kenney-rpg/cloth${n}.ogg`, 0, null, { speed: 1.7, hold: [0.03, 0.12], at: i * 0.078, db: -i * 1.5 }]))],
+    flap: [{ lo: 150, hold: [0.25, 0.45] }, [WINGS, 3.42, 3.88], [WINGS, 5.98, 6.45], [WINGS, 8.44, 8.9], [WINGS, 18.47, 18.95]],
     plop: [{ lo: 50 }, ['rpg-pack/slime4.wav'], ['rpg-pack/slime1.wav'], ['slime/slime_16.ogg'], ['slime/slime_04.ogg']],
-    split: [{ lo: 50 }, ['tiny/apple-cut-01.wav'], ['slime/slime_08.ogg'], ['slime/slime_10.ogg']],
+    split: [{ lo: 60, hold: [0.35, 0.6] }, ['mud/mud_04.ogg'], ['mud/mud_09.ogg'], ['mud/mud_20.ogg']],
     join: [{ lo: 50 }, ['slime/slime_15.ogg'], ['rpg-pack/slime8.wav']],
     cask: [{ hold: [0.35, 0.65] }, ['freesound/83241.wav', 0.25, 1.2], ['freesound/83241.wav', 1.3]],
     slosh: [{ rise: 0.15, hold: [0.7, 1.2] }, ['usc-water-gold/G54-05-Varied Slosh.wav', 13.2, 14.6], ['usc-water-gold/G54-05-Varied Slosh.wav', 27, 28.4]],
@@ -202,6 +271,47 @@ const PACKS = {
     sheathe: [{ lo: 60, kbps: 64 }, ['freesound/462579.flac', 3.8, 4.75]],
     mow: [{ lo: 150, hold: [0.15, 0.5], kbps: 64 }, ['weeds/rustling_of_the_weeds.wav'], ['rustles/rustle17.flac'], ['rustles/rustle18.flac'], ['rustles/rustle16.flac']],
     regrow: [{ lo: 200, speed: 0.8, rise: 0.25, on: -40, hold: [0.6, 1.4], kbps: 48 }, ['rustles/rustle19.flac'], ['rustles/rustle20.flac']],
+  },
+  // what the quests need, in whatever room
+  quests: {
+    // a tiny glass bell, and a larger one that holds its breath behind it: both on the D of the music, then on the A
+    charm: [{ kbps: 64 }, [[TINKLE, 1.1, 1.55, { speed: 1.029, lo: 1500 }], [BELL, 8.7, 12.5, { speed: 1.463, rise: 0.3, hold: [0.8, 2] }]], [[TINKLE, 1.1, 1.55, { speed: 0.771, lo: 1200 }], [BELL, 8.7, 12.5, { speed: 1.096, rise: 0.3, hold: [0.8, 2] }]]],
+    far: [{ lo: 1000, kbps: 48 }, ...[1.029, 0.771, 1.155].map((speed) => [TINKLE, 1.1, 1.55, { speed }])],
+    // a bronze bowl struck three times, softly: D, A, D
+    honour: [{ hold: [1.8, 3.4], kbps: 64 }, [[BOWL, 0.05, 2.5, { speed: 0.434 }], [BOWL, 0.05, 3, { speed: 0.651, at: 0.15, db: -1 }], [BOWL, 0.05, 4, { speed: 0.869, at: 0.32, db: -3 }]]],
+    // stone on stone: a quarter of a turn on a base, down into the floor, a wheel that rolls in its groove and stops
+    turned: [{ lo: 50, kbps: 64 }, [[SLAB, 0.12, 1.2, { speed: 0.8, rise: 0.12, hold: [0.85, 1.1] }], ['boulder/move_boulder.ogg', 0, null, { rise: 0.1, at: 0.15, db: -3 }], ['boulder/boulder_drop.ogg', 0, null, { hi: 5000, at: 0.93, db: 2 }]], [[SLAB, 0.12, 1.2, { speed: 0.72, rise: 0.12, hold: [0.9, 1.15] }], ['boulder/move_boulder.ogg', 0, null, { speed: 0.9, rise: 0.1, at: 0.15, db: -3 }], ['boulder/boulder_drop.ogg', 0, null, { hi: 5000, speed: 0.9, at: 0.96, db: 2 }]]],
+    sunk: [{ lo: 40, kbps: 64 }, [[SLAB, 0.1, 1.22, { speed: 0.56, rise: 0.2, hold: [1.65, 2] }], [ORE, 10, 13, { speed: 0.7, rise: 0.2, hold: [1.7, 2.05] }], [GRIT, 6, 8, { speed: 0.8, rise: 0.3, hold: [1.6, 2], db: -6 }], [STONES, 4.5, 5.5, { at: 1.8, db: 5 }]]],
+    wheel: [{ lo: 40, kbps: 64 }, [[ORE, 4, 8, { speed: 0.8, rise: 0.3, hold: [2.4, 2.65] }], [GRIT, 10, 13, { speed: 0.6, rise: 0.3, hold: [2.4, 2.6], db: -4 }], ['boulder/boulder_drop.ogg', 0, null, { hi: 5000, at: 0.02, db: -4 }], ['boulder/boulder_drop.ogg', 0, null, { hi: 5000, speed: 0.8, at: 2.52, db: 2 }], [STONES, 2.6, 3.5, { at: 2.53 }], ...[0.2, 0.85, 1.4, 1.95].map((at) => ['boulder/move_boulder.ogg', 0, null, { rise: 0.2, hold: [0.45, 0.65], at, db: -2 }])]],
+    caw: [{ lo: 300, kbps: 64 }, [CROW, 1.89, 2.38], [CROW, 4.03, 4.53], [CROW, 3.24, 3.78]],
+    beats: [{ lo: 60, speed: 0.6 }, [WINGS, 13.47, 13.96], [WINGS, 16.54, 17], [WINGS, 17.1, 17.6]],
+    blob: [{ lo: 60, kbps: 64 }, [['mud/mud_18.ogg'], ['coins/Coins_Few_04.wav', 0, 0.3, { lo: 800, at: 0.06, db: -4 }]], [['mud/mud_08.ogg'], ['coins/Coins_Few_19.wav', 0, 0.3, { lo: 800, at: 0.06, db: -4 }]], [['mud/mud_11.ogg'], ['coins/Coins_Few_27.wav', 0, 0.3, { lo: 800, at: 0.06, db: -4 }]]],
+    burst: [{ lo: 60, hold: [1.2, 2.5], kbps: 72 }, [['mud/mud_02.ogg'], ['freesound/422671.wav', 0, null, { speed: 0.72, lo: 500, at: 0.12, db: 1 }], ['freesound/422670.wav', 0, null, { speed: 0.66, lo: 500, at: 0.35, db: -1 }], ['usc-props-1/R15-81-Metal Clanking Coins.flac', 1.24, 1.95, { lo: 500, at: 0.25, db: -3 }]]],
+    breath: [{ lo: 50, hi: 5000, tail: -40 }, ['freesound/65620.wav', 0.25, 1.2, { speed: 0.55 }], ['freesound/65620.wav', 0.25, 1.2, { speed: 0.48 }]],
+    turn: [{ on: -36, hold: [0.45, 0.8], kbps: 80 }, ...[[5.8, 10.5], [9.8, 5.4], [17.7, 6.85]].map(([low, high]) => [[BLADE, low, low + 0.5, { speed: 0.55 }], [KATANA, high, high + 0.6, { speed: 0.7, lo: 600, at: 0.02, db: -4 }]])],
+  },
+  // the hall of trophies
+  trophies: {
+    velvet: [{ lo: 70, kbps: 64 }, [[TARP, 4.5, 5.42], [CLOTH, 29.65, 30.6, { at: 0.1, db: -4 }]], [[TARP, 12.85, 13.75], [CLOTH, 43.9, 44.8, { at: 0.1, db: -4 }]]],
+    // a relay, the tube that takes the current, and its hum
+    tube: [{ kbps: 64 }, [['freesound/338219.wav', 0, 0.3, { speed: 0.6 }], ['usc-flash/G39-17-Flashbulb.flac', 8.84, 9.7, { speed: 0.7, at: 0.14, db: 1 }], ['usc-electric/G32-17-Electrical Buzz.flac', 2, 5, { rise: 0.05, hold: [0.5, 1.7], at: 0.14, db: -3 }]]],
+    bronze: [{ hold: [2, 4] }, ['freesound/76887.wav', 1, 6.5]],
+  },
+  forge: {
+    furnace: [{ loop: 14, swells: [3, 0.35], kbps: 56 }, [['freesound/395883.wav', 0.5, 12.8], ['freesound/410404.wav', 0.6, 16.4, { lo: 700, db: -7 }]]],
+    // iron that cools and ticks
+    cooling: [{ lo: 500, hold: [0.2, 0.6], kbps: 48 }, [[PING(1)], [PING(4), 0, null, { at: 0.31, db: -5 }]], [[PING(2), 0, null, { speed: 1.12 }]], [[PING(3)], [PING(1), 0, null, { speed: 1.19, at: 0.14, db: -4 }], [PING(2), 0, null, { at: 0.52, db: -7 }]]],
+    // one blow on extremely hot steel, one on very hot steel, one on hot steel: the last one is the brightest
+    anvil: [{ tail: -55, hold: [0.8, 1.8], kbps: 72 }, ['freesound/386122.wav'], ['freesound/386119.wav'], ['freesound/386116.wav']],
+    quench: [{ kbps: 64 }, ...[['405753.wav', 0.84, 4, 'splash_05', 'bubble_01'], ['334672.wav', 0.1, 3, 'splash_08', 'bubble_03']].map(([hiss, from, to, splash, bubble]) => [[`freesound/${hiss}`, from, to, { hold: [0.4, 2.3] }], [`slime/${splash}.ogg`, 0, null, { db: -2 }], [`slime/${bubble}.ogg`, 0, null, { at: 0.3, db: -7 }]])],
+    bellows: [{ lo: 70, kbps: 48 }, ...[[0.35, 16.85], [6.9, 21.4], [20.6, 26.5]].map(([air, creak]) => [[BLAST, air, air + 1.5, { rise: 0.2, hold: [0.6, 1.2] }], [LEATHER, creak, creak + 0.8, { db: -8 }]])],
+  },
+  observatory: {
+    shaft: [{ loop: 20, kbps: 40 }, ['usc-wind/WIND_Whistling wind; good rumble_CS_USC.wav', 36.5, 56.5, { speed: 0.9, lo: 90, hi: 3000 }]],
+    deep: [{ speed: 0.8, hold: [0.6, 1.5] }, [DROPS, 8.62, 9.85, { lo: 700 }], [DROPS, 6.36, 7.4, { lo: 700 }], ['freesound/419741.wav', 0.5, 1.9, { lo: 200, hi: 3000 }], ['freesound/419741.wav', 5.48, 7, { lo: 200, hi: 3000 }]],
+    brass: [{ lo: 200, kbps: 64 }, [['freesound/414260.wav', 0.28, 1.1, { speed: 0.7 }], ['freesound/338219.wav', 0.34, null, { speed: 0.7, at: 1.1, db: 2 }]], [['freesound/414260.wav', 3, 3.5, { speed: 0.7 }], ['freesound/414260.wav', 3.8, 4.35, { speed: 0.7, at: 0.8 }], ['freesound/338219.wav', 0.34, null, { speed: 0.7, at: 1.6, db: 2 }]]],
+    // the breath of the shaft, and the glass bell so slow that it does not seem struck: D and A
+    vault: [{ kbps: 56 }, [[BELL, 8.7, 13, { speed: 0.731, rise: 0.6, hold: [1.8, 3.8] }], [BELL, 8.7, 14, { speed: 1.096, rise: 0.8, hold: [1.6, 3.4], at: 0.3, db: -4 }], ['usc-wind/WIND_Whistling wind; good rumble_CS_USC.wav', 27, 30.5, { rise: 1.1, hold: [1.8, 3.4], db: -2 }]]],
   },
 };
 
@@ -342,6 +452,7 @@ for (const [name, family] of Object.entries(PACKS)) {
 const used = {};
 JSON.stringify(PACKS, (_, v) => {
   const source = Object.keys(SOURCES).find((s) => typeof v === 'string' && (v.startsWith(s + '/') || v.startsWith(s + '.')));
+  if (typeof v === 'string' && !source) throw new Error('nobody is credited for ' + v);
   if (source) (used[source] ??= new Set()).add(v.slice(v.lastIndexOf('/') + 1));
   return v;
 });
