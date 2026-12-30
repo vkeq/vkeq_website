@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROOMS, CORRIDORS, FLOOR, W, H, layout } from './map.js';
+import { ROOMS, CORRIDORS, FLOOR, SECRETS, W, H, layout, secretOf } from './map.js';
 import { rng } from './textures.js';
 import { KitBatch, madeOf, palette } from './kit.js';
 import { LAYER, drops, solid } from './render.js';
@@ -9,26 +9,37 @@ import { GONE, onWall } from './cutaway.js';
 // The building: floors, walls, passages and torches made of KayKit pieces, on a rock in the night sky.
 
 // What stands along each wall, from the west or from the north. Two tiles each: . plain, w window, s shelf, c cracked,
-// b broken, a passage under an arch, x the hollow wall of the garden (rooms/shrine.js draws it).
-// Three tiles each: A wide passage, G the closed gate, _ plain.
+// b broken, a passage under an arch, x the way into a secret room (its own module draws it: rooms/shrine.js and the others).
+// Three tiles each: A wide passage, _ plain.
 const WALLS = {
-  entrance: { north: '..A.w', south: '..G..', west: 'w.a..', east: 'w.a..' },
-  treasury: { north: '.w._.w.', south: '...A...', west: '.w.w.', east: '.wxw.' },
+  entrance: { north: '..A.w', south: '..A..', west: 'w.a..', east: 'w.a..' },
+  treasury: { north: '.w._.w.', south: '...A...', west: '.wxw.', east: '.wxw.' },
   bio: { north: '.....', south: '.w.w.', west: '.w.w.', east: '..a..' },
   social: { north: '.....', south: '.w.w.', west: '..a..', east: '.w.w.' },
+  trophies: { north: '..A..', south: '.w_w.', west: '.w.w.', east: '..x..' },
   shrine: { north: 'b.cb', south: '.b.b', west: 'c.a.b', east: 'b.bc.' },
+  forge: { north: '....', south: '....', west: '.....', east: '..a..' },
+  observatory: { north: 'b.c.b', south: 'c.b.c', west: 'b.a.c', east: '.c.b.' },
 };
-const PIECE = { '.': 'wall', w: 'wall_archedwindow_gated', s: 'wall_shelves', c: 'wall_cracked', b: 'wall_broken', _: 'wall', G: 'wall_doorway' };
+const PIECE = { '.': 'wall', w: 'wall_archedwindow_gated', s: 'wall_shelves', c: 'wall_cracked', b: 'wall_broken', _: 'wall' };
 
 // Each room paints the same stones its own way (strips of the table in kit.js).
-const PAINT = { entrance: {}, treasury: { 5: 28, 0: 30, 1: 31 }, bio: { 4: 29 }, social: { 5: 32, 0: 33, 1: 34 }, shrine: { 0: 46, 1: 47 } };
+const PAINT = { entrance: {}, treasury: { 5: 28, 0: 30, 1: 31 }, bio: { 4: 29 }, social: { 5: 32, 0: 33, 1: 34 }, trophies: { 5: 60, 0: 61, 1: 62 }, shrine: { 0: 46, 1: 47 }, forge: { 5: 58, 0: 33, 1: 63 }, observatory: { 0: 27, 1: 26 } };
+const PAVING = { shrine: { 5: 47 }, forge: { 5: 58 }, observatory: { 5: 27 } }; // of the passages that lead there
 const MOSSY = { 46: ['#c4e29a', '#6fa07c', '#3a5a6c'], 47: ['#e4ecdc', '#a4b2bc', '#646c98', '#403f70'] }; // the garden's stones
 // Torches: wall, how far along it, and their colour if they do not burn orange.
 const TORCHES = {
   entrance: [['north', 17.75], ['north', 22.25], ['west', 17.5], ['west', 21.5], ['east', 17.5], ['east', 21.5], ['south', 17.5], ['south', 22.5]],
-  treasury: [['north', 16.9], ['north', 23.1], ['west', 6.5], ['east', 9.75], ['south', 15.5], ['south', 24.5]],
+  treasury: [['north', 16.9], ['north', 23.1], ['west', 10.5], ['east', 9.75], ['south', 15.5], ['south', 24.5]],
   bio: [['east', 16.5], ['east', 22.5], ['south', 6.5]],
   social: [['west', 16.5], ['west', 22.5], ['east', 19.5, '#86b4f0'], ['south', 33.5, '#86b4f0']],
+  trophies: [['north', 17.5], ['north', 22.5], ['west', 32.5], ['south', 18.5], ['south', 21.5], ['east', 30.5], ['east', 35.5]],
+};
+// Where a secret room is, nobody sees more than stones, as long as nobody knows about it.
+const COVER = {
+  shrine: [[30.6, 3.4, 1.1], [32.8, 9.6, 1.4], [34.2, 5.4, 0.9], [36.4, 8.2, 1.2], [35.6, 2.8, 1.5], [30.4, 10.4, 0.8]],
+  forge: [[9.4, 3.4, 1.2], [7.2, 9.6, 1.4], [5.8, 5.4, 1], [3.6, 8.2, 1.3], [4.4, 2.8, 1.1], [9.6, 10.4, 0.8]],
+  observatory: [[30.6, 29.6, 1.2], [33.2, 31.8, 1.5], [36.6, 30.2, 1.1], [31.4, 35, 1.4], [35, 34.6, 1], [37.4, 36.4, 1.3], [27.4, 31.4, 0.8]],
 };
 // The model called candle_triple has no flames: where its three wicks end, in its own units.
 export const WICKS = [[-0.01, 0.69, 0], [0.24, 0.87, -0.05], [0.2, 0.63, 0.14]];
@@ -79,12 +90,12 @@ export function buildWorld(scene, grid, kit, cut) {
   const glows = new Glows();
   const torches = [];
   // Puts the models of a batch in the scene as one mesh and lights their candles. With LAYER.mover it may move, and its shadow with it.
-  const put = (batch, layer = LAYER.solid, parent = scene) => {
+  const put = (batch, layer = LAYER.solid, parent = scene, lights = glows) => {
     for (const { piece, x, y, z, turn, scale, slot } of batch.items) {
       if (piece !== kit.pieces.candle_triple) continue;
       for (const wick of WICKS) {
         const [fx, up, fz] = hinge(x, z, turn, wick.map((v) => v * scale), 1);
-        glows.flame(fx, y + up + 0.03, fz, 0.12, slot);
+        lights.flame(fx, y + up + 0.03, fz, 0.12, slot);
       }
     }
     const m = new THREE.Mesh(batch.build(), stone);
@@ -92,10 +103,19 @@ export function buildWorld(scene, grid, kit, cut) {
     parent.add(m);
     return m;
   };
-  const garden = new THREE.Group(); // everything behind the hollow wall: nobody sees it until the wall falls
-  garden.visible = false;
-  scene.add(garden);
-  const closed = layout(false).cells;
+  // everything of a secret room: nobody sees it until somebody finds the way in
+  const hidden = Object.fromEntries(
+    SECRETS.map((id) => {
+      const g = new THREE.Group();
+      g.visible = false;
+      scene.add(g);
+      return [id, g];
+    }),
+  );
+  const home = (r) => hidden[secretOf(r)] ?? scene;
+  const lit = Object.fromEntries(SECRETS.map((id) => [id, 0])); // how much of the lights of a secret room is on: 0 until it is found
+  const lamps = [];
+  const closed = layout([]).cells;
   kit.pieces.arch_wide ??= arch(3, 1.5, 13);
   kit.pieces.arch ??= arch(2, 1.2);
   for (let i = 0; i < 4; i++) kit.pieces['rock' + i] ??= rock(random);
@@ -104,7 +124,7 @@ export function buildWorld(scene, grid, kit, cut) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const small = (b, x, z, strips, worn = 0.2) => b.add(random() >= worn ? 'floor_tile_small' : pick(['floor_tile_small_broken_A', 'floor_tile_small_broken_B', 'floor_tile_small_weeds_A', 'floor_tile_small_weeds_B']), x, -0.025, z, { turn: Math.floor(random() * 4) * QUARTER, strips });
   for (const r of ROOMS) {
-    if (r.floor === 'grass') continue;
+    if (r.floor === 'own') continue; // its own module draws it
     const b = new KitBatch(kit);
     const strips = PAINT[r.id];
     const wide = r.x1 - r.x0 + 1;
@@ -118,24 +138,24 @@ export function buildWorld(scene, grid, kit, cut) {
         else b.add('floor_tile_large', x + 0.5, -0.025, z + 0.5, { turn: Math.floor(random() * 4) * QUARTER, strips });
       x += middle ? 3 : 2;
     }
-    put(b, LAYER.flat);
+    put(b, LAYER.flat, home(r));
   }
-  for (const secret of [false, true]) {
+  for (const secret of [undefined, ...SECRETS]) {
     const b = new KitBatch(kit);
-    for (const c of CORRIDORS) for (let x = c.x0; x <= c.x1 && secret === !!c.secret; x++) for (let z = c.z0; z <= c.z1; z++) small(b, x, z, secret ? { 5: 47 } : undefined, secret ? 0.7 : 0.2);
-    put(b, LAYER.flat, secret ? garden : scene);
+    for (const c of CORRIDORS.filter((c) => c.to === secret)) for (let x = c.x0; x <= c.x1; x++) for (let z = c.z0; z <= c.z1; z++) small(b, x, z, PAVING[secret], secret === 'shrine' ? 0.7 : 0.2);
+    put(b, LAYER.flat, hidden[secret] ?? scene);
   }
 
   // ---------- walls
   const skies = [];
   for (const r of [...ROOMS, ...CORRIDORS.map((c, i) => ({ ...c, id: 'passage' + i }))]) {
     const b = new KitBatch(kit);
-    const strips = PAINT[r.secret ? 'shrine' : r.id];
+    const strips = PAINT[secretOf(r) ?? r.id];
     for (const side of cut.sides.filter((s) => s.room === r.id)) {
       const { slot, turn } = side;
       let from = side.from;
       for (const c of WALLS[r.id]?.[side.name] ?? '.') {
-        const long = 'AG_'.includes(c) ? 3 : 2;
+        const long = 'A_'.includes(c) ? 3 : 2;
         const [x, z] = onWall(side, from + long / 2, -0.25);
         if (c === 'a' || c === 'A') {
           for (const end of [from - 0.12, from + long + 0.12]) {
@@ -146,7 +166,6 @@ export function buildWorld(scene, grid, kit, cut) {
           b.add(c === 'A' ? 'arch_wide' : 'arch', x, 2, z, { turn, slot: side.over, strips });
         } else {
           if (c !== 'x') b.add(PIECE[c], x, 0, z, { turn, scale: [long / 2, 1, 1], slot, strips });
-          if (c === 'G') b.add('wall_doorway_door', ...hinge(x, z, turn, kit.pieces.wall_doorway_door.at, long / 2), { turn, scale: [long / 2, 1, 1], slot, strips: { ...strips, 4: 59 } });
           if (c === 'w') {
             skies.push([x, z, turn, slot]);
             const [dx, dz] = [Math.sin(turn), Math.cos(turn)];
@@ -164,7 +183,7 @@ export function buildWorld(scene, grid, kit, cut) {
           const [z, x] = [cut.side(r.id, v), cut.side(r.id, h)];
           b.add('pillar', x.at - x.inside * 0.25, 0, z.at - z.inside * 0.25, { slot: cut.like([z, x]), strips });
         }
-    put(b, LAYER.solid, r.secret ? garden : scene);
+    put(b, LAYER.solid, home(r));
   }
   // the night behind the windows
   {
@@ -232,9 +251,12 @@ export function buildWorld(scene, grid, kit, cut) {
   for (const [room, list] of Object.entries(TORCHES)) for (const [wall, along, cold] of list) torch(room, wall, along, cold);
 
   // ---------- the rock it all stands on
-  const cover = new KitBatch(kit); // stones where the garden is, as long as nobody knows about it
-  for (const [x, z, s] of [[30.6, 3.4, 1.1], [32.8, 9.6, 1.4], [34.2, 5.4, 0.9], [36.4, 8.2, 1.2], [35.6, 2.8, 1.5], [30.4, 10.4, 0.8]]) cover.add('rock' + Math.floor(random() * 4), x, -0.25, z, { turn: random() * 6, scale: [s * 2, s * 1.5, s * 2] });
-  const lid = put(cover);
+  const lids = {};
+  for (const id of SECRETS) {
+    const cover = new KitBatch(kit);
+    for (const [x, z, s] of COVER[id]) cover.add('rock' + Math.floor(random() * 4), x, -0.25, z, { turn: random() * 6, scale: [s * 2, s * 1.5, s * 2] });
+    lids[id] = put(cover);
+  }
   {
     const [x0, x1, z0, z1, round] = [-3, W + 2, -3, H + 2, 7];
     // how far outside the island a point is (negative = inside)
@@ -271,11 +293,22 @@ export function buildWorld(scene, grid, kit, cut) {
     glows,
     cut,
     put,
-    garden,
-    /** The wall in front of the garden has fallen. */
-    reveal() {
-      garden.visible = true;
-      lid.visible = false;
+    /** What a secret room is made of goes here, not in the scene: hidden.forge, hidden.observatory, hidden.shrine. */
+    hidden,
+    lit,
+    /** A light in this room. In a secret one it is off until the room is found. `flicker(t)`: how much of it burns at the second t. */
+    lamp(room, color, power, reach, x, y, z, flicker = () => 1) {
+      const light = new THREE.PointLight(color, power, reach);
+      light.userData.peak = power;
+      light.position.set(x, y, z);
+      scene.add(light);
+      lamps.push({ room, light, flicker });
+      return light;
+    },
+    /** Somebody has found the way into a secret room. */
+    reveal(id) {
+      hidden[id].visible = true;
+      lids[id].visible = false;
     },
     /** Call after the rooms have added their things. */
     finish() {
@@ -283,7 +316,9 @@ export function buildWorld(scene, grid, kit, cut) {
       glows.build(scene);
       sparks = motes(scene, places, torches.map((t) => ({ ...t.pos, slot: t.slot })), random);
     },
-    update(t) {
+    update(t, dt) {
+      for (const id in lit) if (hidden[id].visible) lit[id] = Math.min(1, lit[id] + dt / 1.6);
+      for (const { room, light, flicker } of lamps) light.intensity = light.userData.peak * (lit[room] ?? 1) * flicker(t);
       for (const c of torches) c.light.intensity = c.power * c.lit * (0.87 + 0.13 * (Math.sin(t * 11 + c.phase) * 0.5 + Math.sin(t * 23 + c.phase * 2) * 0.3 + Math.sin(t * 5.3 + c.phase) * 0.2));
     },
   };

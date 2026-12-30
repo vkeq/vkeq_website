@@ -17,10 +17,11 @@ import { clearOf, createHints } from '../src/hud.js';
 import { STAMPS } from '../src/icons.js';
 import { forThumb } from '../src/joystick.js';
 import { unpackKit } from '../src/kit.js';
-import { H, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
+import { CORRIDORS, H, ROOMS, SPAWN, W, buildGrid, findPath, sees } from '../src/map.js';
 import { BACK, BOX, GROWS, createMeadow, sow } from '../src/meadow.js';
 import { STEPS } from '../src/marks.js';
 import { createPlayer } from '../src/player.js';
+import { QUESTS, createQuests } from '../src/quests/index.js';
 import { createTrial, pixelSize, time } from '../src/render.js';
 import { REACH, aim, createShake, reaches } from '../src/stroke.js';
 import { END, KINDS, ROWS, STOP, WORDS, createScene, replay, signOf, tell } from '../src/tape.js';
@@ -28,6 +29,10 @@ import { rng } from '../src/textures.js';
 import { createTorches, torchFacts } from '../src/torches.js';
 import { VERSES, createDeck } from '../src/verses.js';
 import { WICKS, buildWorld } from '../src/world.js';
+
+globalThis.location ??= { search: '' }; // the texts ask the page for its language
+globalThis.document ??= { documentElement: {} };
+const { STRINGS } = await import('../src/i18n.js');
 
 // nothing is saved without a yes, except the answer
 const box = (saved = {}) => ({ saved, getItem: (k) => saved[k] ?? null, setItem: (k, v) => (saved[k] = v), removeItem: (k) => delete saved[k] });
@@ -115,13 +120,36 @@ assert.equal(after(1, 2, false), 1, 'only the first time');
 ride.begin('treasury');
 near(after(1, 0.01, false, true), BEST.treasury, 'at once for who wants no movement');
 
-// the garden does not exist until the wall falls: no floor, no way in, no light that shows it
+// the quests: each is done once, it is remembered only with a yes, and rubbish in the browser breaks nothing
+{
+  const saved = createStore(() => box({ 'vkeq-cookies': 'yes', 'vkeq-quests': '{"done":["garden","no such quest",7],"seals":[1]}' }));
+  const quests = createQuests(saved);
+  assert.deepEqual([quests.has('garden'), quests.has('no such quest'), quests.kept('seals')], [true, false, [1]]);
+  const heard = [];
+  quests.on('done', ({ id }) => heard.push(id));
+  for (const id of ['garden', 'crow', 'crow']) quests.finish(id);
+  quests.keep('blade', 'red');
+  assert.deepEqual(heard, ['crow'], 'once, and not again what was done in another visit');
+  assert.deepEqual(JSON.parse(saved.get('vkeq-quests')), { done: ['garden', 'crow'], seals: [1], blade: 'red' });
+  for (const rubbish of [null, '', '{', 'null', '3', '{"done":3}']) assert.ok(!createQuests(createStore(() => box({ 'vkeq-cookies': 'yes', 'vkeq-quests': rubbish }))).has('garden'), `${rubbish}`);
+  for (const [lang, { quests: texts, rooms, menuItems }] of Object.entries(STRINGS)) {
+    assert.deepEqual(Object.keys(texts), QUESTS.map((q) => q.id), lang);
+    for (const { id, hidden } of QUESTS) assert.ok(texts[id].length === 3 && texts[id][0] && texts[id][2] && !texts[id][1] === !!hidden, `${lang} ${id}`);
+    for (const r of ROOMS) assert.ok(rooms[r.id] && menuItems[r.id], `${lang} ${r.id}`);
+  }
+}
+
+// a secret room does not exist until it is found: no floor, no way in, no light that shows it, and the others stay as they were
 const grid = buildGrid();
 grid.seal();
 const toGarden = () => findPath(grid, SPAWN.x, SPAWN.z, (x, z) => x === 34 && z === 6);
 assert.ok(!grid.isFloor(34, 6) && grid.isWall(28, 6) && !grid.roomAt(34, 6) && !toGarden(), 'sealed');
-grid.open();
-assert.ok(grid.isFloor(34, 6) && grid.roomAt(34, 6) === 'shrine' && toGarden(), 'open');
+grid.open('forge');
+assert.ok(grid.isFloor(5, 6) && !grid.isFloor(34, 6) && grid.knows({ to: 'forge' }) && !grid.knows({ to: 'shrine' }), 'one at a time');
+grid.open('shrine');
+grid.open('observatory');
+assert.ok(grid.isFloor(34, 6) && grid.isFloor(5, 6) && grid.roomAt(34, 6) === 'shrine' && toGarden(), 'open');
+for (const r of ROOMS) assert.ok(findPath(grid, SPAWN.x, SPAWN.z, (x, z) => grid.roomAt(x, z) === r.id), `a way to ${r.id}`);
 // a barrel on another one: the tile is free only when both are gone
 const [one, two] = [grid.addCollider(18, 17, 0.3), grid.addCollider(18.2, 17, 0.3)];
 grid.removeCollider(one);
@@ -131,7 +159,7 @@ grid.removeCollider(two);
 assert.ok(!grid.isBlocked(18, 17) && !grid.hitsProp(18, 17, 0.2), 'both gone');
 
 // no wall that stands is ever between the camera and the hero
-assert.equal(wallSides().length, 28);
+assert.equal(wallSides().length, ROOMS.length * 4 + CORRIDORS.length * 2);
 for (let z = 0; z < H; z++)
   for (let x = 0; x < W; x++)
     for (let yaw = 0; grid.isFloor(x, z) && yaw < 6.28; yaw += 0.3) {

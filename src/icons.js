@@ -148,6 +148,60 @@ const ICONS = {
       '.kk.........',
     ],
   },
+  // cup: the trophies, one for each quest
+  trophy: {
+    pal: { k: K, g: '#f5c542', y: '#ffe9a8', o: '#b8741c', b: '#6a4a8a' },
+    rows: [
+      '............',
+      '.kkkkkkkkkk.',
+      'kgkyggggokgk',
+      'kgkyggggokgk',
+      '.kkyggggokk.',
+      '..kyggggok..',
+      '...kygggk...',
+      '....kggk....',
+      '....kggk....',
+      '..kkbbbbkk..',
+      '..kbbbbbbk..',
+      '..kkkkkkkk..',
+    ],
+  },
+  // anvil with a red hot blade: the forge
+  anvil: {
+    pal: { k: K, s: '#8d8da6', d: '#4a4a62', h: '#ff8a30', y: '#ffe08a' },
+    rows: [
+      '............',
+      '.yyhhhhhh...',
+      'kkkkkkkkkkkk',
+      'ksssssssssdk',
+      '.ksssssssdk.',
+      '..kkksssdk..',
+      '....kssdk...',
+      '....kssdk...',
+      '...ksssddk..',
+      '..kssssdddk.',
+      '..kkkkkkkkk.',
+      '............',
+    ],
+  },
+  // brass telescope: the observatory
+  telescope: {
+    pal: { k: K, g: '#e8b04a', y: '#ffe9a8', b: '#8fd0ff', w: '#7a4a2e' },
+    rows: [
+      '.........kk.',
+      '.......kkbbk',
+      '.....kkgkbbk',
+      '...kkyggkkk.',
+      '..kyygggk...',
+      '.kkgggkk....',
+      'kwwkkk......',
+      '.kkkwkk.....',
+      '...kwkwk....',
+      '..kwk.kwk...',
+      '.kwk...kwk..',
+      '.kk.....kk..',
+    ],
+  },
   // cherry blossom: the secret garden
   cherry: {
     pal: { k: K, p: '#ff9ec4', P: '#ffd6e6', d: '#d45a94', y: '#ffd257' },
@@ -249,6 +303,9 @@ export const STAMPS = {
   book: ['.###.##.', '###.####', '#.#.#..#', '###.####', '#.#.#..#', '###.####', '###.####', '...#....'],
   portal: ['..####..', '.######.', '###..###', '##....##', '##....##', '###..###', '.######.', '..####..'],
   cherry: ['..####..', '.######.', '########', '##.#####', '.####.#.', '...##...', '...##...', '..####..'],
+  trophy: ['########', '#.####.#', '#.####.#', '.######.', '..####..', '...##...', '..####..', '.######.'],
+  anvil: ['........', '########', '.#######', '...####.', '...##...', '..####..', '.######.', '.######.'],
+  telescope: ['......##', '....####', '..#####.', '.#####..', '.###....', '...#.#..', '..#..#..', '.#....#.'],
   unknown: ['..####..', '.##..##.', '.....##.', '....##..', '...##...', '........', '...##...', '........'],
 };
 

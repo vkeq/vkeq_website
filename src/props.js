@@ -5,11 +5,17 @@ import { buildEntrance } from './rooms/entrance.js';
 import { buildLibrary } from './rooms/library.js';
 import { buildTreasury } from './rooms/treasury.js';
 import { buildPortals } from './rooms/portals.js';
+import { buildTrophies } from './rooms/trophies.js';
+import { buildForge } from './rooms/forge.js';
+import { buildObservatory } from './rooms/observatory.js';
+import { LAYER } from './render.js';
+import { Glows } from './fx.js';
 
 // Builds every room's props and interactables.
 // An interactable: { id, x, z, radius, prompt(), hit (Object3D for clicks), sound, action }.
-export function buildProps(scene, grid, world, kit, actions) {
+export function buildProps(scene, grid, world, kit, actions, quests) {
   const items = [];
+  const secret = {}; // the interactables of the secret rooms, until they are found
   const updaters = [];
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
@@ -18,7 +24,11 @@ export function buildProps(scene, grid, world, kit, actions) {
     grid,
     world,
     actions,
-    updaters,
+    quests,
+    updaters, // (seconds, dt, now) at every frame. `now`: see main.js
+    room: null, // the id of the room that is being built
+    parent: scene, // where its own meshes go: in a secret room nothing may be added to the scene, or it is seen from outside
+    glows: null, // flames, halos, shafts and glints of this room
     rugCells: new Set(),
     breakables: [],
     kit: null, // KayKit models of the room that never move: ctx.kit.add('barrel_large', x, y, z, { turn, scale, slot })
@@ -44,30 +54,41 @@ export function buildProps(scene, grid, world, kit, actions) {
         const [x, y, z, w, h, d] = def.hitBox;
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hitMat);
         m.position.set(x, y, z);
-        scene.add(m);
+        ctx.parent.add(m);
         def.hit = m;
       }
-      items.push(def);
+      (secret[ctx.room] ?? items).push(def);
     },
+    // A light of this room, see world.lamp
+    lamp: (...light) => world.lamp(ctx.room, ...light),
   };
 
-  for (const build of [buildEntrance, buildLibrary, buildTreasury, buildPortals]) {
+  const rooms = { entrance: buildEntrance, bio: buildLibrary, treasury: buildTreasury, social: buildPortals, trophies: buildTrophies, forge: buildForge, observatory: buildObservatory };
+  for (const [id, build] of Object.entries(rooms)) {
     // each room has its own batches, so a room out of sight costs nothing
+    ctx.room = id;
+    ctx.parent = world.hidden[id] ?? scene;
+    ctx.glows = world.hidden[id] ? new Glows() : world.glows;
+    if (world.hidden[id]) secret[id] = [];
     ctx.kit = new KitBatch(kit);
     ctx.vb = new VoxBatch(5);
     ctx.lit = new VoxBatch(6, { glow: true });
     build(ctx);
-    world.put(ctx.kit);
-    ctx.vb.build(scene);
-    ctx.lit.build(scene);
+    world.put(ctx.kit, LAYER.solid, ctx.parent, ctx.glows);
+    ctx.vb.build(ctx.parent);
+    ctx.lit.build(ctx.parent);
+    if (world.hidden[id]) ctx.glows.build(ctx.parent);
   }
+  ctx.room = null; // what a room adds later, while one plays, is there at once
+  ctx.parent = scene;
 
   return {
     items,
+    secret,
     breakables: ctx.breakables,
     rugCells: ctx.rugCells,
-    update(t, dt) {
-      for (const u of updaters) u(t, dt);
+    update(t, dt, now) {
+      for (const u of updaters) u(t, dt, now);
     },
   };
 }

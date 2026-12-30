@@ -47,6 +47,7 @@ export function buildEntrance(ctx) {
     ['labels.toTreasury', 20, 1.75, 14.25, '#f5c542'],
     ['labels.toLibrary', 14.25, 1.75, 19.5, '#e0a96d'],
     ['labels.toPortals', 25.75, 1.75, 19.5, '#b48cff'],
+    ['labels.toTrophies', 20, 1.75, 24.75, '#ff9aa8'],
   ].forEach(([key, x, y, z, color]) => {
     const s = label({ key, arrow: true }, { color });
     s.position.set(x, y, z);

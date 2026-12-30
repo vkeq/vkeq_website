@@ -46,7 +46,8 @@ export const gardenFacts = { open: false, mown: 0, canes: 0, golden: false };
 export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   const random = rng(77);
   const between = (a, b) => a + (b - a) * random();
-  const { cut, garden } = world; // the garden group is not drawn before the wall falls
+  const { cut } = world;
+  const garden = world.hidden.shrine; // not drawn before the wall falls
   const side = cut.side('treasury', 'east');
   const stone = solid({ map: palette(COLOURS), palette: true, grain: 0.14 });
   const put = (batch, parent, layer = LAYER.solid) => {
@@ -350,6 +351,14 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
     { id: 'bible', x: BOOK.x, z: BOOK.z, radius: 1.7, prompt: () => T('prompts.bible'), hit: box([BOOK.x, 0.6, BOOK.z, 0.9, 1.2, 1]), sound: 'verse', action: () => actions.verse() },
   ];
 
+  function fall() {
+    blows = BLOWS;
+    wall.visible = escaped.visible = false;
+    for (const s of seams) s.visible = false;
+    remains.visible = true;
+    gardenFacts.open = true;
+  }
+
   return {
     items,
     get open() {
@@ -373,11 +382,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
         for (const y of [0.4, 1.1]) bursts.pieces(x + 0.2, y, WALL_Z, stones, 22, { way: back, size: 0.17, spread: 0.9, force: 1.1 });
         for (const k of [-0.6, 0, 0.6]) bursts.dust(x + 0.2, 0.35, WALL_Z + k, '#a08a9c', 5, { size: 0.62, spread: 0.4, long: 1.5 });
         bursts.sparks(x, 1, WALL_Z, ['#fff0c0', '#ffc6dc', '#ffc060'], 40, { force: 1.2, spread: 0.6, long: 1.1 });
-        wall.visible = escaped.visible = false;
-        for (const s of seams) s.visible = false;
-        remains.visible = true;
-        world.reveal();
-        gardenFacts.open = true;
+        fall();
       }
       return blows;
     },
@@ -404,6 +409,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
       garden.visible = remains.visible = on;
     },
     update(t, dt, hero) {
+      if (garden.visible && blows < BLOWS) fall(); // somebody had opened it in another visit
       const open = blows >= BLOWS;
       if (open) {
         meadow.update(dt, hero);

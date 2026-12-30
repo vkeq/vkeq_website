@@ -1,7 +1,7 @@
 // What the browser remembers. Nothing is written before the visitor accepts, except the answer itself.
 // The admin page keeps its own drafts (admin.js, adminkey.js): only vkeq uses it. No DOM here, so `npm run check` can test it.
 const ANSWER = 'vkeq-cookies'; // 'yes' or 'no'
-const KEYS = ['vkeq-lang', 'vkeq-audio'];
+const KEYS = ['vkeq-lang', 'vkeq-audio', 'vkeq-quests'];
 
 export function createStore(open) {
   const attempt = (f) => {

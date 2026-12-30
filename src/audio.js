@@ -68,12 +68,44 @@ export const EVENTS = {
   split: [['split', -21]],
   join: [['join', -26]],
 
+  // the quests. shortcut: made of recordings that were already here, until theirs are chosen
+  seal: [['chime', -20, { speed: 1.5, echo: 1.2 }], ['coin', -25]],
+  'seal-near': [['chime', -33, { speed: 2, echo: 1.5 }]],
+  trophy: [['chimes', -20, { echo: 1.2 }], ['bell', -24, { wait: 0.2, speed: 1.5, echo: 1.5 }]],
+  unveil: [['regrow', -22]],
+  statue: [['lid', -19], ['thud', -20, { wait: 0.35 }]],
+  screen: [['wake', -19]],
+  sink: [['fall', -18], ['rubble', -23, { wait: 0.6 }]],
+  'round-door': [['fall', -17], ['thud', -17, { wait: 1.1 }]],
+  anvil: [['clank', -14, { speed: 0.8, echo: 1.2 }]],
+  quench: [['steam', -18]],
+  bellows: [['steam', -26, { speed: 0.6 }]],
+  telescope: [['lock', -22], ['lid', -25, { wait: 0.15 }]],
+  caw: [['squeak', -20, { speed: 0.45, echo: 1.2 }]],
+  wings: [['flap', -22, { speed: 0.8 }]],
+  'gold-hop': [['plop', -24, { speed: 1.3 }], ['coin', -28]],
+  'gold-burst': [['split', -18], ['pour', -16]],
+  shadow: [['chime', -24, { speed: 0.5, echo: 1.6 }]],
+  whirl: [['swing', -15, { speed: 0.85 }], ['swing', -17, { wait: 0.13 }], ['ring', -28, { wait: 0.1 }]],
+
+  // how the hero moves, and what he brushes against. shortcut: as above
+  roll: [['swing', -25, { speed: 0.7 }], ['step-rug', -20, { wait: 0.24 }]],
+  skid: [['step-stone', -20, { speed: 0.8 }]],
+  cloth: [['flap', -28, { speed: 0.6 }]],
+  chain: [['bits-clay', -31, { speed: 1.7 }]],
+  wobble: [['bits-clay', -30]],
+  scrape: [['creak', -26]],
+  scatter: [['handful', -24]],
+
   // the hero comes into a room
   'room-entrance': [['bell', -22, { echo: 1.5 }]],
   'room-bio': [['harp', -23, { echo: 1.2 }]],
   'room-treasury': [['chimes', -24, { echo: 1.2 }], ['handful', -28, { wait: 0.25 }]],
   'room-social': [['glass', -25], ['glass', -26, { wait: 0.14, speed: 1.5 }], ['glass', -27, { wait: 0.3, speed: 1.335 }], ['bowl', -29]],
   'room-shrine': [['chime', -25, { echo: 1.5 }], ['chime', -27, { wait: 0.4, echo: 1.5 }], ['leaves', -28, { wait: 0.1 }]],
+  'room-trophies': [['bell', -23, { speed: 0.75, echo: 1.5 }]],
+  'room-forge': [['light', -20], ['clank', -30, { wait: 0.3, speed: 0.6, echo: 1.5 }]],
+  'room-observatory': [['chime', -24, { speed: 0.5, echo: 1.6 }], ['drip', -28, { wait: 0.5, echo: 1.6 }]],
 };
 // What sounds all the time in one place: [how loud next to it, how many tiles away it is still heard, room, place]. The torches are everywhere.
 export const PLACES = {
@@ -85,11 +117,11 @@ export const PLACES = {
   brook: [-26, 7, 'shrine', { x: 33, z: 10 }],
 };
 // The air of each room, all around the hero: [loop, how loud].
-export const AIR = { entrance: ['air', -39], bio: ['air', -46], treasury: ['air', -42], social: ['air', -44], shrine: ['night', -34] };
+export const AIR = { entrance: ['air', -39], bio: ['air', -46], treasury: ['air', -42], social: ['air', -44], shrine: ['night', -34], trophies: ['air', -43], forge: ['air', -40], observatory: ['air', -38] };
 // Something near the hero, now and then: [takes, how loud, after so many seconds at least, and at most].
-export const NOW_AND_THEN = { entrance: ['drip', -28, 2, 7], treasury: ['settle', -32, 5, 12], shrine: ['leaves', -32, 5, 12] };
+export const NOW_AND_THEN = { entrance: ['drip', -28, 2, 7], treasury: ['settle', -32, 5, 12], shrine: ['leaves', -32, 5, 12], observatory: ['drip', -28, 3, 9] };
 // How each room answers: [seconds until it is silent, highest frequency, how much]. The hall is the small stone room that was chosen by ear.
-export const ECHO = { entrance: [0.75, 7000, 0.34], bio: [0.45, 4500, 0.28], treasury: [0.95, 9000, 0.34], social: [1.3, 8000, 0.36], shrine: [0.3, 5000, 0.18] };
+export const ECHO = { entrance: [0.75, 7000, 0.34], bio: [0.45, 4500, 0.28], treasury: [0.95, 9000, 0.34], social: [1.3, 8000, 0.36], shrine: [0.3, 5000, 0.18], trophies: [1.1, 7500, 0.34], forge: [0.6, 6000, 0.3], observatory: [1.8, 8000, 0.4] };
 const CRYSTALS = [0.667, 0.749, 0.891, 1, 1.122, 1.335]; // G, A, C, D, E, G: one note for each altar
 const TOGETHER = 4; // more of the same sound at once is only noise
 const HEARD = 10; // tiles: what is farther makes no sound

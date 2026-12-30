@@ -2,22 +2,33 @@
 // Cell (x, z) is centred at world position (x, 0, z).
 
 export const W = 41;
-export const H = 27;
+export const H = 40;
 
+// The ones with `secret` are not on the map until somebody finds the way in (see grid.open).
 export const ROOMS = [
   { id: 'entrance', name: "Sala d'Ingresso", x0: 15, z0: 15, x1: 25, z1: 24, floor: 'floorStone', color: '#6b6688' },
   { id: 'treasury', name: 'Sala del Tesoro', x0: 13, z0: 2, x1: 27, z1: 11, floor: 'floorGold', color: '#c9a24a' },
   { id: 'bio', name: 'Biblioteca', x0: 2, z0: 15, x1: 11, z1: 24, floor: 'floorWood', color: '#a8703f' },
   { id: 'social', name: 'Sala dei Portali', x0: 29, z0: 15, x1: 38, z1: 24, floor: 'floorCrystal', color: '#8a5cff' },
-  { id: 'shrine', name: 'Giardino segreto', x0: 31, z0: 2, x1: 38, z1: 11, floor: 'grass', color: '#ff9ec4', secret: true },
+  { id: 'trophies', name: 'Sala dei Trofei', x0: 15, z0: 28, x1: 25, z1: 37, floor: 'floorStone', color: '#b8566c' },
+  { id: 'shrine', name: 'Giardino segreto', x0: 31, z0: 2, x1: 38, z1: 11, floor: 'own', color: '#ff9ec4', secret: true },
+  { id: 'forge', name: 'Fucina delle lame', x0: 2, z0: 2, x1: 9, z1: 11, floor: 'floorStone', color: '#e0703a', secret: true },
+  { id: 'observatory', name: 'Osservatorio', x0: 29, z0: 28, x1: 38, z1: 37, floor: 'own', color: '#5a86d8', secret: true },
 ];
 
 export const CORRIDORS = [
   { x0: 19, z0: 12, x1: 21, z1: 14 }, // ingresso ↔ tesoro
   { x0: 12, z0: 19, x1: 14, z1: 20 }, // ingresso ↔ biblioteca
   { x0: 26, z0: 19, x1: 28, z1: 20 }, // ingresso ↔ portali
-  { x0: 28, z0: 6, x1: 30, z1: 7, secret: true }, // tesoro ↔ giardino, behind a wall that the katana can break
+  { x0: 19, z0: 25, x1: 21, z1: 27 }, // ingresso ↔ trofei
+  { x0: 28, z0: 6, x1: 30, z1: 7, to: 'shrine' }, // tesoro ↔ giardino, behind a wall that the katana can break
+  { x0: 10, z0: 6, x1: 12, z1: 7, to: 'forge' }, // tesoro ↔ fucina, behind a wall that sinks
+  { x0: 26, z0: 32, x1: 28, z1: 33, to: 'observatory' }, // trofei ↔ osservatorio, behind a round door
 ];
+
+/** The secret room a room or a passage belongs to, or undefined. */
+export const secretOf = (r) => r.to ?? (r.secret ? r.id : undefined);
+export const SECRETS = ROOMS.map(secretOf).filter(Boolean);
 
 export const SPAWN = { x: 20, z: 21 };
 
@@ -25,12 +36,12 @@ export const EMPTY = 0;
 export const FLOOR = 1;
 export const WALL = 2;
 
-/** What is on each tile. Without `secret` the garden behind the cracked wall is not there: solid rock. */
-export function layout(secret = true) {
+/** What is on each tile. A secret room that is not in `found` is not there: solid rock. */
+export function layout(found = SECRETS) {
   const cells = Array.from({ length: H }, () => new Array(W).fill(EMPTY));
   const room = Array.from({ length: H }, () => new Array(W).fill(null));
-  for (const r of [...ROOMS, ...CORRIDORS])
-    for (let z = r.z0; z <= r.z1 && (secret || !r.secret); z++)
+  for (const r of [...ROOMS, ...CORRIDORS].filter((r) => !secretOf(r) || found.includes(secretOf(r))))
+    for (let z = r.z0; z <= r.z1; z++)
       for (let x = r.x0; x <= r.x1; x++) {
         cells[z][x] = FLOOR;
         room[z][x] = r.id ?? null;
@@ -52,11 +63,14 @@ export function buildGrid() {
       for (let x = Math.floor(c.x0 - c.pad); x <= Math.ceil(c.x1 + c.pad); x++) if (x > c.x0 - c.pad && x < c.x1 + c.pad && z > c.z0 - c.pad && z < c.z1 + c.pad && taken[z]) taken[z][x] += n;
   };
 
+  let found = SECRETS;
   const grid = {
     ...layout(),
-    /** The garden does not exist until the wall in front of it falls. */
-    seal: () => Object.assign(grid, layout(false)),
-    open: () => Object.assign(grid, layout()),
+    /** From now on the secret rooms do not exist, until each is opened. */
+    seal: () => Object.assign(grid, layout((found = []))),
+    open: (id) => Object.assign(grid, layout((found = [...found, id]))),
+    /** Is this room, or this passage, on the map? */
+    knows: (r) => !secretOf(r) || found.includes(secretOf(r)),
     isFloor: (x, z) => grid.cells[z]?.[x] === FLOOR,
     isWall: (x, z) => (grid.cells[z]?.[x] ?? WALL) !== FLOOR,
     isBlocked: (x, z) => grid.isWall(x, z) || taken[z][x] > 0,

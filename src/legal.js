@@ -26,7 +26,7 @@ export const LEGAL = {
       <h3>What is used when you play</h3>
       <ul>
         <li><b>Technical data.</b> GitHub, which hosts the game, receives your IP address, the time of the visit and the kind of browser. They are needed to send you the game and to keep it safe. Legal basis: legitimate interest (art. 6.1.f GDPR).</li>
-        <li><b>Your choices.</b> If you accept, your browser remembers the language and whether music and effects are on. They stay on your device. Legal basis: your consent, which you can take back under <a href="#cookies">Cookies</a>.</li>
+        <li><b>Your choices.</b> If you accept, your browser remembers the language, whether music and effects are on, and the quests you have done. They stay on your device. Legal basis: your consent, which you can take back under <a href="#cookies">Cookies</a>.</li>
         <li><b>What you write.</b> If you send a message, it is used only to answer you, because you asked.</li>
       </ul>
       <p>There are no analytics, no advertising and no profiles of players, and no decision is made by a machine. Your data are not sold. Where you walk in the dungeon stays on your device and is forgotten when you leave.</p>
@@ -63,6 +63,7 @@ export const LEGAL = {
       <ul>
         <li><code>vkeq-lang</code> the language you chose</li>
         <li><code>vkeq-audio</code> whether music and effects are on</li>
+        <li><code>vkeq-quests</code> the quests you have done and what you found on the way</li>
       </ul>
       <p>If you decline, neither is saved. In both cases the browser keeps your answer (<code>vkeq-cookies</code>), so that you are not asked at every visit. All of it stays on your device until you delete it, and nobody else can read it.</p>
       ${answer('Accept', 'Decline')}`,
@@ -70,7 +71,7 @@ export const LEGAL = {
       <p>The quickest way to reach vkeq is a message on ${discord} or ${tiktok}.</p>
       <p>For requests about your data, the address is in the <a href="#privacy">Privacy</a> section.</p>
       <p>If you think that something here breaks your rights, write first: it will be looked at and, if needed, removed.</p>`,
-    choice: { yes: 'You accepted: language and sound are remembered.', no: 'You declined: nothing is remembered.', none: 'You have not answered yet: nothing is remembered.' },
+    choice: { yes: 'You accepted: language, sound and trophies are remembered.', no: 'You declined: nothing is remembered.', none: 'You have not answered yet: nothing is remembered.' },
   },
   it: {
     names: { privacy: 'Privacy', terms: 'Termini', cookies: 'Cookie', contacts: 'Contatti' },
@@ -80,7 +81,7 @@ export const LEGAL = {
       <h3>Che cosa si usa quando giochi</h3>
       <ul>
         <li><b>Dati tecnici.</b> GitHub, che ospita il gioco, riceve il tuo indirizzo IP, l’ora della visita e il tipo di browser. Servono a mandarti il gioco e a tenerlo sicuro. Base giuridica: legittimo interesse (art. 6.1.f GDPR).</li>
-        <li><b>Le tue scelte.</b> Se accetti, il browser ricorda la lingua e se musica ed effetti sono accesi. Restano sul tuo dispositivo. Base giuridica: il tuo consenso, che puoi ritirare in <a href="#cookies">Cookie</a>.</li>
+        <li><b>Le tue scelte.</b> Se accetti, il browser ricorda la lingua, se musica ed effetti sono accesi e le quest che hai finito. Restano sul tuo dispositivo. Base giuridica: il tuo consenso, che puoi ritirare in <a href="#cookies">Cookie</a>.</li>
         <li><b>Quello che scrivi.</b> Se mandi un messaggio, serve solo a risponderti, perché lo hai chiesto tu.</li>
       </ul>
       <p>Non ci sono statistiche su chi gioca, pubblicità o profili, e nessuna decisione è presa da una macchina. I tuoi dati non si vendono. Dove cammini nel dungeon resta sul tuo dispositivo e si dimentica quando esci.</p>
@@ -117,6 +118,7 @@ export const LEGAL = {
       <ul>
         <li><code>vkeq-lang</code> la lingua che hai scelto</li>
         <li><code>vkeq-audio</code> se musica ed effetti sono accesi</li>
+        <li><code>vkeq-quests</code> le quest che hai finito e quello che hai trovato lungo la strada</li>
       </ul>
       <p>Se rifiuti, non si salva nessuna delle due. In entrambi i casi il browser tiene la tua risposta (<code>vkeq-cookies</code>), per non chiedertelo a ogni visita. Tutto resta sul tuo dispositivo finché non lo cancelli, e nessun altro può leggerlo.</p>
       ${answer('Accetta', 'Rifiuta')}`,
@@ -124,6 +126,6 @@ export const LEGAL = {
       <p>Il modo più rapido per raggiungere vkeq è un messaggio su ${discord} o ${tiktok}.</p>
       <p>Per le richieste sui tuoi dati, l’indirizzo è nella sezione <a href="#privacy">Privacy</a>.</p>
       <p>Se pensi che qualcosa qui violi un tuo diritto, scrivi prima: verrà guardato e, se serve, tolto.</p>`,
-    choice: { yes: 'Hai accettato: lingua e audio vengono ricordati.', no: 'Hai rifiutato: non viene ricordato niente.', none: 'Non hai ancora risposto: non viene ricordato niente.' },
+    choice: { yes: 'Hai accettato: lingua, audio e trofei vengono ricordati.', no: 'Hai rifiutato: non viene ricordato niente.', none: 'Non hai ancora risposto: non viene ricordato niente.' },
   },
 };

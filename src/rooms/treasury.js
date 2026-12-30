@@ -11,7 +11,8 @@ import { chartScreen } from './screens.js';
 import { payoutColumns } from './columns.js';
 
 // Treasure room: x 13..27, z 2..11. A gold chest on round steps between a bull and a bear, gold in every corner.
-// The tiles x 25..27, z 5..8 stay free: there is the hollow wall of the garden (rooms/shrine.js).
+// Two ways into secret rooms: the tiles x 25..27, z 5..8 stay free for the hollow wall of the garden (rooms/shrine.js),
+// and x 13..15, z 5..8 for the wall of the forge (rooms/forge.js).
 
 const STONE = { 5: 28, 0: 30, 1: 31 }; // the colours of this room's walls
 const GOLD = 54;
@@ -91,16 +92,16 @@ export function buildTreasury(ctx) {
     ctx.solid(x, z, 0.5);
     ctx.solid(25.05, 10.75, 0.44, 0.38);
   }
-  kit.add('trunk_large_A', 13.2, 0, 6.5, { turn: Math.PI / 2, scale: 1.15, strips: { 1: GOLD, 4: 35 } });
-  kit.add('coin_stack_small', 13.75, 0, 6.9, { turn: 0.4 });
-  ctx.solid(13.2, 6.5, 0.38, 0.45);
+  kit.add('trunk_large_A', 13.2, 0, 9.1, { turn: Math.PI / 2, scale: 1.15, strips: { 1: GOLD, 4: 35 } });
+  kit.add('coin_stack_small', 13.75, 0, 9.4, { turn: 0.4 });
+  ctx.solid(13.2, 9.1, 0.38, 0.45);
 
   // ---------- on the walls
   for (const [side, along] of [[north, 13.3], [north, 26.7], [south, 17.1], [south, 22.9]]) arms(ctx, side, along, RED);
-  for (const [side, along] of [[west, 2.6], [west, 10.6], [east, 2.6]]) arms(ctx, side, along);
+  for (const [side, along] of [[west, 2.6], [east, 2.6]]) arms(ctx, side, along);
 
   // ---------- what the katana can break
-  for (const [kind, x, z] of [['vase', 13.35, 5.25], ['vase', 13.4, 7.75], ['vase', 16.35, 1.98], ['vase', 23.65, 1.98], ['vase', 22.35, 11.05], ['barrel', 23.1, 11.0], ['vase', 26.95, 8.75]]) ctx.breakable(kind, x, z, random() * 6);
+  for (const [kind, x, z] of [['vase', 13.35, 4.55], ['vase', 14.75, 10.95], ['vase', 16.35, 1.98], ['vase', 23.65, 1.98], ['vase', 22.35, 11.05], ['barrel', 23.1, 11.0], ['vase', 26.95, 8.75]]) ctx.breakable(kind, x, z, random() * 6);
 
   /** A heap of coins, `r` wide and `h` high, with glints on it. */
   function heap(x, z, r, h) {

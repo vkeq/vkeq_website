@@ -110,8 +110,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   own model lie there (`rest` in `LOOKS`: which angles and heights to cut out), all of them in one mesh whose list of triangles holds only the broken.
   Coins fly to the counter (`takeCoin` in ui.js); at 10, 25 and 50 (`GOALS` in `src/hoard.js`) the heap of gold by the door of the Treasure Room grows.
 - What has happened in this visit, for whoever wants to know: `torchFacts` (torches.js), `breakFacts` (breakables.js), `coinFacts` (hoard.js).
-- `src/rooms/shrine.js` – the secret garden behind the hollow wall of the Treasure Room (`shrine.open` after three strokes). `grid.seal()` takes it
-  out of map, minimap and paths, `grid.open()` puts it back. What a quest could ask about it is in `gardenFacts`.
+- `src/rooms/shrine.js` – the secret garden behind the hollow wall of the Treasure Room (`shrine.open` after three strokes).
+  What has been cut there, and if the hero has the golden katana, is in `gardenFacts`.
   The golden katana, and the book: `src/verses.js` holds 30 verses in both languages
   (Riveduta 1927, World English Bible, both public domain; the credits are in legal.js) and `createDeck`, which shuffles without repeating.
 - What grows in that garden. `src/meadow.js`: the ground, painted once in cells of 1/16 of a tile together with the pond, and the grass, one draw call
@@ -119,6 +119,15 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   seconds. Its pixels tell render.js that they lie on the ground (`lie()`): so grass has the light of the ground and no outline. `things` and `path`
   say where none may grow: whoever puts something in the garden adds it there.
   `src/bamboo.js`: canes in two halves, cut at the slant of the stroke (`cut(lean)` in stroke.js), whole again like the vases.
+- Secret rooms (`secret: true` in map.js, their passage has `to: id`): `grid.seal()` takes them out of map, minimap and paths, `actions.open(id)` in main.js
+  puts one back (`grid.open`, its group in `world.hidden`, its objects, the shadows, the toast). Everything of such a room is in `world.hidden[id]`, out of
+  sight until then: in its module use `ctx.parent` and `ctx.glows`, never `scene` and `world.glows`. The letter `x` in `WALLS` is the tile of the
+  wall in front of its passage: the module draws it (always there, it goes when the way opens), or there is a hole. A quest opens each: `garden` the
+  shrine, `statues` the forge, `seals` the observatory; what is done stays open in the next visit.
+- `src/quests/index.js` – `QUESTS`, and a voice for what happens: `quests.tell(what, more)` / `quests.on(what, f)`, `quests.finish(id, at)`, `quests.keep(key, value)`.
+  Their names, hints and endings are `quests` in i18n.js (a hidden one has no hint), their trophies stand in `src/rooms/trophies.js`. Saved in `vkeq-quests`, only after a yes.
+  Whoever comes and goes for a quest is a module of `src/quests/` in the list `life` of main.js: `update(t, dt, now)`, and `strike(hero, facing)` (how much one
+  feels it, 0 to 1), `around()` (what the katana can aim at), `rehearse(on)` if it needs them. `now` = where the hero is, his speed, room and facing.
 - `src/player.js` – the hero (KayKit body and moves, our colours, our katana). `dress()` puts scarf, strap and scabbard in the same skin as the
   body: no draw call more, and `kit.hero` stays as it is for the statues. The eyes are a mesh of their own, they blink. `BACK` and `grip()` say where
   the katana is on the back and in the hand: `npm run check` fails if in some move it enters the ground or the hood.
@@ -126,14 +135,15 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   Where something hides him, his shape shows through.
 - Labels over objects (`updateLabels` in main.js) disappear where buttons and minimap are (`hudBoxes` in ui.js), otherwise they are whole and never
   pale; the signs over the doors say the room behind them, taken from `rooms` in i18n.js.
-- Minimap and Menu show the rooms not visited yet as a dotted outline, and the secret garden only once it is open. In the Menu the map is made of
+- Minimap and Menu show the rooms not visited yet as a dotted outline, and the secret ones only once they are open. The minimap shows 27 rows of the map
+  and follows the hero. In the Menu the map is made of
   buttons that walk there (`roomButton`); its places come from `ROOMS` and `CORRIDORS`, the object a room leads to from `PLACES` in ui.js.
 
 ## Adding a room
 1. Add a rect to `ROOMS` (with minimap `color`) and a `CORRIDORS` rect joining it; enlarge `W`/`H` if needed. Then its walls, colours and torches
    in the tables at the top of `world.js`, and its best side in `BEST` (camera.js).
-2. Add props + interactables in `props.js`, a panel function in `ui.js`, wire it through `actions` in `main.js`. For the Menu: a line in `PLACES`
-   (ui.js) and one in `menuItems` (i18n.js).
+2. Its module in `src/rooms/`, in the list `rooms` of `props.js`; a panel function in `ui.js`, wired through `actions` in `main.js`. For the Menu: a line in
+   `PLACES` (ui.js), one in `rooms` and one in `menuItems` (i18n.js). Lamps: `ctx.lamp(color, power, reach, x, y, z, flicker)`. Sounds: `ECHO`, `AIR`, `room-<id>` (audio.js).
 
 ## Budget
 Whole dungeon: about 70 draw calls and 250k triangles in a frame (`engine.stats`). Used now: 36 of 40 lamps (`LIGHTS`: one too many stays dark

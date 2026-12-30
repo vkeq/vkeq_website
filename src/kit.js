@@ -64,8 +64,13 @@ const COLOURS = [
   ['#ffeeb0', '#ffd35c', '#e2952b', '#7a3f14'], // 57 the gold of the name, as on the first screen
   ['#717386', '#474959', '#272834'], // 58 the ring of the portal and the altars
   ['#b3906f', '#7b5b49', '#46322f'], // 59 old oak: near a torch the wood of the models turns to orange plastic
+  ['#a88a94', '#775a6c', '#4a3550'], // 60 trophies: paving, 61 trim, 62 stone: warm and dark like an old gallery
+  ['#c9a68c', '#8e6a66', '#543a4c'],
+  ['#dcbfb4', '#a5828a', '#694c68', '#432f4c'],
+  ['#8d8794', '#5a5264', '#352f42', '#201c2c'], // 63 forge: stone black with smoke
+  // 64..71 are free for the forge, 72..79 for the trophies, 80..87 for the observatory and the cave, 88..95 for whoever lives here
 ];
-const STRIPS = 64;
+const STRIPS = 96;
 const STEPS = 9;
 const SHINING = { 25: 2.2, 50: 0.95, 51: 0.95, 52: 0.95, 53: 1.5 }; // how strong the ones that shine by themselves are
 const METAL = [21, 23, 54, 56, 57]; // gold and silver glint when the camera turns

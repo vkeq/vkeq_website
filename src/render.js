@@ -16,8 +16,8 @@ export const LAYER = {
   flat: 3, // still, no shadow of its own: floors, carpets, glowing things
 };
 
-const SLOTS = 96;
-const LIGHTS = 40;
+const SLOTS = 144;
+const LIGHTS = 64;
 const MARGIN = 8; // tiles around the map that can be lit too
 const CELLS = [MAP_W + MARGIN * 2, MAP_H + MARGIN * 2];
 

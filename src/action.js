@@ -15,7 +15,7 @@ import { haptic } from './device.js';
  * `changed`: still things are gone or back. `coins(n, at, goal, grown)`: how many the hero has now, where he took the last one, the next
  * goal, and if the heap has just grown. `opened()`: the wall of the garden has fallen.
  */
-export function createAction({ scene, camera, world, kit, grid, cut, player, hero, props, shrine, bursts, look, lantern, calm, changed, coins, opened }) {
+export function createAction({ scene, camera, world, kit, grid, cut, player, hero, props, shrine, bursts, look, lantern, calm, life, quests, changed, coins, opened }) {
   const shake = createShake();
   const random = rng(Math.floor(Math.random() * 1e6) + 1);
   let still = 0; // until when the game stands still, in real milliseconds
@@ -62,7 +62,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
   let goal = null; // what the visitor has touched
   const stroke = createStroke(scene, player, {
     start() {
-      const to = goal ? Math.atan2(goal.x - hero.x, goal.z - hero.z) : aim(hero, player.facing, [...(shrine.open ? all : [...things, shrine.target(hero)]).filter((t) => !t.gone), ...creatures.around()]);
+      const to = goal ? Math.atan2(goal.x - hero.x, goal.z - hero.z) : aim(hero, player.facing, [...(shrine.open ? all : [...things, shrine.target(hero)]).filter((t) => !t.gone), ...creatures.around(), ...life.flatMap((l) => l.around?.() ?? [])]);
       goal = null;
       player.face(Math.sin(to), Math.cos(to));
       sfx.slash();
@@ -76,6 +76,8 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     const now = performance.now() / 1000;
     const broken = breakables.strike(hero, facing, now);
     const felt = creatures.strike(hero, facing);
+    const touched = Math.max(...life.map((l) => l.strike?.(hero, facing) ?? 0)); // how much of it the visitor feels, 0 to 1
+    quests.tell('strike', { x: hero.x, z: hero.z, facing });
     const blow = shrine.strike(hero, facing);
     const canes = shrine.mow(hero, facing, lean, now);
     if (blow) {
@@ -96,7 +98,8 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
       sfx.cane(canes[0]);
       haptic(18);
       feel(0.25, 0.045);
-    } else if (felt) feel(0.15);
+    } else if (touched) feel(touched, touched * 0.13);
+    else if (felt) feel(0.15);
     else if (torches.strike(facing)) haptic(14);
     else {
       // steel on a wall, or on something that does not break
@@ -141,6 +144,7 @@ export function createAction({ scene, camera, world, kit, grid, cut, player, her
     rehearse(on) {
       stroke.rehearse(on);
       shrine.rehearse(on);
+      for (const l of life) l.rehearse?.(on);
     },
     /** dt: seconds of the game, real: seconds of the visitor. Returns how many pixels to shift the picture, [right, up]. */
     update(dt, real, time) {

@@ -199,7 +199,7 @@ export function controlsHTML() {
 }
 
 // each room: the object a visitor is taken to, and its icon
-const PLACES = { entrance: ['welcome', 'scroll'], treasury: ['chest', 'chest'], bio: ['bio', 'book'], social: ['portal', 'portal'], shrine: ['sword', 'cherry'] };
+const PLACES = { entrance: ['welcome', 'scroll'], treasury: ['chest', 'chest'], bio: ['bio', 'book'], social: ['portal', 'portal'], trophies: ['trophies', 'trophy'], shrine: ['sword', 'cherry'], forge: ['anvil', 'anvil'], observatory: ['telescope', 'telescope'] };
 const roomButton = (id, small, attributes = '') =>
   `<button data-go="${PLACES[id][0]}"${attributes}>${iconHTML(PLACES[id][1])}<span>${t('rooms')[id]}<small>${small}</small></span></button>`;
 /** The buttons of the open panel that lead somewhere: to another panel, or on foot to an object. */
@@ -358,22 +358,21 @@ export const showAllSocials = panel(() => {
   );
 });
 
-// The map as buttons: a tap on a room walks there. `garden`: the visitor has found the secret garden.
+// The map as buttons: a tap on a room walks there. `knows(room)`: is it on the map? The secret ones are there once they are found.
 const plan = ROOMS.reduce((a, r) => ({ x0: Math.min(a.x0, r.x0), z0: Math.min(a.z0, r.z0), x1: Math.max(a.x1, r.x1), z1: Math.max(a.z1, r.z1) }));
 const onPlan = ({ x0, z0, x1, z1 }) => {
   const [w, h] = [plan.x1 - plan.x0 + 1, plan.z1 - plan.z0 + 1].map((n) => 100 / n);
   return `left:${(x0 - plan.x0) * w}%;top:${(z0 - plan.z0) * h}%;width:${(x1 - x0 + 1) * w}%;height:${(z1 - z0 + 1) * h}%`;
 };
-export const showMenu = panel((go, garden) => {
+export const showMenu = panel((go, knows) => {
   const m = t('menuItems');
-  const found = (r) => garden || !r.secret;
   openPanel(
     t('menuTitle'),
     `<div class="menu">
        <p>${t('menuBody')}</p>
        <div class="map" style="aspect-ratio:${plan.x1 - plan.x0 + 1}/${plan.z1 - plan.z0 + 1}">
-         ${CORRIDORS.filter(found).map((c) => `<i style="${onPlan(c)}"></i>`).join('')}
-         ${ROOMS.filter(found)
+         ${CORRIDORS.filter(knows).map((c) => `<i style="${onPlan(c)}"></i>`).join('')}
+         ${ROOMS.filter(knows)
            .map((r) => roomButton(r.id, m[r.id], ` class="${visited.has(r.id) ? '' : 'new'}"${r.id === currentRoomId ? ' aria-current="location"' : ''} style="${onPlan(r)};--c:${r.color}"`))
            .join('')}
        </div>
@@ -695,13 +694,14 @@ const FACE_COLORS = { H: '#5d60a0', D: '#23254c', S: '#80594f', C: '#363c72', W:
 export function createMinimap(grid, items) {
   const c = $('#minimap');
   const S = 4;
+  const ROWS = 27; // of the map in sight: the others come as the hero goes there
   c.width = W * S;
-  c.height = H * S;
+  c.height = ROWS * S;
   const g = c.getContext('2d');
   // explored map is drawn once into an offscreen layer and only redrawn when it changes
   const base = document.createElement('canvas');
   base.width = c.width;
-  base.height = c.height;
+  base.height = H * S;
   const bg = base.getContext('2d');
   const roomColor = Object.fromEntries(ROOMS.map((r) => [r.id, r.color]));
   const seen = Array.from({ length: H }, () => new Array(W).fill(false));
@@ -744,7 +744,7 @@ export function createMinimap(grid, items) {
         }
       }
     for (const r of ROOMS) {
-      if (grid.roomAt(r.x0, r.z0) !== r.id) continue; // nobody hears of the garden before its wall falls
+      if (!grid.knows(r)) continue; // nobody hears of a secret room before it is found
       if (visited.has(r.id)) {
         stamp(PLACES[r.id][1], r, '#1d1236');
         continue;
@@ -761,7 +761,10 @@ export function createMinimap(grid, items) {
   }
   function draw(px, pz, t, yaw) {
     if (dirty) redrawBase();
+    const up = Math.round(Math.min(H - ROWS, Math.max(0, pz + 0.5 - ROWS / 2)) * S);
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
+    g.translate(0, -up);
     g.drawImage(base, 0, 0);
     // what the camera sees
     const [ex, ez] = [px * S + S / 2, pz * S + S / 2];

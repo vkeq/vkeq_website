@@ -109,7 +109,7 @@ export function payoutColumns(ctx, at, random) {
         prompt() {
           asked = c;
           visited.read.add(i);
-          return (c.text[locale()] ??= `${monthLabel(c.payout.date)} · ${money(c.payout.amount)}`);
+          return (c.text[locale()] ??= `${monthLabel(c.payout.date)}: ${money(c.payout.amount)}`);
         },
         hitBox: [c.x, high / 2, c.z, c.half * 2, high, c.half * 2],
         sound: () => ['pile', c.note],

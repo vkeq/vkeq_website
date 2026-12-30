@@ -23,6 +23,12 @@ import { t, tr, onLangChange } from './i18n.js';
 import { CONFIG, IS_DRAFT } from './config.js';
 import { device, onDeviceChange, haptic } from './device.js';
 import { createJoystick } from './joystick.js';
+import { createQuests } from './quests/index.js';
+import { createSeals } from './quests/seals.js';
+import { createSlime } from './quests/slime.js';
+import { createCrow } from './quests/crow.js';
+import { createShadow } from './quests/shadow.js';
+import { showSky } from './telescope.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -35,7 +41,7 @@ const LEAN = 0.15; // how much closer the camera comes while something opens
 // which sound a category of anecdotes makes when you ask for "another one"
 const FACT_SOUND = { oil: 'barrel', futures: 'crate', gold: 'gold', books: 'shelf', trading: 'pc' };
 const WHITE = new THREE.Color('#ffffff');
-const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' };
+const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' }; // the others are of stone
 
 async function boot() {
   // none of this needs the 3D world: the legal sections open even where the game cannot start
@@ -146,6 +152,7 @@ async function boot() {
   }
 
   const verse = createDeck();
+  const quests = createQuests();
   const actions = {
     welcome() {
       hints.done('board');
@@ -172,27 +179,44 @@ async function boot() {
       action.gild(on);
       player.play('cheer', 1.3);
     },
+    gaze: after(250, showSky),
+    /** Somebody has found the way into a secret room (its id). `silent`: it was open already in another visit. */
+    open(id, silent) {
+      if (grid.knows({ to: id })) return;
+      grid.open(id);
+      world.reveal(id);
+      items.push(...(props.secret[id] ?? shrine.items));
+      engine.recast(scene);
+      minimap.refresh();
+      if (!silent) UI.toast(t('secretFound'));
+    },
   };
-  const props = buildProps(scene, grid, world, kit, actions);
+  const props = buildProps(scene, grid, world, kit, actions, quests);
   world.finish();
   const items = props.items;
   const bursts = createBursts(scene);
   const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
+  // whoever comes and goes for a quest. Each has update(seconds, dt, now), and strike(hero, facing) and around() if the katana can touch it
+  const life = [createSeals, createSlime, createCrow, createShadow].map((make) => make({ scene, world, grid, kit, cut, bursts, player, hero: pos, props, actions, quests, calm }));
   const action = createAction({
-    scene, camera, world, kit, grid, cut, player, hero: pos, props, shrine, bursts, look: engine.look.light, lantern, calm,
+    scene, camera, world, kit, grid, cut, player, hero: pos, props, shrine, bursts, look: engine.look.light, lantern, calm, life, quests,
     changed: () => engine.recast(scene),
     coins(n, at, goal, grown) {
       UI.takeCoin(n, onScreen(at.x, at.y, at.z), goal, calm.matches);
       if (grown) UI.toast(t('hoard'));
     },
     opened() {
-      grid.open();
-      items.push(...shrine.items);
-      engine.recast(scene);
-      minimap.refresh();
-      UI.toast(t('secretFound'));
+      actions.open('shrine');
+      quests.finish('garden', shrine.target(pos));
     },
   });
+  quests.on('done', ({ id }) =>
+    setTimeout(() => {
+      sfx.trophy();
+      haptic(30);
+      UI.toast(t('trophyWon')(t('quests')[id][0]));
+    }, 1700), // after the name of the passage it has opened
+  );
 
   // Click marker
   const marker = new THREE.Mesh(
@@ -212,6 +236,8 @@ async function boot() {
   UI.initHUD();
   $('#draft-badge').hidden = !IS_DRAFT;
   const minimap = UI.createMinimap(grid, items);
+  // what was found in another visit stays found
+  for (const [quest, room] of Object.entries({ garden: 'shrine', statues: 'forge', seals: 'observatory' })) if (quests.has(quest)) actions.open(room, true);
 
   // ---------------- World labels (HTML, anchored to 3D objects) ----------------
   const labelLayer = document.createElement('div');
@@ -227,7 +253,7 @@ async function boot() {
     labelLayer.appendChild(d);
     return d;
   });
-  const LEADS = { 'labels.toTreasury': 'treasury', 'labels.toLibrary': 'bio', 'labels.toPortals': 'social' };
+  const LEADS = { 'labels.toTreasury': 'treasury', 'labels.toLibrary': 'bio', 'labels.toPortals': 'social', 'labels.toTrophies': 'trophies' };
   const labelSizes = [];
   let inside = null; // the room the hero is in
   const labelText = (o, i) => {
@@ -403,7 +429,7 @@ async function boot() {
       return;
     }
     if (k === 'm') {
-      UI.showMenu(goTo, shrine.open);
+      UI.showMenu(goTo, grid.knows);
       return;
     }
     if (k === 'escape') return letGo();
@@ -505,7 +531,7 @@ async function boot() {
   btnStrike.addEventListener('click', (e) => !e.detail && swing()); // chosen with a key or a screen reader
   $('#btn-menu').addEventListener('click', () => {
     sfx.ui();
-    UI.showMenu(goTo, shrine.open);
+    UI.showMenu(goTo, grid.knows);
   });
   const btnMusic = $('#btn-music');
   const btnSfx = $('#btn-sfx');
@@ -650,6 +676,7 @@ async function boot() {
       sfx.room(rid);
       action.moved(rid);
       view.show(rid);
+      quests.tell('room', rid);
     }
     minimap.reveal(Math.round(pos.x), Math.round(pos.z), 4);
 
@@ -735,8 +762,11 @@ async function boot() {
 
     if (started) ambient(pos, view.view.yaw, currentRoom, world.torches);
 
+    // what everybody may want to know of this moment: where the hero is and what he does. `playing`: the visitor is in the game, no panel is open
+    const now = { x: pos.x, z: pos.z, speed, room: currentRoom, facing: player.facing, striking: action.busy, playing, camera };
     world.update(time, dt);
-    props.update(time, dt);
+    props.update(time, dt, now);
+    for (const l of life) l.update(time, dt, now);
     if (started) minimap.draw(pos.x, pos.z, time, view.view.yaw);
     updateLabels();
     // behind an open panel one frame in three is enough
@@ -744,9 +774,12 @@ async function boot() {
     resized = false;
   }
   // everything is drawn once now, also what is not in sight: nothing will have to stop later to prepare it
+  const secrets = Object.entries(world.hidden);
   action.rehearse(true);
+  for (const [, room] of secrets) room.visible = true;
   engine.warm(scene, camera, player.root.position);
   action.rehearse(false);
+  for (const [id, room] of secrets) room.visible = grid.knows({ to: id });
   state = 'ready';
   introText();
   frame();
@@ -787,6 +820,8 @@ async function boot() {
     cut,
     action,
     shrine,
+    quests,
+    actions,
     get walking() {
       return !!path;
     },
