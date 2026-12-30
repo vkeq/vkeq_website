@@ -36,10 +36,25 @@ function adminSave() {
   };
 }
 
+// The stylesheet comes after the first lines of the page: before them it would keep the squares of the sea from being there at once (see index.html).
+// The empty script makes every browser wait for it at that point.
+function styleAfterSea() {
+  return {
+    name: 'style-after-sea',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const [link] = html.match(/<link rel="stylesheet"[^>]*>/) || [];
+        return link && html.includes('<!-- style -->') ? html.replace(link, '').replace('<!-- style -->', `${link}<script> </script>`) : html;
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages serves the site from /<repo>/ unless a custom domain is set (see .github/workflows/deploy.yml)
   base: process.env.VITE_BASE || '/',
-  plugins: [adminSave()],
+  plugins: [adminSave(), styleAfterSea()],
   build: {
     chunkSizeWarningLimit: 900,
     rollupOptions: {

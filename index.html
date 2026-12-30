@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background: #0b0814">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -32,6 +32,46 @@
     <link rel="preload" href="/src/fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
+    <!-- Who taps "Dungeon" on the home arrives with #sea, under its water: the same squares are here from the first paint, nothing has to load. src/sea.js opens them.
+         Their colours, size and order are those of src/squares.js in vkeq-home: what changes here changes there. -->
+    <script>
+      if (location.hash === '#sea') {
+        history.replaceState(null, '', location.pathname + location.search);
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const BLUES = ['#071b33', '#0a2a4a', '#0d3a61', '#124c79', '#1b6193', '#2b7aae'];
+          const wide = 8 * Math.min(Math.ceil(innerWidth / 500), 3);
+          const tall = Math.ceil((innerHeight * 1.3 * wide) / innerWidth);
+          const own = (x, y) => {
+            let n = Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663);
+            n = Math.imul(n ^ (n >>> 13), 1274126177);
+            return ((n ^ (n >>> 16)) >>> 0) / 2 ** 32;
+          };
+          const sea = document.createElement('div');
+          sea.id = 'sea';
+          sea.style.cssText = 'position: fixed; z-index: 99; inset: 0 0 auto; height: 100vh; overflow: hidden; background: #0f3f66';
+          const paint = (colour) => {
+            const canvas = Object.assign(document.createElement('canvas'), { width: wide, height: tall });
+            canvas.style.cssText = 'position: absolute; top: 0; left: 0; width: 100vw; image-rendering: pixelated';
+            const c = canvas.getContext('2d');
+            for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++) (c.fillStyle = colour(x, y)), c.fillRect(x, y, 1, 1);
+            sea.append(canvas);
+            return canvas;
+          };
+          paint((x, y) => BLUES[Math.min(Math.max(Math.round(Math.max(4.2 - y * 0.3, 0.4) + (own(x, y) - 0.5) * 2.2), 0), 5)]);
+          for (const i of [0, 1, 2]) paint((x, y) => (own(x + 50, y + i) > 0.9 ? '#42b2ff55' : '#0000')).animate({ opacity: [0, 1, 0] }, { duration: 1500, delay: i * 500 - 1500 - (Date.now() % 1500), iterations: Infinity });
+          document.body.append(sea);
+          const [page, theme] = [document.documentElement, document.querySelector('meta[name="theme-color"]')];
+          const dark = theme.content;
+          page.style.background = theme.content = '#0f3f66';
+          sea.leave = () => {
+            page.style.background = theme.content = dark;
+            sea.remove();
+          };
+          setTimeout(() => (sea.animate({ opacity: 0 }, 400).onfinish = sea.leave), 5000); // the game has not come yet: what it says is under here
+        }
+      }
+    </script>
+    <!-- style -->
     <canvas id="game" aria-label="Interactive 3D dungeon"></canvas>
 
     <!-- HUD -->

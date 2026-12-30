@@ -24,6 +24,13 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   to the question on the first screen (`#ask`), except the answer. A new key goes in `KEYS` and in the Cookies text of `legal.js`.
 - `src/legal.js` – Privacy, Terms, Cookies, Contacts in both languages (`showLegal(page)` in ui.js; opened by any `<a href="#privacy">`,
   by the MENU entry and by the address `/#privacy`). Mailbox and profiles are written there too, not read from content.json.
+- `src/sea.js` – who taps "Dungeon" on the home (vkeq-home, another site) goes under its sea and arrives at `/#sea`. A few lines at the top of `<body>`
+  in `index.html` draw the same squares before anything else is loaded; `openSea()` breaks them into smaller ones when the first picture is ready (0.6 s),
+  and a timer takes them away after five seconds if the game does not come. The stylesheet stays under those lines (`styleAfterSea` in vite.config.js):
+  before them it would hold the first paint back. The rule of the squares must be the same in the two sites (`src/squares.js` there): 8 across for every
+  500 points of the window, 24 at most, from its top left corner (only the width counts, the bars of a phone come and go); six blues, one for each square
+  from its column and its row, the light ones above, two dark ones in the deep; a few lights that rise by one square at a time, by the clock; `#0f3f66` behind everything and in
+  `theme-color`. Six of their rows are written in the `check.mjs` of both sites.
 - `src/fonts/` – the two typefaces, complete and with their licences; nothing is asked to Google Fonts (the privacy text says so).
 - `src/map.js` – tile grid. `ROOMS` / `CORRIDORS` rectangles (x = column, z = row, cell (x,z) centred at world (x,0,z)). Walls are generated around floor. `findPath` = 8-dir BFS.
 - `src/render.js` – the engine: 1 shapes (colour, way it faces, distance) → 2 one light pass (moon, lamps, shadows, corner shade, outlines)

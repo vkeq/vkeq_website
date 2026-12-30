@@ -33,6 +33,7 @@ import { createBlade } from './quests/blade.js';
 import { createStir } from './stir.js';
 import { showSky } from './telescope.js';
 import { showPlaque, showQuests } from './questbook.js';
+import { openSea } from './sea.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -84,6 +85,7 @@ async function boot() {
   if (!engine) {
     state = kit ? 'unable' : 'broken';
     introText();
+    openSea();
     $('#start').addEventListener('click', () => location.reload());
     return;
   }
@@ -653,7 +655,7 @@ async function boot() {
     const dt = real * action.pace(); // the game almost stops for the moment of a blow
     const time = timer.getElapsed();
     clock.value = time;
-    const trying = !photo.pixelScale && entering < 1 && !trial.over;
+    const trying = !photo.pixelScale && entering < 1 && !trial.over && !$('#sea');
     if (trying && trial.watch(timer.getDelta())) resize();
 
     // ---- movement (keyboard has priority over click-to-walk) ----
@@ -842,6 +844,7 @@ async function boot() {
   introText();
   frame();
   document.body.classList.add('lit'); // the torches are on: the picture fades in
+  openSea();
 
   // Debug / automated screenshot hooks
   window.__dungeon = {

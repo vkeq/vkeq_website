@@ -26,6 +26,7 @@ import { STEPS } from '../src/marks.js';
 import { LOOKS, boxesOf, createPlayer } from '../src/player.js';
 import { QUESTS, among, createQuests, listed } from '../src/quests/index.js';
 import { LEVEL, createTrial, pixelSize, solid, time } from '../src/render.js';
+import { LONG, broken } from '../src/sea.js';
 import * as SKINS from '../src/skins.js';
 import { createSky } from '../src/sky.js';
 import { tube } from '../src/shapes.js';
@@ -927,6 +928,28 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   props.items[0].action();
   live(3);
   assert.deepEqual([goals.done, goals.told.map(([what, { n }]) => [what, n]), props.items.length], [['crow'], [['coins', 20]], 0]);
+}
+
+// ---- the squares of the sea: index.html draws the ones of the home, whose own check has the same numbers, and they open from the bottom up in time
+{
+  const BLUES = ['#071b33', '#0a2a4a', '#0d3a61', '#124c79', '#1b6193', '#2b7aae'];
+  const drawn = [];
+  const c = { fillRect: () => drawn.push(BLUES.indexOf(c.fillStyle)) };
+  const element = () => ({ style: {}, append() {}, animate() {}, getContext: () => c });
+  const page = { documentElement: element(), body: element(), createElement: element, querySelector: element };
+  const [, first] = readFileSync('index.html', 'utf8').match(/<script>([^]*?)<\/script>/);
+  const run = (hash, reduced) => new Function('location', 'history', 'matchMedia', 'document', 'innerWidth', 'innerHeight', 'setTimeout', first)({ hash }, { replaceState() {} }, () => ({ matches: reduced }), page, 390, 664, () => {});
+  run('#privacy', false);
+  run('#sea', true);
+  assert.equal(drawn.length, 0, 'only for who comes from the home, and not without movement');
+  run('#sea', false);
+  assert.deepEqual([0, 1, 2, 3, 16, 17].map((y) => drawn.slice(y * 8, y * 8 + 8).join('')), ['54344543', '53545443', '33344444', '24334234', '10010011', '10010010']);
+  for (const luck of [0, 0.5, 1]) {
+    for (let row = 0; row < 14; row++) {
+      assert.ok(broken(0, row, 13.6, luck) <= 0 && broken(LONG, row, 13.6, luck) >= 4, `row ${row} is late`);
+      assert.ok(!row || broken(0.3, row, 13.6, luck) >= broken(0.3, row - 1, 13.6, luck), 'the lower ones first');
+    }
+  }
 }
 
 console.log('check ok');
