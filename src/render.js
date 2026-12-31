@@ -569,7 +569,7 @@ export function createEngine(canvas) {
     warm(scene, camera, hero) {
       const culled = [];
       scene.traverse((o) => o.frustumCulled && ((o.frustumCulled = false), culled.push(o)));
-      render(scene, camera, hero);
+      render(scene, camera, hero, true); // the second light too: the first picture of the trial would stop to prepare it
       renderer.clear(); // where the title has no picture the screen is over the game, and this one has all the secrets in it
       for (const o of culled) o.frustumCulled = true;
     },
