@@ -545,6 +545,9 @@ body:has(#title) #hud * {
   color: var(--gold);
   text-shadow: var(--outline);
 }
+.plain #start[aria-busy] {
+  opacity: 0.5; /* it was heard: the game is almost there */
+}
 /* but first a second of dark: who turns the phone has the other picture before that */
 #intro.plain {
   animation: dark 0.01s 1s backwards;

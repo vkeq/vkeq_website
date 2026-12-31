@@ -970,7 +970,8 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
 
   // the lights wait for the game, then it says to press start; the picture opens in two halves
   const [drawn, places] = [[], []]; // which part of the sheet, and the row where the last one of each picture went: that is the one with the words
-  const g = new Proxy({}, { get: (_, what) => (what === 'canvas' ? {} : what === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : (...how) => what === 'drawImage' && (drawn.push(how.slice(1, 5).join()), places.push(how[6]))), set: () => true });
+  let [alpha, strong] = [1, 1]; // how strong the last one is
+  const g = new Proxy({}, { get: (_, what) => (what === 'canvas' ? {} : what === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : (...how) => what === 'drawImage' && ((strong = alpha), drawn.push(how.slice(1, 5).join()), places.push(how[6]))), set: (_, what, k) => (what === 'globalAlpha' && (alpha = k), true) });
   for (const [name, set] of Object.entries(SETS)) {
     const news = [];
     const painter = createPainter({ getContext: () => g }, () => ({ getContext: () => g }), false, (what) => news.push(what));
@@ -998,13 +999,18 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
     assert.ok(drawn.length, `${name}: a new size empties the canvas, and nobody sees it empty`);
     const way = [4.1, 4.2, 4.3, 4.4, 4.5, 4.6].map(at);
     assert.ok(way[0] < way[1] && way.at(-2) === way.at(-1), `${name}: ${way}`);
+    // somebody presses it before the game is all there: the words answer at once, and flash no more than three times a second
+    painter.press();
+    const answer = Array.from({ length: 24 }, (_, i) => (painter.draw(4.65 + i / 24), strong));
+    const flashes = answer.filter((k, i) => k > answer[i - 1]).length;
+    assert.ok(answer[0] < 0.5 && flashes > 1 && flashes < 4, `${name}: ${answer}`);
     painter.cut();
-    for (const t of [4.7, 5]) painter.draw(t);
+    for (const t of [5.7, 6]) painter.draw(t);
     assert.deepEqual(news, ['shown', 'shown'], `${name}: once for each size`);
     drawn.length = 0;
-    painter.draw(5.4);
+    painter.draw(6.4);
     assert.ok(drawn.length === 2 && !drawn.includes('0,0') && drawn[0] !== drawn[1], `${name}: the two halves go away`);
-    for (let t = 5.5; t < 5.8; t += 0.1) painter.draw(t);
+    for (let t = 6.5; t < 6.8; t += 0.1) painter.draw(t);
     assert.equal(news.pop(), 'gone', `${name}: the picture has opened`);
   }
 }

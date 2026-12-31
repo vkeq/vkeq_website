@@ -50,8 +50,8 @@ const TWICE = 250; // milliseconds between two presses of the same direction: a 
 const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' }; // the others are of stone
 
 const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
-/** Between two long pieces of work: the title screen is drawn, a finger is heard. A page that nobody looks at has no frames to wait for. */
-const breathe = () => Promise.race([new Promise((done) => requestAnimationFrame(() => setTimeout(done))), wait(0.1)]);
+/** Between two long pieces of work: the title screen is drawn, a finger is heard (it takes some milliseconds to come through). A page that nobody looks at has no frames to wait for. */
+const breathe = () => Promise.race([new Promise((done) => requestAnimationFrame(() => setTimeout(done, 8))), wait(0.1)]);
 
 /** Makes the game, behind the title screen: see `title` in title.js. */
 export async function boot(title) {
@@ -75,7 +75,6 @@ export async function boot(title) {
   }
   if (!engine) return title.is(kit ? 'unable' : 'broken');
   title.light(4);
-  prepareAudio();
   await breathe();
 
   // ---------------- Renderer ----------------
@@ -120,7 +119,10 @@ export async function boot(title) {
   const grid = buildGrid();
   const cut = createCutaway();
   const world = buildWorld(scene, grid, kit, cut);
-  await breathe();
+  title.light(5);
+  /** Between two long pieces of work: the card begins to make the programs of what is new, and see breathe() */
+  const rest = () => (engine.prepare(scene), breathe());
+  await rest();
 
   const player = createPlayer(kit);
   player.root.scale.setScalar(1.12);
@@ -204,11 +206,40 @@ export async function boot(title) {
     },
   };
   const bursts = createBursts(scene);
-  const props = buildProps(scene, grid, world, kit, actions, quests, bursts);
-  world.finish();
+
+  // ---------------- PRESS START ----------------
+  // The rooms are made behind the title, while one reads it. Who presses before they are all there is heard at once, and comes in as soon as they are.
+  await rest(); // a tap from when the page was stuck is heard now, and does not start the game
+  title.is('ready');
+  const button = $('#start');
+  if (document.activeElement === document.body) button.focus(); // or somebody is about to answer the question with the keyboard
+  let started = false;
+  const wanted = new Promise((ok) =>
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      initAudio(); // now: a browser lets sounds begin only while it hears a finger
+      title.pressed();
+      ok();
+    }),
+  );
+  $('#intro').addEventListener('click', (e) => e.target.closest('.intro-foot') || button.click());
+  window.addEventListener('keydown', (e) => {
+    // unless a panel is open or the focus is on another control, which wants the key for itself
+    if (started || !['Enter', ' '].includes(e.key) || UI.isPanelOpen() || e.target.closest?.('a, button:not(#start)')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation(); // or the same key is the first one of the game too
+    button.click();
+  });
+  prepareAudio();
   await breathe();
+
+  // ---------------- Rooms ----------------
+  const props = await buildProps(scene, grid, world, kit, actions, quests, bursts, rest);
+  world.finish();
+  await rest();
   const items = props.items;
   const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
+  await rest();
   // whoever comes and goes for a quest. Each has update(seconds, dt, now), and strike(hero, facing) and around() if the katana can touch it
   const life = [createSeals, createSlime, createCrow, createShadow, createBlade].map((make) => make({ scene, world, grid, kit, cut, bursts, player, hero: pos, props, actions, quests, calm }));
   const action = createAction({
@@ -242,6 +273,7 @@ export async function boot(title) {
   marker.rotation.z = Math.PI / 4;
   marker.visible = false;
   scene.add(marker);
+  await rest();
 
   engine.settle(scene, (lamp, x, z) => sees(grid, lamp.x, lamp.z, x, z));
   // phones take the graphics away from a page left in the background: three.js brings all back but what is drawn only once
@@ -440,22 +472,12 @@ export async function boot(title) {
 
   // ---------------- Input ----------------
   const keys = new Set();
-  let ready = false; // all is made: who presses start comes in
-  let started = false;
   let opened = 0; // when the title is out of the way
   let pressed = { t: -TWICE }; // the last direction, and when
   const joystick = createJoystick($('#stick'), canvas, { onStart: () => (initAudio(), stopPath()), tap, flick: roll });
 
   window.addEventListener('keydown', (e) => {
-    if (!started) {
-      // unless a panel is open or the focus is on another control, which wants the key for itself
-      if ((e.key === 'Enter' || e.key === ' ') && !UI.isPanelOpen() && !e.target.closest?.('a, button:not(#start)')) {
-        e.preventDefault();
-        start();
-      }
-      return;
-    }
-    if (UI.isPanelOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!started || UI.isPanelOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if ((k === ' ' || k === 'enter') && e.target.closest?.('a, button')) return; // that button is chosen with the keyboard
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
@@ -590,7 +612,6 @@ export async function boot(title) {
 
   // ---------------- Start ----------------
   async function start() {
-    if (!ready || started) return;
     started = true;
     title.leave();
     opened = performance.now() + CUT.end * 1000;
@@ -618,11 +639,6 @@ export async function boot(title) {
     sfx.board();
     actions.welcome();
   }
-  $('#start').addEventListener('click', (e) => {
-    e.stopPropagation();
-    start();
-  });
-  $('#intro').addEventListener('click', (e) => e.target.closest('.intro-foot') || start());
 
   // ---------------- Loop ----------------
   let nearest = null;
@@ -659,7 +675,7 @@ export async function boot(title) {
     const time = timer.getElapsed();
     clock.value = time;
     if (title.covers && trial.over && frames) return; // nobody would see it
-    const trying = !photo.pixelScale && entering < 1 && !trial.over && !$('#sea');
+    const trying = !photo.pixelScale && !trial.over && !$('#sea');
     if (trying && trial.watch(timer.getDelta())) resize();
 
     // ---- movement (keyboard has priority over click-to-walk) ----
@@ -842,15 +858,10 @@ export async function boot(title) {
   const secrets = Object.entries(world.hidden);
   action.rehearse(true);
   for (const [, room] of secrets) room.visible = true;
-  await breathe();
+  await rest();
   engine.warm(scene, camera, player.root.position);
   action.rehearse(false);
   for (const [id, room] of secrets) room.visible = grid.knows({ to: id });
-  title.light(5);
-  await wait(0.1); // a tap from when the page was stuck is heard now, and does not start the game
-  ready = true;
-  title.is('ready');
-  if (document.activeElement === document.body) $('#start').focus(); // or somebody is about to answer the question with the keyboard
 
   // Debug / automated screenshot hooks
   window.__dungeon = {
@@ -881,7 +892,6 @@ export async function boot(title) {
     view: view.view,
     player,
     goTo,
-    start,
     items,
     grid,
     cut,
@@ -899,6 +909,7 @@ export async function boot(title) {
       walk.stop();
     },
   };
-  await breathe(); // the page takes its own words away before the first picture of the game, which can be slow
+  await breathe();
   frame();
+  wanted.then(start);
 }

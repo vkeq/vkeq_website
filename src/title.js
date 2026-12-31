@@ -129,10 +129,16 @@ const title = {
   /** 'ready', 'broken' if something did not arrive, 'unable' if this browser has no WebGL 2. */
   is(now) {
     state = now;
+    start.ariaBusy = null;
     speak();
     if (device.touch) for (const src of [wide, tall]) new Image().src = src; // now that there is time: for who turns the phone
   },
-  /** Somebody has pressed start. */
+  /** Somebody has pressed start: the words say that it was heard, until the game is all there. */
+  pressed() {
+    start.ariaBusy = 'true';
+    tell('press');
+  },
+  /** The game is behind it: it opens. */
   leave() {
     removeEventListener('resize', layAgain);
     strip.disconnect();

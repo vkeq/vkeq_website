@@ -1,5 +1,5 @@
 // Habits of real people that broke something once: a tap that closes a panel, a key held down, a trackpad, a window that
-// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once, a tap before PRESS START and two on it, coming from the home.
+// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once, a tap before PRESS START, one as soon as it is there and two on it, coming from the home.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/habits.cjs [phone,desk]
 const { chromium, devices } = require('playwright');
 const start = require('../start.cjs');
@@ -25,7 +25,7 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     p.on('pageerror', (e) => ok(false, e.message));
     p.on('console', (m) => m.type() === 'error' && ok(false, m.text()));
     await p.goto(URL + from);
-    await p.waitForSelector('#start.ready', { timeout: 45000 });
+    await p.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
     return p;
   };
   const middle = (p, what) =>
@@ -257,6 +257,31 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     await hasty.waitForTimeout(500);
     ok(!(await hasty.evaluate(() => window.late)), 'a click from before PRESS START arrives after it');
     await hasty.close();
+
+    // who presses as soon as it says so is heard at once, and comes in by himself when the rooms are there. The key is not the first stroke of the game too
+    const early = await b.newPage();
+    early.on('pageerror', (e) => ok(false, e.message));
+    await early.addInitScript(() => {
+      window.__seen = [];
+      new MutationObserver(() => {
+        const [button, title] = [document.querySelector('#start'), document.querySelector('#intro')];
+        if (button?.matches('.ready') && !window.__seen.length) {
+          window.__seen.push(['ready', !!window.__dungeon]);
+          setTimeout(() => {
+            document.activeElement.blur();
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+            window.__seen.push(['heard', button.ariaBusy, title.className]);
+          });
+        }
+        if (title?.matches('.gone') && window.__seen.length === 2) window.__seen.push(['open', !!window.__dungeon, window.__dungeon?.action.busy]);
+      }).observe(document, { subtree: true, attributes: true, childList: true });
+    });
+    await early.goto(URL);
+    await early.waitForFunction(() => window.__seen.length > 2, null, { timeout: 45000 });
+    const seen = JSON.stringify(await early.evaluate(() => window.__seen));
+    ok(seen === '[["ready",false],["heard","true",""],["open",true,false]]', `an early press: ${seen}`);
+    await early.waitForFunction(() => !document.querySelector('#title') && window.__dungeon.renderer.info.render.frame > 9, null, { timeout: 30000 });
+    await early.close();
 
     const p = await open({ viewport: { width: 1000, height: 640 } });
     await start(p);

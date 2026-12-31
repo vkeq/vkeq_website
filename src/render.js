@@ -344,11 +344,14 @@ const caster = new THREE.ShaderMaterial({
 });
 const FLAT = 1 << LAYER.flat;
 const toMap = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+const blind = new THREE.Camera(); // it sees no lamp: three.js would make its programs for so many of them, and then again when they do not count
+blind.layers.disableAll();
 
 export function createEngine(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // END makes the last colours. With anything else three.js wants every program twice, for a target and for the screen
   renderer.info.autoReset = false;
   renderer.setOpaqueSort((a, b) => (a.object.layers.mask === FLAT) - (b.object.layers.mask === FLAT) || a.material.id - b.material.id || a.materialVariant - b.materialVariant || a.z - b.z); // floors last: most of them are covered
   const gl = renderer.getContext();
@@ -538,6 +541,11 @@ export function createEngine(canvas) {
     resize,
     render,
     look: { light: u, end: end.uniforms },
+    /** Asks the card for the programs of all that is there by now: it makes them, more than one at a time, while we do something else. */
+    prepare(scene) {
+      adopt(scene);
+      if (!gl.isContextLost()) renderer.compile(scene, blind); // a phone may have taken it away: then all is made again when it gives it back
+    },
     /** Call once when everything is in its place. `sees(lamp, x, z)`: does the light of that lamp reach that tile? */
     settle(scene, sees) {
       adopt(scene);
@@ -558,6 +566,7 @@ export function createEngine(canvas) {
     quality(level) {
       light.fragmentShader = whole(LIGHT(level === 'high' ? 16 : 8));
       light.needsUpdate = true;
+      for (quad.material of [light, bright, blur, end]) renderer.compile(quad, flatCamera);
     },
   };
 }
@@ -569,7 +578,8 @@ export function createEngine(canvas) {
 export const pixelSize = (w, h, density, coarser = 0) => Math.max(2, Math.round((Math.min(w, h) * density) / 540)) + coarser;
 
 /**
- * Is this machine quick enough for pixels that fine? Asked once, on the first screen: while one plays the picture never changes.
+ * Is this machine quick enough for pixels that fine? Asked once, with the first pictures: behind the title, or in the first seconds of the
+ * game for who was in a hurry. After that the picture never changes.
  * `coarser` is how much to add to `pixelSize`. It counts how long most of the frames take, so a hiccup means nothing, and what does not
  * help (a battery saver, an old processor) is taken back.
  */
