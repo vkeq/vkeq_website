@@ -40,7 +40,7 @@ export const rowOf = (p, y, core, roof, floor) => roof + y + Math.round(p.give *
 export function createPainter(canvas, blank, still, tell) {
   const c = canvas.getContext('2d');
   const paper = (w, h) => blank(w, h).getContext('2d');
-  let [sheet, dark, set, shade] = []; // all the pieces, the same in the night, where each one is (see sets.json), the dark strip under the words
+  let [sheet, set, shade] = []; // all the pieces, where each one is (see sets.json), the dark strip under the words
   let [W, H, roof, floor, goal] = [1, 1, 0, 1, 1]; // what matters is between roof and floor. `goal`: where the floor is going, since the strip has changed
   let [wanted, words] = [0, -1]; // how many lights the game has asked for, and in which language it says to press start
   const born = []; // when each light came on
@@ -59,14 +59,14 @@ export function createPainter(canvas, blank, still, tell) {
   const X = (x) => Math.floor(W / 2) + x;
   const Y = (p, y) => rowOf(p, y, set.core, roof, floor);
   /** Draws a picture of a piece, k = 0 to 1 of it. */
-  function put(p, frame, k = 1, x = X(p.x), y = Y(p, p.y), from = sheet) {
+  function put(p, frame, k = 1, x = X(p.x), y = Y(p, p.y)) {
     c.globalAlpha = k;
-    c.drawImage(from, ...p.frames[frame % p.frames.length], p.w, p.h, x, y, p.w, p.h);
+    c.drawImage(sheet, ...p.frames[frame % p.frames.length], p.w, p.h, x, y, p.w, p.h);
     c.globalAlpha = 1;
   }
-  /** `night`: the same piece as it is in the dark. Without it, it is only darker. */
+  /** `night`: the same piece as it is in the dark. */
   function lit(p, frame, k, night) {
-    if (k < 1) night ? put(night, frame) : put(p, frame, 1, X(p.x), Y(p, p.y), dark);
+    if (k < 1) put(night, frame);
     if (k) put(p, frame, k);
   }
   const dot = (x, y, colour, w = 1, h = 1) => ((c.fillStyle = colour), c.fillRect(Math.round(x), Math.round(y), w, h));
@@ -112,7 +112,6 @@ export function createPainter(canvas, blank, still, tell) {
 
     if (!without) {
       lit(hero, still ? 0 : Math.floor(t * 7), Math.max(gold, (level(2) + level(3)) * 0.2), dusk);
-      if (hero.blink && !still && t % 4.3 < 0.13) c.drawImage(sheet, ...hero.blink.slice(2), X(hero.blink[0]), Y(hero, hero.blink[1]), ...hero.blink.slice(4));
       glints(hero, gold);
     }
     c.drawImage(shade, 0, 0); // over him too: nothing bright is under the words of the strip
@@ -165,6 +164,8 @@ export function createPainter(canvas, blank, still, tell) {
     const { hero } = set;
     halves = { x: X(hero.x + (hero.w >> 1)), y: Y(hero, hero.y + Math.round(hero.h * 0.45)) };
     paint(true);
+    halves.whole = paper(W, H);
+    halves.whole.drawImage(canvas, 0, 0);
     for (const half of ['above', 'under']) {
       const g = paper(W, H);
       g.drawImage(canvas, 0, 0);
@@ -184,9 +185,8 @@ export function createPainter(canvas, blank, still, tell) {
     const far = Math.round(k * (H + (W / 2) * slope()));
     const aside = Math.round(far * slope() * 0.4);
     c.clearRect(0, 0, W, H);
-    c.drawImage(halves.above, -aside, -far);
-    c.drawImage(halves.under, aside, far);
-    if (k) return;
+    if (k) return c.drawImage(halves.above, -aside, -far), c.drawImage(halves.under, aside, far);
+    c.drawImage(halves.whole.canvas, 0, 0); // the edges come with the line
     const to = clamp((s - CUT.line) / (CUT.hold - CUT.line)) * W;
     for (let x = 0; x < to; x++) {
       const thick = 1 + Math.round((s < CUT.hold ? 4 : 2) * Math.sin((Math.PI * x) / W));
@@ -198,7 +198,7 @@ export function createPainter(canvas, blank, still, tell) {
   return {
     /** `now`: seconds. */
     draw(now) {
-      if (!set) return;
+      if (!set || !shade) return; // the pictures and their size come in two messages
       t = now;
       if (cutting) {
         cutAt ||= t; // the stroke begins with the first picture after the touch
@@ -215,26 +215,19 @@ export function createPainter(canvas, blank, still, tell) {
       if (fresh) (fresh = false), tell('shown');
     },
     /** The pictures: others, when the screen is turned. */
-    dress(newSheet, newSet) {
-      [sheet, set, ray, last] = [newSheet, newSet, null, -1];
-      const g = paper(sheet.width, sheet.height);
-      g.drawImage(sheet, 0, 0);
-      g.globalCompositeOperation = 'source-atop';
-      g.globalAlpha = 0.72;
-      g.fillStyle = '#0d0b34';
-      g.fillRect(0, 0, sheet.width, sheet.height);
-      dark = g.canvas;
-    },
+    dress: (newSheet, newSet) => ([sheet, set, ray, last] = [newSheet, newSet, null, -1]),
     resize(w, h, up, down) {
       if (still || w !== W || h !== H) floor = down;
       [W, H, roof, goal] = [w, h, up, down];
       [canvas.width, canvas.height] = [W, H];
       const g = paper(W, H);
       const pixels = g.createImageData(W, H);
-      for (let y = Math.max(0, down - 12); y < H; y++) for (let x = 0; x < W; x++) pixels.data.set([11, 9, 38, 255 * step(clamp((y - down + 12) / 15) * (5 / 6), 6, x, y)], (y * W + x) * 4);
+      const most = W > H ? 1 : 5 / 6; // in the wide picture the fringe of the carpet is behind the words
+      for (let y = Math.max(0, down - 12); y < H; y++) for (let x = 0; x < W; x++) pixels.data.set([11, 9, 38, 255 * step(clamp((y - down + 12) / 15) * most, 6, x, y)], (y * W + x) * 4);
       g.putImageData(pixels, 0, 0);
       shade = g.canvas;
       [last, fresh] = [-1, true];
+      if (set) paint(); // now: a new size has emptied the canvas, and like that it would be seen
     },
     /** The game has come this far: n lights are on. */
     light: (n) => (wanted = Math.max(wanted, n)),
@@ -250,7 +243,7 @@ export function setUp(canvas, blank, still, tell) {
   const painter = createPainter(canvas, blank, still, (news) => ((going = news !== 'gone'), tell(news)));
   requestAnimationFrame(function draw(now) {
     painter.draw(now / 1000);
-    if (going) requestAnimationFrame(draw);
+    if (going && canvas.isConnected !== false) requestAnimationFrame(draw); // without the stroke only the page says that it is over: it takes the canvas away
   });
   return painter;
 }

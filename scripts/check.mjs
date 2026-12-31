@@ -956,7 +956,7 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
 // ---- the title screen: on every screen the name and PRESS START are whole, over the strip with the question
 {
   const SETS = JSON.parse(readFileSync('src/title/sets.json', 'utf8'));
-  const screens = [[390, 664, 3, 106], [390, 844, 3, 40], [360, 880, 3, 40], [320, 460, 2, 106], [360, 640, 3, 106], [750, 342, 3, 72], [844, 390, 3, 72], [667, 331, 2, 72], [568, 232, 2, 40], [820, 1080, 2, 74], [1024, 698, 2, 74], [1000, 600, 1, 74], [1440, 810, 1, 48], [1920, 1080, 1, 48], [3440, 1300, 1, 48], [500, 900, 1, 106]];
+  const screens = [[390, 664, 3, 106], [390, 844, 3, 40], [360, 880, 3, 40], [320, 460, 2, 106], [360, 640, 3, 106], [750, 342, 3, 72], [844, 390, 3, 72], [667, 331, 2, 72], [568, 232, 2, 40], [820, 1080, 2, 74], [1024, 698, 2, 74], [1000, 600, 1, 74], [1440, 810, 1, 48], [1920, 1080, 1, 48], [3440, 1300, 1, 48], [1600, 480, 1, 48], [500, 900, 1, 106]];
   for (const [w, h, dots, strip] of screens) {
     const { name, k, W, H, roof, floor } = fit(w * dots, h * dots, 41 * dots, strip * dots);
     const { core, name: title, start } = SETS[name];
@@ -974,12 +974,18 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   for (const [name, set] of Object.entries(SETS)) {
     const news = [];
     const painter = createPainter({ getContext: () => g }, () => ({ getContext: () => g }), false, (what) => news.push(what));
-    painter.resize(480, 270, 0, 254);
+    drawn.length = 0;
     painter.dress({ width: 9, height: 9 }, set);
-    const sees = (piece, t) => ((drawn.length = 0), painter.draw(t), drawn.includes([...set[piece].frames[0], set[piece].w, set[piece].h].join()));
+    painter.draw(0);
+    assert.ok(!drawn.length, `${name}: nobody has said yet how large it is`);
+    painter.resize(480, 270, 0, 254);
+    const sees = (piece, t) => ((drawn.length = 0), painter.draw(t), set[piece].frames.some((f) => drawn.includes([...f, set[piece].w, set[piece].h].join())));
     painter.light(4);
     painter.say(0);
-    for (let t = 0.1; t < 2; t += 0.1) painter.draw(t);
+    painter.draw(0.1);
+    assert.ok(!sees('torch', 0.2), `${name}: first the lanterns`);
+    for (let t = 0.3; t < 1.9; t += 0.1) painter.draw(t);
+    assert.ok(sees('torch', 1.9), `${name}: then the torches`);
     assert.ok(!sees('chest', 2) && !sees('start', 2.1), `${name}: the gold waits for the game`);
     painter.light(5);
     assert.ok(!sees('start', 2.2), `${name}: not before the last light`);
@@ -987,7 +993,9 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
     assert.ok(sees('start', 4), `${name}: then it says to press start`);
     // the question is answered: the picture goes down with the strip, a bit at a time
     const at = (t) => ((drawn.length = 0), painter.draw(t), places.at(-1));
+    drawn.length = 0;
     painter.resize(480, 270, 0, 264);
+    assert.ok(drawn.length, `${name}: a new size empties the canvas, and nobody sees it empty`);
     const way = [4.1, 4.2, 4.3, 4.4, 4.5, 4.6].map(at);
     assert.ok(way[0] < way[1] && way.at(-2) === way.at(-1), `${name}: ${way}`);
     painter.cut();

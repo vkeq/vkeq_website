@@ -350,6 +350,10 @@ window.draw = async () => {
     each(199, 114, 201, 117, (x, y) => on.put(x, y, LEAK[y - 114]));
   }
   const layers = { night, torches: torchlit, gold: golden(lids.at(-1)) };
+  each(274, 100, 298, 118, (x, y) => { // the window behind the bear is walled up: beside his head its glass would look like blue ears
+    const c = raw.night.get(x, y);
+    if (c[2] > 80 && c[0] < c[2] * 0.45 && !statue(of(x, y))) for (const on of Object.values(layers)) on.put(x, y, on.get(x + 22, y));
+  });
 
   // ---------------- the treasure, coin by coin, in the three lights ----------------
   // a coin in five lights, from the brightest: its light, its gold, its mark, its shade, and what is between the coins
@@ -366,7 +370,7 @@ window.draw = async () => {
   const paint = (x, y, gold, moon = cold(gold), torch = moon) => [moon, torch, gold].forEach((c, i) => Object.values(layers)[i].put(x, y, c));
   // the heaps: `line` and `foot` where they begin and end (see hall.heap), `size` of their coins, `behind`: only things farther than that (z in the room) are covered, `side`: of the chest
   const HEAPS = [
-    { line: [[-62, 226], [-50, 214], [-40, 202], [-28, 190], [-14, 176], [0, 168], [10, 163], [20, 159], [34, 160], [44, 166], [52, 176], [64, 184], [74, 195], [86, 205], [96, 217], [102, 223]], foot: (x) => 230 - ((x - 20) / 82) ** 2 * 7, size: 1, behind: 99, side: 1 },
+    { line: [[-46, 226], [-34, 214], [-24, 202], [-12, 190], [2, 176], [16, 168], [26, 163], [36, 159], [50, 160], [60, 166], [68, 176], [80, 184], [90, 195], [102, 205], [112, 217], [118, 223]], foot: (x) => 230 - ((x - 36) / 82) ** 2 * 7, size: 1, behind: 99, side: 1 },
     { line: [[38, 139], [46, 131], [54, 123], [61, 115], [68, 110], [75, 109], [81, 113], [88, 121], [95, 129], [104, 138]], foot: (x) => 141 - ((x - 71) / 33) ** 2 * 4, size: 0, behind: 5, side: 1 },
     { line: [[296, 139], [303, 131], [311, 126], [318, 119], [326, 115], [334, 118], [342, 126], [351, 131], [360, 139]], foot: (x) => 141 - ((x - 328) / 32) ** 2 * 4, size: 0, behind: 5, side: -1 },
   ];
@@ -378,7 +382,7 @@ window.draw = async () => {
       paint(x, y, c, cold(lit(0.45 + side * u * 0.35 + v * 0.7, luck, part), 1), red(c, size ? 0.6 : 1)); // the chest is on one side of it, the windows on the other
     }
   }
-  for (const [kind, X, Y, tall] of [['crown', 24, 166], ['cup', 53, 185], ['ruby', 46, 182], ['emerald', 16, 194], ['sapphire', 66, 204], ['ruby', 24, 208], ['stack', 97, 222, 5], ['stack', 105, 226, 3], ['stack', 89, 227, 2]])
+  for (const [kind, X, Y, tall] of [['crown', 40, 166], ['cup', 69, 185], ['ruby', 62, 182], ['emerald', 32, 194], ['sapphire', 82, 204], ['ruby', 40, 208], ['stack', 109, 222, 5], ['stack', 117, 226, 3], ['stack', 101, 227, 2]])
     for (const [x, y, c] of hall.jewel(kind, X, Y, tall)) paint(x, y, c, cold(c), red(c, 0.6));
   ['.ll', 'lw.', 'lw.', 'l..'].forEach((row, y) => [...row].forEach((c, x) => c !== '.' && layers.gold.put(301 + x, 189 + y, rgb(c === 'w' ? '#e4ccff' : '#9a62e6')))); // the vase is polished
   const horns = sheet(20, 12, 124, 112);
@@ -506,8 +510,8 @@ window.draw = async () => {
   return {
     core: 196,
     room: piece([layers.night, layers.torches, layers.gold], ROOM, GIVE, {
-      glints: [[-168, 147], [-152, 171], [-142, 173], [-98, 210], [-181, 184], [-94, 113], [-62, 110], [77, 104], [-30, 143], [35, 136], [139, 118], [109, 176]],
-      cold: [[-13, 88], [-168, 147], [-61, 109], [139, 161], [153, 125], [-177, 165]], // in the moonlight
+      glints: [[-152, 147], [-136, 171], [-126, 173], [-86, 210], [-165, 184], [-94, 113], [-62, 110], [77, 104], [-30, 143], [35, 136], [139, 118], [102, 184]],
+      cold: [[-13, 88], [-152, 147], [-61, 109], [139, 161], [153, 125], [-161, 165]], // in the moonlight
       embers: [0, 92, 34],
     }),
     torch: { x: 0, y: 0, give: GIVE, w: flames[0].W, h: flames[0].H, pictures: flames.map((f) => f.data), at: FLAMES.map((x) => [x - 200 - 4, 90 - TOP]) },

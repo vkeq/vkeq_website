@@ -61,6 +61,7 @@ function end() {
   worker?.terminate();
   canvas.remove();
   said.clear(); // the pictures are 5 MB
+  painter = () => {}; // and who drew them here keeps them too
 }
 
 // ---------------- where it goes ----------------
@@ -75,8 +76,11 @@ async function lay() {
   const above = parseFloat(getComputedStyle($('#lang')).top) + (device.phone ? 34 : 24);
   kept = foot.getBoundingClientRect().height;
   const { name, k, W, H, roof, floor } = fit(innerWidth * dots, innerHeight * dots, above * dots, kept * dots);
+  const { core, start: words } = SETS[name];
+  const size = k / dots; // of a pixel of the drawing
+  Object.assign(start.style, { top: `${rowOf(words, words.y, core, roof, floor) * size}px`, height: `${words.h * size}px`, minWidth: `${words.w * size}px` }); // before the picture: it says that it is loading
   if (name !== dressed) {
-    if (dressed) see(false), start.removeAttribute('style'); // the screen has been turned, and the picture that fits it is not here yet
+    if (dressed) see(false); // the screen has been turned, and the picture that fits it is not here yet
     const picture = new Image();
     picture.src = { wide, tall }[name];
     await new Promise((ok, no) => Object.assign(picture, { onload: ok, onerror: no })); // not decode(): in a tab behind another one it does not answer
@@ -85,10 +89,7 @@ async function lay() {
     tell('dress', sheet, SETS[(dressed = name)]);
   }
   tell('resize', W, H, roof, floor);
-  const { core, start: words } = SETS[name];
-  const size = k / dots; // of a pixel of the drawing
   Object.assign(canvas.style, { width: `${W * size}px`, height: `${H * size}px` });
-  Object.assign(start.style, { top: `${rowOf(words, words.y, core, roof, floor) * size}px`, height: `${words.h * size}px`, minWidth: `${words.w * size}px` });
 }
 const lost = (e) => console.error(e); // without its picture the screen says the same in plain words
 const layAgain = () => lay().catch(lost);

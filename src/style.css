@@ -575,7 +575,7 @@ body:has(#title) #hud * {
 }
 @media (max-width: 560px) {
   .intro-foot:has(#ask:not([hidden])) {
-    --strip: 106px;
+    --strip: 106.5px;
   }
 }
 .intro-foot:has(#legal:empty) {
@@ -1746,7 +1746,7 @@ html[data-device='phone'][data-orient='landscape'] .intro-foot:has(#ask:not([hid
   --strip: 72px;
 }
 html[data-device='phone'][data-orient='portrait'] .intro-foot:has(#ask:not([hidden])) {
-  --strip: 106px;
+  --strip: 106.5px;
 }
 html[data-device='phone'] #ask-text {
   font-size: 15px;

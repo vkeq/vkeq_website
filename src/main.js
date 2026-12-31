@@ -441,6 +441,7 @@ export async function boot(title) {
   const keys = new Set();
   let ready = false; // all is made: who presses start comes in
   let started = false;
+  let opened = 0; // when the title is out of the way
   let pressed = { t: -TWICE }; // the last direction, and when
   const joystick = createJoystick($('#stick'), canvas, { onStart: () => (initAudio(), stopPath()), tap, flick: roll });
 
@@ -500,7 +501,7 @@ export async function boot(title) {
   }
   // A tap (or a click) goes there, or to the object under the finger. Turning the view is in camera.js.
   function tap(x, y) {
-    if (entering < (CUT.end - CUT.open) / ENTER) return; // the picture is still opening: start was pressed twice
+    if (performance.now() < opened) return; // the picture is still opening: start was pressed twice
     if (coming?.lean < 0) return openNow(); // the columns rise only once, but not everybody wants to look at them
     // a word leads to its own thing, not to what is behind it: the gold sign over the board, and the names in the air
     const on = (el) => ((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)(el.getBoundingClientRect());
@@ -591,6 +592,7 @@ export async function boot(title) {
     if (!ready || started) return;
     started = true;
     title.leave();
+    opened = performance.now() + CUT.end * 1000;
     const [line, open] = [wait(CUT.line), wait(CUT.open)]; // from now, like the picture
     $('#hud').hidden = false; // behind the title, like all the game
     taken = UI.hudBoxes();
@@ -848,7 +850,6 @@ export async function boot(title) {
   ready = true;
   title.is('ready');
   if (document.activeElement === document.body) $('#start').focus(); // or somebody is about to answer the question with the keyboard
-  frame();
 
   // Debug / automated screenshot hooks
   window.__dungeon = {
@@ -897,4 +898,6 @@ export async function boot(title) {
       walk.stop();
     },
   };
+  await breathe(); // the page takes its own words away before the first picture of the game, which can be slow
+  frame();
 }
