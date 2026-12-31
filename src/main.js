@@ -230,6 +230,7 @@ export async function boot(title) {
     e.stopImmediatePropagation(); // or the same key is the first one of the game too
     button.click();
   });
+  await breathe(); // the page takes its own words away: the picture has them now
   prepareAudio();
   await breathe();
 
@@ -675,8 +676,9 @@ export async function boot(title) {
     const time = timer.getElapsed();
     clock.value = time;
     if (title.covers && trial.over && frames) return; // nobody would see it
-    const trying = !photo.pixelScale && !trial.over && !$('#sea') && !UI.isPanelOpen(); // behind a panel most frames are not drawn
-    if (trying && trial.watch(timer.getDelta())) resize();
+    const still = pos.x === SPAWN.x && pos.z === SPAWN.z; // from the first step on, the picture never changes
+    const trying = still && !photo.pixelScale && !trial.over && !$('#sea') && !UI.isPanelOpen(); // behind a panel most frames are not drawn
+    if (trying && trial.watch(timer.getDelta(), title.covers ? 1 / 38 : 1 / 28)) resize(); // who is in the game already sees the picture change: only a slow one is worth it
 
     // ---- movement (keyboard has priority over click-to-walk) ----
     let mx = 0;
@@ -911,5 +913,7 @@ export async function boot(title) {
   };
   await breathe();
   frame();
-  wanted.then(start);
+  await wanted;
+  while (document.hidden) await new Promise((back) => document.addEventListener('visibilitychange', back, { once: true })); // not in the pocket: it opens, and sounds, when somebody looks
+  start();
 }

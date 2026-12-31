@@ -128,7 +128,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   lantern or a hook. Something new that stands loose is a kind of `ctx.breakable` and a line of `LOOSE`.
 - While the hero walks, he and the camera move by whole pixels (`snap()` in camera.js) so the low-res image never swims.
 - One pixel of the game is a whole number of pixels of the screen, chosen once (`createTrial` in render.js measures under the title screen and makes it
-  bigger only for machines that need it). While one plays the picture NEVER changes size, and nothing enlarges the page: what one plays with has
+  bigger only for machines that need it; who pressed start too soon for that is measured until the hero's first step, and only a really slow machine
+  changes then). While one plays the picture NEVER changes size, and nothing enlarges the page: what one plays with has
   `touch-action: none` (`manipulation` does not stop a double tap in Safari when the other thumb is down) and main.js stops `gesturestart`. Both
   once made the game coarse on the iPhone. Sparks are `speck` pixels wide, so they do not vanish.
 - `src/action.js` – what the katana does (`swing()`, Space, `#btn-strike`, or a tap on something that breaks): `src/stroke.js` says when it cuts and

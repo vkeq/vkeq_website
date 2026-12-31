@@ -578,19 +578,19 @@ export function createEngine(canvas) {
 export const pixelSize = (w, h, density, coarser = 0) => Math.max(2, Math.round((Math.min(w, h) * density) / 540)) + coarser;
 
 /**
- * Is this machine quick enough for pixels that fine? Asked once, with the first pictures: behind the title, or in the first seconds of the
- * game for who was in a hurry. After that the picture never changes.
+ * Is this machine quick enough for pixels that fine? Asked once, with the first pictures: behind the title, or until the hero's first step for
+ * who was in a hurry. After that the picture never changes.
  * `coarser` is how much to add to `pixelSize`. It counts how long most of the frames take, so a hiccup means nothing, and what does not
  * help (a battery saver, an old processor) is taken back.
  */
-export function createTrial({ slow = 1 / 38, frames = 24, most = 2 } = {}) {
+export function createTrial({ frames = 24, most = 2 } = {}) {
   let times = [];
   let before = 0;
   return {
     coarser: 0,
     over: false,
-    /** Seconds since the last frame. Returns true when `coarser` has changed. */
-    watch(dt) {
+    /** Seconds since the last frame, and how many are too many. Returns true when `coarser` has changed. */
+    watch(dt, slow = 1 / 38) {
       if (this.over || times.push(dt) < frames) return false;
       const middle = times.sort((a, b) => a - b)[frames >> 1];
       times = [];

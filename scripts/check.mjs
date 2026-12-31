@@ -361,6 +361,14 @@ const tried = (seconds) => {
   return trial.coarser;
 };
 assert.deepEqual([() => 1 / 60, (c) => 0.05 / (c + 1), (c) => 0.09 / (c * 0.3 + 1), () => 1 / 30, (c, i) => (i % 10 ? 1 / 60 : 0.4)].map(tried), [0, 1, 2, 0, 0]);
+// who is in the game already sees it change: once for a slow machine, never for a battery saver
+const inFront = (seconds) => {
+  const trial = createTrial();
+  let changes = 0;
+  for (let i = 0; i < 2000; i++) changes += trial.watch(seconds(trial.coarser), 1 / 28);
+  return changes;
+};
+assert.deepEqual([() => 1 / 30, (c) => 0.05 / (c + 1)].map(inFront), [0, 1]);
 
 // the thumb that walks: the lower left part of the picture, on a phone held in both ways
 assert.deepEqual([[60, 760, 390, 844], [300, 760, 390, 844], [60, 300, 390, 844], [90, 250, 844, 390], [500, 250, 844, 390], [90, 60, 844, 390]].map((p) => forThumb(...p)), [true, false, false, true, false, false]);
