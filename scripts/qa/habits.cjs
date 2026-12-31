@@ -40,23 +40,23 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
   };
 
   // the second tap comes when the title no longer takes it, and the picture is still opening
-  const twice = async (p, ...first) => {
+  const enterTwice = async (p, ...first) => {
     await p.touchscreen.tap(...first);
     await p.waitForFunction(() => getComputedStyle(document.querySelector('#intro')).visibility === 'hidden', null, { polling: 5 });
     await p.touchscreen.tap(195, 330);
     await p.waitForTimeout(1200);
-    const [walked, between] = await p.evaluate(() => [Math.hypot(window.__dungeon.pos.x - 20, window.__dungeon.pos.z - 21), window.__taps[1] - window.__taps[0]]); // his stroke takes him a quarter of a tile
+    const [walked, between] = await p.evaluate(() => [Math.hypot(window.__dungeon.pos.x - 20, window.__dungeon.pos.z - 21), window.__taps[1] - window.__taps[0]]);
     if (between > 850) console.log(`too slow to tap twice: ${Math.round(between)} ms`);
-    else ok(walked < 0.5, `who taps twice on the title sends the hero for a walk: ${walked.toFixed(2)} tiles`);
+    else ok(walked < 0.1, `who taps twice on the title sends the hero for a walk: ${walked.toFixed(2)} tiles`);
   };
 
   if (ONLY.includes('phone')) {
     const quiet = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1, reducedMotion: 'reduce' });
-    await twice(quiet, 195, 330);
+    await enterTwice(quiet, 195, 330);
     await quiet.context().close();
     const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
     const menu = await middle(p, '#btn-menu');
-    await twice(p, ...(await middle(p, '#btn-sfx'))); // where the menu will be, the title screen has a flag
+    await enterTwice(p, ...(await middle(p, '#btn-sfx'))); // where the menu will be, the title screen has a flag
     ok(!(await p.$('#btn-sfx.off')), 'the tap that enters the game also presses the key below it');
 
     // for fingers the board stays shut: three hints, one at a time, each until it is done

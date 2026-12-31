@@ -668,7 +668,7 @@ export async function boot(title) {
     let top = RUN_SPEED;
     const striking = action.busy;
     if (striking) {
-      if (action.rising) [mx, mz] = [Math.sin(player.facing), Math.cos(player.facing)];
+      if (action.rising && entering === 1) [mx, mz] = [Math.sin(player.facing), Math.cos(player.facing)]; // the stroke that opens the game takes him nowhere: on a phone the sign of the board would be out of sight
     } else if (started && !UI.isPanelOpen()) {
       if (keys.has('w') || keys.has('arrowup')) mz -= 1;
       if (keys.has('s') || keys.has('arrowdown')) mz += 1;

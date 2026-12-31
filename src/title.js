@@ -49,8 +49,9 @@ let shown = false;
 let leaving = false;
 let arrived;
 function hear(news) {
-  if (news === 'gone') end();
-  else see(true);
+  if (news === 'gone') return end();
+  const turn = turns;
+  requestAnimationFrame(() => requestAnimationFrame(() => turn === turns && see(true))); // before that the browser may still have the old picture, in the new size
 }
 /** Is the picture there? Without it the screen says the same in plain words, over the game. */
 function see(yes) {

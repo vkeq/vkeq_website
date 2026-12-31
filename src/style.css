@@ -545,6 +545,19 @@ body:has(#title) #hud * {
   color: var(--gold);
   text-shadow: var(--outline);
 }
+/* but first a second of dark: who turns the phone has the other picture before that */
+#intro.plain {
+  animation: dark 0.01s 1s backwards;
+}
+.plain :is(#intro-title, #start) {
+  animation: late 0.01s 1s backwards;
+}
+@keyframes dark {
+  from { background: var(--bg); }
+}
+@keyframes late {
+  from { opacity: 0; }
+}
 
 /* The strip: the question about what the browser may remember, and the legal links. Its height, --strip, does not wait for the words, which
    come with the game: the picture is drawn above it (see lay() in title.js). One row, two, or the question over its answers. */
@@ -601,6 +614,7 @@ html[data-input='touch'] .intro-foot :is(button, a)::after {
   align-items: center;
   justify-content: center;
   gap: 6px 16px;
+  max-width: 100%; /* with large letters the question goes on a new row */
 }
 @media (max-width: 560px) {
   #ask {
@@ -639,6 +653,8 @@ html[data-input='touch'] .intro-foot :is(button, a)::after {
 }
 #legal {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 #legal a {
   padding-inline: clamp(5px, 2vw, 11px);
@@ -1740,6 +1756,7 @@ html[data-device='phone'][data-orient='landscape'] .map small {
 /* --- the strip of the title screen --- */
 html[data-device='phone'] .intro-foot {
   --strip: 40px;
+  padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px));
   font-size: 16px;
 }
 html[data-device='phone'][data-orient='landscape'] .intro-foot:has(#ask:not([hidden])) {
