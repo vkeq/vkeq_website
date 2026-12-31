@@ -37,8 +37,8 @@ const SMALL = [
   ' :::::::::::::: ',
 ];
 
-// home screens, and the banner of the link previews (scripts/banner.cjs)
-export const LOGO = [
+// home screens
+const LOGO = [
   '   ..........................   ',
   '  ............................  ',
   ' ........l..................... ',
@@ -126,7 +126,7 @@ function ico(images) {
   return Buffer.concat([list, ...images]);
 }
 
-// not when the banner borrows the drawing
+// not when the banner borrows the colours
 if (process.argv[1].endsWith('icons.mjs')) {
   const files = {
     'favicon.svg': svg(SMALL),

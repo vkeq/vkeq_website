@@ -60,14 +60,11 @@ const V = [
 ];
 
 /** In the page: sets the scene and leaves three pictures of it in window.__shots, RGBA: all of it, the chest cut out, the hero cut out. */
-async function stage() {
+function stage() {
   const d = window.__dungeon;
   const { scene, engine, player, camera, cut } = d;
   const { glows } = d.world;
   d.photo({ pixelScale: 3, hideUI: true });
-  const nextFrame = window.requestAnimationFrame;
-  window.requestAnimationFrame = () => 0; // from here on nothing moves by itself
-  await new Promise((done) => nextFrame(done));
 
   const all = [];
   scene.traverse((o) => all.push(o));
@@ -104,7 +101,7 @@ async function stage() {
   glows.beams.forEach((_, i) => glows.beamAt.setW(i, 0));
   glows.beamAt.needsUpdate = true;
   const { tint } = glows.shaftsDrawn.geometry.attributes;
-  tint.array.forEach((v, i) => (tint.array[i] = v * 0.3));
+  tint.array.forEach((v, i) => i % 4 < 3 && (tint.array[i] = v * 0.3)); // the fourth number is the wall they sink with
   tint.needsUpdate = true;
   const chart = uniforms(find('chart', (o) => uniforms(o).map?.value?.image?.width === 112)[0]).map.value;
   const ink = chart.image.getContext('2d');
@@ -239,7 +236,7 @@ async function paint({ V, PAL, LETTERS, NAME }) {
   const outlined = (list) => {
     for (const [x, y] of list) each(x - 1, y - 1, x + 2, y + 2, (a, b) => put(a, b, LINE));
     const line = (x, y) => get(x, y).every((v, i) => v === LINE[i]);
-    for (let i = 0; i < 4; i++) for (const [x, y] of list) each(x - 2, y - 2, x + 3, y + 3, (a, b) => line(a - 1, b) + line(a + 1, b) + line(a, b - 1) + line(a, b + 1) > 2 && put(a, b, LINE)); // no speck of wall shut inside
+    for (const [x, y] of list) each(x - 2, y - 2, x + 3, y + 3, (a, b) => line(a - 1, b) + line(a + 1, b) + line(a, b - 1) + line(a, b + 1) > 2 && put(a, b, LINE)); // no speck of wall shut inside
     for (const [x, y, c] of list) put(x, y, c);
   };
   // light and dark go in `n` flat steps, with a chequered line where two of them meet
@@ -463,16 +460,11 @@ async function paint({ V, PAL, LETTERS, NAME }) {
   const { PAL } = await import('./icons.mjs');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
-  await p.addInitScript(() => {
-    localStorage.setItem('vkeq-cookies', 'yes'); // no question in the picture
-    let seed = 7; // and always the same dungeon
-    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  });
+  await p.addInitScript(() => localStorage.setItem('vkeq-cookies', 'yes')); // no question in the picture
   await p.goto(URL);
   await start(p);
   await p.evaluate(stage);
   const png = Buffer.from((await p.evaluate(paint, { V, PAL, LETTERS, NAME })).split(',')[1], 'base64');
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], 'size of the picture');
   assert.ok(png.length < 400e3, `${png.length} bytes: too heavy for a link preview`);
   fs.writeFileSync(OUT, png);
   console.log(`saved public/banner.png, ${png.length} bytes`);

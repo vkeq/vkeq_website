@@ -45,8 +45,8 @@ npm run icons    # logo in pixel: favicon.svg, favicon.ico, apple-touch-icon.png
 npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm run dev acceso)
 ```
 
-Il logo è disegnato in due mappe di pixel, 16x16 e 32x32, in `scripts/icons.mjs`: si cambia lì, poi si rilanciano
-`npm run icons` e `npm run banner`.
+Il logo è disegnato in due mappe di pixel, 16x16 e 32x32, in `scripts/icons.mjs`: si cambia lì, poi si rilancia
+`npm run icons`. La V delle anteprime è un disegno a parte, in `scripts/banner.cjs`, che da lì prende solo i colori.
 Titolo e descrizione delle anteprime (Discord, Telegram, X...) sono nei tag in cima a `index.html`. L'immagine viene letta
 da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia dominio. Le chat ricordano un'immagine dal suo
 indirizzo: quando cambia, va aumentato il numero dopo `?v=` nei due tag di `index.html`.
