@@ -122,7 +122,7 @@ let bad = 0;
     await p.waitForTimeout(700);
     await p.screenshot({ path: `${OUT}/game-${name}-3-bamboo.png` });
     await p.evaluate(() => window.__dungeon.goTo('bible'));
-    await until('the book opens', () => document.querySelector('.verse'));
+    await until('the book opens', () => document.querySelector('.verse') && !document.querySelector('.panel-box').getAnimations().length); // while the sheet comes up a tap misses the button
     const verses = new Set();
     for (let i = 0; i < 5; i++) {
       verses.add(await p.textContent('.verse'));

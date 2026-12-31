@@ -629,6 +629,12 @@ html[data-input='touch'] .intro-foot :is(button, a)::after {
 }
 #ask .pair {
   flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#ask .pair button {
+  min-width: 105px; /* the widest of the four words: the two answers weigh the same */
 }
 #ask .pair :is(button, a) {
   padding-block: 2px;
