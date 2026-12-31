@@ -1,32 +1,21 @@
 // The title screen on tall screens: the name, the chest with the V between the bull and the bear, and the ninja large in front.
-// It runs in the page of the game, after kit.js. The game gives the shapes of the ninja, of the bull and of the bear; the light on them, and all the rest, is painted.
+// It runs in the page of the game, after kit.js. The game gives the shape of the ninja; the light on him, and all the rest, is painted.
 // Coordinates: the middle is x = 200, as in the banner; y = 0 is the first free row under the buttons, on a screen without rows to spare.
 (() => {
   const { rgb, clamp, smooth, luck, each, step, sheet, LINE, NIGHT, SILVER } = kit;
   const [X0, Y0, W, H] = [20, -116, 360, 468]; // the room
-  const HIM = [40, 122, 320, 180]; // where he stands: x, y, w, h
+  const HIM = [40, 122, 320, 180]; // his photograph: x, y, w, h
+  const HERO = [60, 122, 250, 216]; // what is painted of him: also his scarf, his katana, his shadow
+  const UP = 5; // then he goes so many rows higher: his boots were on the words
   const BEASTS = [50, 54, 320, 180]; // and where the bull and the bear are
-  const S = 4; // their photographs are so many times larger
+  const S = 4; // his photograph is so many times larger
 
-  // ---------------- the photographs ----------------
-  /** The two statues, and him from nearer and lower. */
+  // ---------------- the photograph ----------------
   window.photograph = () => {
     const T = kit.treasury(W, H);
-    const { d, his, statues } = T;
+    const { d, his } = T;
     const { camera } = d;
     d.teleport(20, 11);
-    statues.bull.position.x = 18.42; // close to the chest
-    statues.bear.position.x = 21.72;
-    const beasts = scan(T, Object.values(statues), () => {
-      // from 1.95 high, with a lens of 372 pixels, the horizon 84 rows above the middle: BEASTS is a part of that picture, of 960 x 540
-      camera.position.set(20, 1.95, 14.6);
-      camera.fov = (2 * Math.atan(270 / 372) * 180) / Math.PI;
-      camera.aspect = 960 / 540;
-      camera.updateProjectionMatrix();
-      camera.lookAt(20, 1.95 - 84 / 372, 13.6);
-      camera.setViewOffset(960 * S, 540 * S, 330 * S, 150 * S, BEASTS[2] * S, BEASTS[3] * S);
-    });
-    camera.clearViewOffset();
     pose(T);
     const him = scan(T, his, () => {
       camera.position.set(20, 1.05, 14.6);
@@ -35,7 +24,7 @@
       camera.updateProjectionMatrix();
       camera.lookAt(20, 0.66, 11);
     });
-    return { beasts, him };
+    return { him };
   };
 
   /** On guard: his feet apart, the katana in the hand on our left, that rises across him to our right. It is painted later, like the scarf. */
@@ -262,6 +251,7 @@
     clean(tone, him, relief);
     // the gold: at his edges, the more the nearer they are to the chest, that is behind his hood
     const gold = new Int8Array(w * h).fill(-1); // which colour of GILT
+    const inner = new Uint8Array(w * h);
     each(0, 0, w, h, (x, y) => {
       const o = at(x, y);
       if (!what[o]) return;
@@ -274,8 +264,11 @@
         const k = (0.72 + 0.34 * up) * (0.5 + 0.5 * smooth(150, 40, y)) - (thick - 1) * (up > 0.35 ? 0.2 : 0.33);
         const g = up < -0.4 ? -1 : [0.86, 0.64, 0.44, 0.3, 0.18].findIndex((v) => k > v);
         if (thick === 1 || g < 4) gold[o] = g;
+        inner[o] = thick > 1;
       }
     });
+    const teeth = gold.map((one, o) => inner[o] && [1, w].some((q) => gold[o - q] < 0 && gold[o + q] < 0)); // a pixel alone on the inner side of the line
+    teeth.forEach((tooth, o) => tooth && (gold[o] = -1));
     lines(gold, w, 14);
     each(0, 0, w, h, (x, y) => { const o = at(x, y); if (what[o]) on.put(x + HIM[0], y + HIM[1], gold[o] < 0 ? (WORN[what[o]] ?? WORN[9])[tone[o]] : GILT[gold[o]]); });
     return on;
@@ -305,7 +298,7 @@
   function katana(on) {
     const [HX, HY] = GUARD;
     // how many pixels it goes aside for each one up: it bends without a broken step
-    const RUNS = [...Array(26).fill(2), ...Array(12).fill([2, 1]).flat(), ...Array(12).fill(1)];
+    const RUNS = [...Array(26).fill(2), ...Array(12).fill([2, 1]).flat(), ...Array(8).fill(1)];
     const long = RUNS.reduce((a, b) => a + b);
     const [dim, steel, shine, white, edge] = ['#7c8cc4', '#a3b3e2', '#dbe5fd', '#ffffff', '#c9d7fa'].map(rgb);
     const blade = [];
@@ -340,6 +333,20 @@
     on.outlined(guard);
   }
 
+  /** His scabbard behind the shoulder: black, with a silver ring and a silver end. In the photograph one sees a stub of it. */
+  function scabbard(on) {
+    const LACQUER = [0, 0, 1, 2, 4, 5, 3, 2, 1, 1, 0].map((k) => WORN[42][k]);
+    const METAL = [1, 2, 4, 6, 5, 4, 3, 2, 1, 1, 0].map((k) => rgb(STEEL[k]));
+    const list = [];
+    each(144, 168, 180, 206, (x, y) => {
+      const [along, side] = [(377 - x - y) / 2, x - y + 25]; // how far from his shoulder, and from the middle of it
+      if (Math.abs(side) > 5 || along > (Math.abs(side) > 3 ? 23 : 24)) return;
+      const silver = along > 19 || (along > 14 && along < 16.5);
+      list.push([x, y, side > 3 ? GILT[silver ? 0 : side === 5 ? 1 : 2] : (silver ? METAL : LACQUER)[side + 5]]);
+    });
+    on.outlined(list);
+  }
+
   /** One of the two ends of his scarf in the wind, from his neck to our left. t: which moment, 0 to 1. */
   function tail(on, { at: [X, Y], long, wide, rise, wave, late }, t) {
     const list = [];
@@ -363,7 +370,7 @@
   }
 
   // ---- the room
-  // The V of the house, as in kit.js but larger: liquid chrome, and a katana. The gold of the chest is on both
+  // The V of the house, as in kit.js but larger: liquid chrome, and a katana. Its guard is only on the outer side: inside it would cross the letter. The gold of the chest is on both
   const V = [
     'lW                                    lWWWl ',
     'WWWl                                 lWWWWmd',
@@ -379,11 +386,11 @@
     '     lWWWWlml                   mkkkkkd     ',
     '      lWWWlmfd                 mkklkkd      ',
     '      lWWlmfdl                 mklWlkd      ',
-    '       lWWlmfdl          lW   mkklkkd       ',
-    '       lWWlmfdl          WWWW mkkkkkd       ',
-    '        lWWlmfdl         mmWWWWklkkd        ',
-    '        lWWlmfdl         ddmmWWWWmml        ',
-    '         lWWlmfag          ddmmWWWW         ',
+    '       lWWlmfdl               mkklkkd       ',
+    '       lWWlmfdl             lWmkkkkkd       ',
+    '        lWWlmfdl            WWWklkkd        ',
+    '        lWWlmfdl            mWWWWmml        ',
+    '         lWWlmfag           dmmWWWW         ',
     '         lWWlmfag           WddmmWWWW       ',
     '          lWWlmfag         WWWdddmmWWWW     ',
     '          lWWlmfag         WWWdmmddmmWWWW   ',
@@ -410,13 +417,12 @@
     '                     mg                     ',
     '                     mg                     ',
   ];
-  const METAL = { W: '#ffffff', l: '#cdc0ea', m: '#9a90b8', d: '#6a6288', f: '#3a2f55', k: '#07050d', a: '#b8742e', g: '#ffd98a' };
+  const METAL = { W: '#ffffff', l: '#cdc0ea', m: '#9a90b8', d: '#6a6288', f: '#3a2f55', k: '#2b2748', a: '#b8742e', g: '#ffd98a' };
   const letters = (rows, colours, X, Y) => rows.flatMap((row, y) => [...row].flatMap((c, x) => (colours[c] ? [[X + x, Y + y, rgb(colours[c])]] : [])));
 
   const pick = (ramp, tone) => ramp[clamp(Math.round(tone), 0, ramp.length - 1)];
   /** A tone without half measures: where two of them meet there is a thin chequered line. */
   const flat = (tone, x, y) => Math.round(tone + ((x + y) % 2 ? 0.035 : -0.035));
-  const RAY = rgb('#ffb347');
   const GLOW = ['#4a2a62', '#7a3a5a', '#b4553c', '#e07a28', '#ffa030'].map(rgb);
 
   const BRICKS = {
@@ -524,7 +530,7 @@
     });
     on.outlined(cloth);
     // coins that rolled away
-    for (const [x, y] of [[100, 222], [92, 231], [277, 219], [299, 230], [308, 240], [58, 219], [44, 240], [336, 211], [351, 229], [37, 205], [171, 206], [168, 215], [195, 220], [258, 256], [184, 254]]) {
+    for (const [x, y] of [[100, 222], [92, 231], [277, 219], [299, 230], [308, 240], [58, 219], [44, 240], [336, 211], [351, 229], [37, 205], [171, 206], [168, 215], [195, 220], [258, 256], [203, 233]]) {
       const [h, g, o, d] = COINS[light][Math.abs(x - 200) < 70 ? 0 : 1];
       on.outlined(letters(y < 215 ? ['..hhhh..', 'hhggggoo', '.oooodd.'] : ['..hhhhhh..', 'hhggggggoo', 'dgoooooogd', '..dddddd..'], { h, g, o, d }, x, y));
     }
@@ -557,58 +563,92 @@
     each(X0, Y0, X0 + W, Y0 + 24, (x, y) => on.mix(x, y, NIGHT, Math.round(5 * smooth(Y0 + 24, Y0 + 2, y)) / 5)); // on the longest screens there is nothing above it
   }
 
+  const SHINE = ['#2b2a62', '#46306a', '#703862', '#a34a42', '#d3702a', '#f08c26', '#ffae34', '#ffc64c'].map(rgb);
+  /** What the gold of the open chest does to the cave: the air behind it is hot, and in it rays open like a fan. They end under the name. */
+  function shine(on) {
+    each(X0, 30, X0 + W, 89, (x, y) => {
+      const [a, b] = [x - 200, y - 104];
+      const near = Math.max(0, 1 - Math.hypot(a / 112, b / 70)); // 1 in the chest, 0 where its light ends
+      const turn = Math.abs(Math.atan2(a, -b));
+      const ray = [0.17, 0.52, 0.87, 1.22].some((t, i) => Math.abs(turn - t) < 0.075 + i * 0.01);
+      const k = step(Math.min(1, near * (ray ? 2.05 : 1.25)), 8, x, y) * 8;
+      if (k > 0) on.mix(x, y, SHINE[k - 1], 0.45 + k * 0.06);
+    });
+  }
+
   /** The room in one of its three lights, without the chest. */
   function place(light) {
     const on = sheet(W, H, X0, Y0);
     cave(on);
+    if (light === 'gold') shine(on);
     wall(on, light);
     ground(on, light);
     return on;
   }
 
-  /** Only the bull and the bear: gold, that is 55, without the marble under their feet and the horns, that are painted. */
-  function herd(scan) {
-    const strip = scan.strip.map((v, i) => {
-      const [x, y] = [i % scan.w, Math.floor(i / scan.w)];
-      if (!v || y > 445 || (x < 184 && y < 316)) return 0; // the tail of the bull would leave the narrow screens: there is another below
-      if (y > 400) return ((x > 165 && x < 385) || (x > 885 && x < 1000)) && v > 49 && v < 61 ? 55 : 0; // their feet
-      return x > 377 && x < 440 && y < 330 && v < 40 ? 0 : 55;
+  // The bull and the bear, of clay: balls, and what joins each one to another. x, y, z and radius of the first, then of the second, in pixels, from the
+  // ground between their feet; z comes towards us. In the game the bear has its paws joined before its face, as if it prayed.
+  const both = (list) => list.flatMap((one) => [one, one.map((v, i) => (i % 4 ? v : -v))]); // and the same on its other side
+  const BULL = [
+    [-14, 28, 0, 8.6, -5, 27, 0, 9.2], [-5, 27, 0, 9.2, 8, 27.5, 0, 12.5], // its rump, its belly, its shoulders
+    [4, 34, 0, 9.4, 15, 33, 0, 8.6], [15, 32, 0, 9, 25, 30, 1, 7], [23, 24, 1, 5, 14, 20, 0, 6.5], // the hump, the neck, the skin under it
+    [27, 29, 2, 6.5, 35.5, 18.5, 3, 4.6], [26, 23, 2, 6, 33, 17.5, 3, 3.8], [28, 31, 7, 1.4, 33, 26.5, 7, 1.2], // from its forehead to its nose, the jaw, the brow
+    [-14, 23, 6, 7, -18, 13, 6, 3.4], [-18, 13, 6, 3.4, -16, 4, 6, 2.4], [-16, 2.2, 6, 2.5, -14, 2, 7, 2.6], // the hind legs
+    [-17, 22, -5, 6, -22, 14, -5, 3.2], [-22, 14, -5, 3.2, -21, 6, -5, 2.3], [-21, 4.4, -5, 2.4, -19, 4.2, -4, 2.5],
+    [11, 21, 6, 7, 13, 11, 7, 3.6], [13, 11, 7, 3.6, 12.6, 4, 7, 2.5], [12.6, 2.2, 7, 2.6, 14.8, 2, 8, 2.7], // the front ones: it is about to charge
+    [18, 20, -5, 5.6, 26, 15, -4, 3.4], [26, 15, -4, 3.4, 22, 8, -4, 2.3], [22, 6, -4, 2.4, 23.5, 5, -3, 2.5],
+    [-21, 33, 0, 1.6, -24.4, 38, 0, 1.2], [-24.4, 38, 0, 1.2, -24.6, 44, 0, 1.2], [-24.6, 44, 0, 1.2, -21, 48, 0, 1.2], // the tail
+    [-21, 48, 0, 1.3, -17, 47.5, 0, 1.6], [-17, 47.5, 0, 1.8, -14.5, 43.5, 0, 2.6],
+  ];
+  const BEAR = [
+    [0, 23, 1, 12.6, 0, 32, 2, 12.4], [0, 32, 2, 12.4, 0, 41, 1, 12], // the belly, the chest
+    ...both([[7.5, 16, 0, 8, 8.6, 6, 0, 5.2], [8.6, 3.6, -1, 3.9, 9.6, 3, 7, 3.6], [8.4, 44, -2, 8, 8.4, 44.1, -2, 8]]), // its legs, feet, shoulders
+    [0, 46, 2, 9.5, 0, 54.5, 5, 11.2], ...both([[6.8, 50.5, 7, 6, 6.8, 50.6, 7, 6], [9.6, 65, 0, 4, 9.6, 65.1, 0, 4]]), // the head, its cheeks, its ears
+    [0, 56, 12, 5.6, 0, 56, 15.5, 4.8], [0, 43.5, 9, 5.4, 0, 42, 13, 4], // the snout, the jaw
+    [-12, 43, 1, 6.6, -17.5, 40, 4, 5.8], [-17.5, 40, 4, 5.4, -18, 52, 9, 5], [-18, 52, 9, 5, -18.4, 55, 11, 5.8], // an arm
+    [12, 42, 1, 6.6, 18, 34, 4, 5.6], [18, 34, 4, 5.4, 18.6, 44, 11, 5], [18.6, 44, 11, 5, 18.8, 47.5, 12.5, 5.8], // the other one
+  ];
+  /** The two statues: which pixels are theirs, where each one looks (n) and how far from us it is, in pixels. */
+  function herd() {
+    const [w, h] = BEASTS.slice(2);
+    const all = { w, h, what: new Uint8Array(w * h), n: new Float32Array(w * h * 3), far: new Float32Array(w * h).fill(99) };
+    model(all, BULL, [120, 164], 0, 0.05);
+    model(all, BEAR, [285, 166], -0.36, 0.1); // turned to the chest
+    return all;
+  }
+  /** On each pixel, the clay that you meet going from us to the wall. */
+  function model({ w, what, n, far }, list, [X, Y], turn = 0, tilt = 0) {
+    const [s, c, u, v] = [Math.sin(turn), Math.cos(turn), Math.sin(tilt), Math.cos(tilt)];
+    const at = (x, y, z) => [x * c + z * s, y * v - (z * c - x * s) * u, (z * c - x * s) * v + y * u];
+    const drops = list.map(([a, b, d, r, e, f, g, q]) => [at(a, b, d), r, at(e, f, g), q]);
+    const clay = (x, y, z) => drops.reduce((all, [a, r, b, q]) => {
+      const [p, l] = [[x - a[0], y - a[1], z - a[2]], [b[0] - a[0], b[1] - a[1], b[2] - a[2]]];
+      const t = clamp((p[0] * l[0] + p[1] * l[1] + p[2] * l[2]) / (l[0] ** 2 + l[1] ** 2 + l[2] ** 2), 0, 1);
+      const one = Math.hypot(p[0] - l[0] * t, p[1] - l[1] * t, p[2] - l[2] * t) - r - (q - r) * t;
+      return Math.min(all, one) - Math.max(0, 3 - Math.abs(all - one)) ** 2 / 12; // they melt where they meet
+    }, 99);
+    const ends = drops.flatMap(([a, r, b, q]) => [[...a, r], [...b, q]]);
+    const [left, right] = [Math.min(...ends.map((e) => e[0] - e[3])), Math.max(...ends.map((e) => e[0] + e[3]))];
+    const [low, high] = [Math.min(...ends.map((e) => e[1] - e[3])), Math.max(...ends.map((e) => e[1] + e[3]))];
+    each(Math.floor(X + left), Math.floor(Y - high), Math.ceil(X + right), Math.ceil(Y - low), (sx, sy) => {
+      const [x, y] = [sx + 0.5 - X, Y - sy - 0.5];
+      let [z, d] = [45, 1];
+      while (z > -45 && d > 0.03) z -= Math.max(0.05, (d = clay(x, y, z)) * 0.8);
+      const o = (sy - BEASTS[1]) * w + sx - BEASTS[0];
+      if (z <= -45) return;
+      const slope = [clay(x + 0.6, y, z) - clay(x - 0.6, y, z), clay(x, y + 0.6, z) - clay(x, y - 0.6, z), clay(x, y, z + 0.6) - clay(x, y, z - 0.6)];
+      what[o] = 1;
+      n.set(slope.map((k) => k / Math.hypot(...slope)), o * 3);
+      far[o] = -z;
     });
-    const small = shrink({ ...scan, strip });
-    const gold = small.what.filter((v) => v === 55).length;
-    if (gold < 3000 || gold > 5500) throw new Error(`the bull and the bear are ${gold} pixels`);
-    // no pinholes
-    each(1, 1, small.w - 1, small.h - 1, (x, y) => {
-      const o = y * small.w + x;
-      let full = 0;
-      each(-1, -1, 2, 2, (a, b) => { if (small.what[o + a + b * small.w]) full++; });
-      if (small.what[o] || full < 7) return;
-      small.what[o] = 55;
-      small.far[o] = small.far[o - 1];
-      small.n.copyWithin(o * 3, o * 3 - 3, o * 3);
-    });
-    // so small their heads are not clear: a few balls of gold more. Where, how large, how far from us
-    for (const [cx, cy, rx, ry, near] of [
-      [147, 135, 7, 6, 6.82], [139.5, 134.5, 4.5, 1.8, 6.72], // of the bull: between the horns, an ear
-      ...[[97, 131], [95.6, 128.5], [94.5, 126], [94, 123.5], [94, 121], [94.6, 118.5], [95.9, 116.3], [97.8, 114.9], [99.8, 114.6]].map(([x, y]) => [x, y, 1.6, 1.6, 6.9]), [102, 117.5, 2.6, 3.6, 6.85], // its tail
-      [283, 97.5, 3, 3, 6.9], [286.5, 107, 10, 9.5, 6.8], [276.5, 107.5, 7, 4.2, 6.78], [292, 98, 3.6, 3.6, 6.74], // of the bear: an ear, the head, the snout, the other ear
-    ]) each(Math.floor(cx - rx), Math.floor(cy - ry), Math.ceil(cx + rx) + 1, Math.ceil(cy + ry) + 1, (x, y) => {
-      const [a, b] = [(x - cx) / rx, (y - cy) / ry];
-      const o = (y - BEASTS[1]) * small.w + x - BEASTS[0];
-      if (a * a + b * b > 1 || small.far[o] < near) return;
-      small.what[o] = 55;
-      small.n.set([a, -b, Math.sqrt(1 - a * a - b * b)], o * 3);
-      small.far[o] = near;
-    });
-    return small;
   }
   const FUR = {
-    night: { ramp: ['#070716', '#0f1029', '#1b1d40', '#2c3158', '#474d74', '#737a98', '#b2bcd4'], horn: ['#23264a', '#4a5078', '#8a94b8', '#c4cfe6'], key: [-0.5, 0.62, 0.6], rim: [-1, '#9fb0dc'] },
-    torches: { ramp: ['#13060f', '#2a0e12', '#4a1f12', '#784012', '#ab6a18', '#d9992c', '#ffd268'], horn: ['#4a2a24', '#8a5a3c', '#caa070', '#f0dcb0'], key: [-0.55, 0.62, 0.56], rim: [-1, '#ff9a3c'] },
-    gold: { ramp: ['#2a0a10', '#5a200e', '#94480f', '#d07e18', '#f8ae2c', '#ffd458', '#fff2ae'], horn: ['#6a3a24', '#b07a4a', '#ecc890', '#fff6dc'], key: [0.6, 0.5, 0.62], rim: [1, '#fff6cc'] },
+    night: { ramp: ['#070716', '#0f1029', '#1b1d40', '#2c3158', '#474d74', '#737a98', '#b2bcd4'], horn: ['#23264a', '#4a5078', '#8a94b8', '#c4cfe6'], mouth: ['#1a1030', '#33204c', '#4a3468'], key: [-0.5, 0.62, 0.6], rim: [-1, '#9fb0dc'] },
+    torches: { ramp: ['#13060f', '#2a0e12', '#4a1f12', '#784012', '#ab6a18', '#d9992c', '#ffd268'], horn: ['#4a2a24', '#8a5a3c', '#caa070', '#f0dcb0'], mouth: ['#4a0a16', '#8a1a22', '#b8443c'], key: [-0.55, 0.62, 0.56], rim: [-1, '#ff9a3c'] },
+    gold: { ramp: ['#2a0a10', '#5a200e', '#94480f', '#d07e18', '#f8ae2c', '#ffd458', '#fff2ae'], horn: ['#6a3a24', '#b07a4a', '#ecc890', '#fff6dc'], mouth: ['#8a1020', '#e8303a', '#ff7a6a'], key: [0.6, 0.5, 0.62], rim: [1, '#fff6cc'] },
   };
   /** The bull and the bear in metal. The light comes from the chest, or from the other side as long as that is closed. */
-  function gild(on, { w, h, what, n, far }, { ramp, horn, key, rim }) {
+  function gild(on, { w, h, what, n, far }, { ramp, horn, mouth, key, rim }) {
     const tone = new Int8Array(w * h).fill(-1);
     each(0, 0, w, h, (x, y) => {
       const o = y * w + x;
@@ -620,7 +660,9 @@
       tone[o] = clamp(Math.round((0.1 + 0.58 * Math.max(0, lit) + 0.45 * mirror + 0.1 * Math.max(0, -ny)) * 6), 0, 6);
     });
     clean(tone, { w, h, what });
-    each(0, 0, w, h, (x, y) => { const o = y * w + x; if (what[o] && [-1, 1, -w, w].some((q) => what[o + q] && far[o + q] < far[o] - 0.05)) tone[o] = 0; }); // a dark line behind what is nearer
+    const dark = Int8Array.from(what, (one, o) => (one && [-1, 1, -w, w].some((q) => what[o + q] && far[o + q] < far[o] - 2.7) ? 0 : -1)); // behind what is nearer
+    lines(dark, w, 7); // a short one looks like a scratch
+    dark.forEach((mark, o) => mark || (tone[o] = 0));
     // a bright edge where it looks up, or towards the light
     const up = (o) => n[o * 3 + 1] > 0.3;
     const edge = Int8Array.from(what, (one, o) => (one && (!what[o + (o % w < w / 2 ? 1 : -1) * rim[0]] || (up(o) && [-w, -1, 1].some((q) => !what[o + q]))) ? 0 : -1));
@@ -632,9 +674,16 @@
       list.push([x + BEASTS[0], y + BEASTS[1], rgb(edge[o] < 0 ? ramp[tone[o]] : up(o) || tone[o] > 1 ? rim[1] : ramp[4])]);
     });
     on.outlined(list);
-    // the faces, by hand: eyes, noses, mouths, an ear. The last one closes a notch between two legs
-    const FACES = [[['.00.', '0060', '.00.'], 151, 137], [['00', '00'], 158, 145], [['000000'], 152, 148], [['.000', '0060', '.00.'], 279, 103], [['.000', '0060', '000.'], 269, 104], [['.....0', '00000.'], 272, 109], [['.0.', '010', '010'], 291, 97], [['1111', '1111'], 101, 154]];
-    for (const [rows, X, Y] of FACES) for (const pixel of letters(rows, ramp, X, Y)) on.put(...pixel);
+    // the faces, by hand
+    const FACES = [
+      [['0......', '000....', '.0000..', '.00600.', '..000..'], 146, 133], [['00', '00'], 158, 145], [['000000'], 152, 148], // the bull: its brow and its eye, its nose, its mouth
+      [['...................00.', '...0............00000.', '...000........00000...', '....0000....00000.....', '....6d000..000d6......', '....0500000000500......', '......50000005........', '.....540060043........', '...5544.0000.4433.....', '...54000000000043.....', '...40000000000003.....', '...40dc0rrrr0dc0......', '....0dcrrRRrrdc0......', '....0c0rRRRRr0c0......', '....0rrRRPPRRrr0......', '....0rrRPPPPRrr0......', '....0d0RPPPPR0d0......', '....0dc0rPPr0dc0......', '.....0000000000.......', '......344443..........'], 270, 103], // the bear: it roars
+      [['.11.', '1001', '1000', '.00.'], 273, 98], [['.11.', '1001', '1000', '1000', '.00.'], 292, 99], // its ears
+    ];
+    const colours = { ...ramp, r: mouth[0], R: mouth[1], P: mouth[2], c: horn[2], d: horn[3] };
+    for (const [rows, X, Y] of FACES) for (const pixel of letters(rows, colours, X, Y)) on.put(...pixel);
+    const CLAWS = [[['...3....', '3..32..3', '32.32.32', '32.32.32', '.2.....2'], 258, 102], [['....3...', '3..32..3', '32.32.32', '32.32.32', '2.....2.'], 295, 110]];
+    for (const [rows, X, Y] of CLAWS) on.outlined(letters(rows, horn, X, Y));
     const HORNS = ['1.................3', '12...............33', '12...............33', '122.............332', '.122...........332.', '.1222.........3322.', '..122222....33322..', '...1222222223322...', '....11222222221....', '......1111111......'];
     on.outlined(letters(HORNS, horn, 138, 120));
   }
@@ -678,19 +727,6 @@
     for (const pixel of block(200, 137, 53, 8.5, 23, (u, down) => (down < -1 ? CLOTH[light][clamp(Math.floor((1 - Math.abs(u)) * 1.3 * CLOTH[light].length), 0, CLOTH[light].length - 1)] : down < 0 ? pick(gold, lit(u) - 1.5) : side(u, down)))) on.put(...pixel);
   }
 
-  /** What the gold of the open chest does to the cave: rays that open like a fan. */
-  function shine(on) {
-    each(X0, -40, X0 + W, 89, (x, y) => {
-      const [a, b] = [x - 200, y - 104];
-      const k = step(smooth(1.05, 0, Math.hypot(a / 78, b / 60)), 5, x, y) * 5;
-      if (k) on.mix(x, y, GLOW[k - 1], 0.25 + k * 0.1);
-      const turn = Math.abs(Math.atan2(a, -b));
-      const ray = [0.17, 0.52, 0.87, 1.22].some((t, i) => Math.abs(turn - t) < 0.075 + i * 0.01);
-      const far = step(0.5 * smooth(128, 30, Math.hypot(a, b)), 12, x, y);
-      if (ray && far > 0) on.mix(x, y, RAY, far);
-    });
-  }
-
   // Dark wood, then brass, from dark to light
   const CHESTS = {
     night: [['#05060f', '#0c0e20', '#14172f', '#1f2444'], ['#0a0c1e', '#1e2344', '#39426c', '#6a769f', '#b4c0e0']],
@@ -698,8 +734,8 @@
     gold: [['#1c0c0a', '#2e150e', '#432012', '#5a2c16'], ['#4a2408', '#8a4a10', '#c8801c', '#ffbf3a', '#fff0a6']],
   };
   const FIRE = ['#a8400c', '#d4660f', '#f39222', '#ffc038', '#ffe27a', '#fffbd8'];
-  /** The chest. `top`, `low`: the rows of the front of its lid, that goes up while it opens: under it there is nothing but light, and a heap of coins. */
-  function chest(on, light, top, low) {
+  /** The chest. `top`, `low`: the rows of the front of its lid, `half`: half its width. While it opens it goes up and away from us: under it there is nothing but light, and a heap of coins. */
+  function chest(on, light, top, low, half) {
     const [wood, brass] = CHESTS[light];
     const closed = low === 117;
     let list = [];
@@ -711,11 +747,11 @@
     } };
     for (let y = top; y < low; y++) {
       const t = (y - top) / (low - top); // the lid is round
-      row(y, (y === top ? 31 : y < top + 3 ? 34 : 36) - (closed ? 0 : 4), t < 0.08 || (t > 0.18 && t < 0.33) ? 1 : t > 0.82 ? -1 : 0, (y - top) % 8);
+      row(y, half - (y === top ? 5 : y < top + 3 ? 2 : 0), t < 0.08 || (t > 0.18 && t < 0.33) ? 1 : t > 0.82 ? -1 : 0, (y - top) % 8);
     }
     if (!closed) {
-      each(168, low, 232, 118, (x, y) => {
-        const side = Math.min(x - 168, 231 - x);
+      each(200 - half, low, 200 + half, 118, (x, y) => {
+        const side = Math.min(x - 200 + half, 199 + half - x);
         const deep = clamp(Math.floor(step(smooth(42, 2, Math.hypot(x - 200, (y - 112) * 1.1)), 6, x, y) * 6), 0, 5);
         list.push([x, y, rgb(side < 4 ? [wood[2], brass[1], wood[1], wood[0]][side] : FIRE[y < low + 2 ? 0 : deep])]);
       });
@@ -723,20 +759,21 @@
     on.outlined(list);
     if (!closed) for (let y = 105; y < 117; y += 3) for (let x = 174 + (y % 2) * 4; x < 222; x += 8) {
       const Y = y + Math.round(luck(x * 3 + y) * 2 + (Math.abs(x - 197) / 24) ** 2 * 5);
-      for (const [a, b, c] of letters(['.dddddd.', 'dhhhgggd', 'dggggood', '.dddddd.'], { h: FIRE[5], g: '#ffc53d', o: '#e08a1e', d: '#8a3f0c' }, x + Math.round(luck(x + y * 7) * 2 - 1), Y)) if (b < 118 && Math.abs(a - 199.5) < 28) on.put(a, b, c);
+      for (const [a, b, c] of letters(['.dddddd.', 'dhhhgggd', 'dggggood', '.dddddd.'], { h: FIRE[5], g: '#ffc53d', o: '#e08a1e', d: '#8a3f0c' }, x + Math.round(luck(x + y * 7) * 2 - 1), Y)) if (b >= low && b < 118 && Math.abs(a - 199.5) < 28) on.put(a, b, c);
     }
     list = [];
     for (let y = 118; y < 142; y++) row(y, 33, y > 139 ? -2 : y < 120 ? 2 : 0, (y - 117) % 8);
     on.outlined(list);
-    for (const x of [178, 218]) for (const y of closed ? [129, 104] : [129]) for (const pixel of letters(['.hg.', 'hggd', 'ggdd', '.dd.'], { h: brass[4], g: brass[3], d: brass[0] }, x, y)) on.put(...pixel);
+    for (const x of [178, 218]) for (const y of low - top > 20 ? [129, low - 13] : [129]) for (const pixel of letters(['.hg.', 'hggd', 'ggdd', '.dd.'], { h: brass[4], g: brass[3], d: brass[0] }, x, y)) on.put(...pixel);
     // closed, it cannot keep all its light inside
     if (closed) each(170, 116, 230, 119, (x, y) => {
       const far = Math.abs(x - 199.5) / 30;
       if (y === 117) on.put(x, y, rgb(far < 0.35 ? '#ffe27a' : far < 0.7 ? '#ffb02e' : '#c8600e'));
       else on.mix(x, y, rgb('#ff8a1e'), far < 0.7 ? 0.42 : 0.2);
     });
-    // the lock, and what shuts it: on the lid, so it stands on top when that is open
-    on.outlined(letters(closed ? ['hhhhhhh', 'hgggggd', 'hgggggd', 'hgggggd', 'hgggggd', 'hgggggd', 'ddddddd'] : ['...hhh...', '.hhgggoo.', '.hgkkkgo.', '.hgkkkgo.', 'hhgggggoo', 'hgggggggd', 'oddddddd'], { h: brass[4], g: brass[3], o: brass[2], d: brass[1], k: wood[0] }, closed ? 197 : 196, closed ? 111 : top - 5));
+    // the lock, and what shuts it: on the edge of the lid, that is on top when the chest is open
+    const front = low > 90;
+    on.outlined(letters(front ? ['hhhhhhh', 'hgggggd', 'hgggggd', 'hgggggd', 'hgggggd', 'hgggggd', 'ddddddd'] : ['...hhh...', '.hhgggoo.', '.hgkkkgo.', '.hgkkkgo.', 'hhgggggoo', 'hgggggggd', 'oddddddd'], { h: brass[4], g: brass[3], o: brass[2], d: brass[1], k: wood[0] }, front ? 197 : 196, front ? low - 6 : top - 5));
     on.outlined(letters(['.hhhhhhh.', 'hgggggggd', 'hggkkkggd', 'hggkkkggd', 'hgggkgggd', 'hgggkgggd', 'dgggkggdd', '.dgggggd.', '..ddddd..'], { h: brass[4], g: brass[3], d: brass[2], k: closed ? '#ffc038' : wood[0] }, 196, 119));
   }
   /** The chart behind the chest. Its frame is gold, with a red line inside and a stone in each corner. */
@@ -773,9 +810,10 @@
   const DIM = ['#090820', '#10102f', '#1b1e4c', '#30397a', '#5a69ae', '#a5b6e8'].map(rgb); // for the rest, by how bright it was
   /** Him in the night: the same picture in other colours. The gold at his edges is silver, the rest a dark shape, his eyes are as they were. */
   function moonlit(day, eyes) {
-    const on = sheet(...HIM.slice(2), HIM[0], HIM[1]);
-    each(HIM[0], HIM[1], HIM[0] + HIM[2], HIM[1] + HIM[3], (x, y) => {
-      if (!day.seen(x, y)) return;
+    const on = sheet(HERO[2], HERO[3], HERO[0], HERO[1]);
+    shadow(on, 3 / 6);
+    each(HERO[0], HERO[1], HERO[0] + HERO[2], HERO[1] + HERO[3], (x, y) => {
+      if (day.data[day.at(x, y) + 3] < 255) return; // nothing, or his shadow
       const c = day.get(x, y);
       const edge = [...GILT, BACK].findIndex((gold) => gold.every((v, i) => v === c[i]));
       const eye = eyes.some(([a, b]) => x >= a && x < a + 9 && y >= b && y < b + 6);
@@ -784,16 +822,13 @@
     return on;
   }
 
-  /** He stands between us and the chest: his shadow comes towards us, over what is written there. */
+  /** He stands between us and the chest: his shadow comes towards us, over what is written there. It is in his pictures, not in the room: when he goes it goes too. */
   function shadow(on, deep) {
-    each(120, 276, 285, 372, (x, y) => {
-      const wide = 47 + (y - 284) * 0.5;
-      const k = deep * smooth(1.08, 0.72, Math.hypot((x - 202) / wide, Math.min(0, (y - 290) / 13)));
-      on.mix(x, y, NIGHT, step(k, 6, x, y));
+    each(120, 276, 285, 338, (x, y) => {
+      const k = step(deep * smooth(1.08, 0.72, Math.hypot((x - 202) / (47 + (y - 284) * 0.5), Math.min(0, y - 290) / 13, Math.max(0, y - 312) / 24)), 6, x, y);
+      if (k > 0) on.put(x, y, NIGHT, k * 255);
     });
   }
-
-  /** The gold in the corners, coin by coin: they lie, or lean on the others. It is nearer than all the rest. `shades`: from the light to the dark, four colours for each coin. */
   function hoard(on, shades, gems = []) {
     const LIES = ['...hhhhhh...', '.hhggggggoo.', 'hggoooooohgo', 'hogggggghgod', 'dohhhhhhgood', '.ddoooooodd.', '...dddddd...'];
     const GEM = ['..ggggo..', '.ghhgood.', 'gghggoodd', 'oggggoddd', '.ogggodd.', '..ogodd..', '...odd...', '....d....'];
@@ -816,9 +851,27 @@
     gold: [['#fff6c4', '#ffcb45', '#e8921c', '#96440c'], ['#ffd666', '#e8a02a', '#b86a18', '#73340e'], ['#d8922a', '#ab661b', '#7e4614', '#4c230e'], ['#96591c', '#744414', '#522c10', '#331609']],
   };
 
+  /** The room in its three lights. In the last one there is no chest: its lid opens, it is a piece of its own. */
+  function room() {
+    const animals = herd();
+    const layers = { night: 0, torches: 0, gold: 0 };
+    for (const light in layers) {
+      const on = (layers[light] = place(light));
+      frame(on, light);
+      altar(on, light);
+      for (const [x, to] of [[117, 1], [289, -1]]) plinth(on, x, light === 'gold' ? to : -to, STONE[light], FUR[light].ramp);
+      gild(on, animals, FUR[light]);
+      hoard(on, COINS[light], light === 'gold' ? [[92, 297, 0], [57, 281, 1], [296, 305, 2], [329, 280, 0]] : []);
+      each(X0, 326, X0 + W, Y0 + H, (x, y) => on.mix(x, y, NIGHT, Math.round(smooth(326, 350, y) * 6) / 6)); // the painter leaves little of what is below the floor
+      if (light !== 'gold') chest(on, light, 90, 117, 36);
+    }
+    beam(layers.night);
+    return layers;
+  }
+
   // ---- the pieces. A piece: where it is, how much of the free rows is above it, and its pictures, all as large as the first
-  const piece = (sheets, x, y, w, h, give, more) => ({
-    x: x - 200, y, give, w, h, ...more,
+  const piece = (sheets, x, y, w, h, give) => ({
+    x: x - 200, y, give, w, h,
     pictures: sheets.map((on) => {
       const out = sheet(w, h, x, y);
       each(x, y, x + w, y + h, (a, b) => on.seen(a, b) && out.put(a, b, on.get(a, b), on.data[on.at(a, b) + 3]));
@@ -830,26 +883,34 @@
   const GLINTS = {
     cold: [[-20, 91], [21, 91], [-59, 85], [60, 85], [-82, 129], [84, 125], [-111, 281], [99, 289], [62, 257]],
     room: [[-14, 110], [11, 108], [-43, 121], [-63, 131], [87, 104], [91, 147], [-61, 84], [60, 84], [-103, 299], [100, 307], [-139, 283], [133, 282], [-95, 281], [111, 276], [-30, 150], [44, 148]],
-    hero: [[87, 173], [43, 209], [-13, 229], [-5, 216]],
+    hero: [[83, 172], [43, 204], [-13, 224], [-5, 211]],
     name: [[-91, 13], [-65, 11], [-31, 10], [37, 11], [90, 13], [-90, 40], [-6, 37], [91, 40]],
   };
 
-  window.paint = async ({ beasts, him }) => {
+  window.paint = async ({ him }) => {
     const small = shrink(him);
     const eyes = small.eyes.map(([x, y], i) => [Math.round(x) + HIM[0] - (i ? 3 : 5), Math.round(y) + HIM[1] - 3]);
     // what is painted over him is in its place only if he stands as he did
     if (Math.abs(small.what.filter(Boolean).length - 8644) > 500 || Math.hypot(eyes[0][0] - 189, eyes[0][1] - 183) > 2) throw new Error('he is not the ninja these pixels were painted for');
-    each(199 - HIM[0], 214 - HIM[1], 217 - HIM[0], 236 - HIM[1], (x, y) => [42, 55].includes(small.what[y * HIM[2] + x]) && (small.what[y * HIM[2] + x] = 43)); // the diamond of his strap goes up: the blade would hide it
+    const wear = (x0, y0, x1, y1, these, one) => each(x0 - HIM[0], y0 - HIM[1], x1 - HIM[0], y1 - HIM[1], (x, y) => these.includes(small.what[y * HIM[2] + x]) && (small.what[y * HIM[2] + x] = one));
+    wear(199, 214, 217, 236, [42, 55], 43); // the diamond of his strap goes up: the blade would hide it
+    wear(150, 178, 178, 200, [42, 55], 0); // there is a longer scabbard
+    wear(182, 248, 190, 254, [4], 7); // a buckle that looks like a block on his thumb
+    wear(170, 178, 171, 179, [10], 0); // a pixel out of line on his hood
     const body = figure(small);
     eyes.forEach(([x, y], i) => stamp(body, EYE, EYES, x, y, i));
     stamp(body, DIAMOND, SILVERS, 190, 211);
     stamp(body, BUCKLE, SILVERS, 198, 245);
     finger(body, 251, 239, 252, 246, 2.6); // his other fist
     finger(body, 244.5, 238, 248, 247, 2.6);
+    each(226, 217, 240, 249, (x, y) => x + y < 482 && !body.seen(x, y) && body.put(x, y, LINE)); // no strip of carpet between his arm and his side
+    each(244, 214, 247, 217, (x, y) => body.put(x, y, WORN[9][2])); // the line of light on that arm begins under the blade: not with a dot
     const own = [];
     each(HIM[0], HIM[1], HIM[0] + HIM[2], HIM[1] + HIM[3], (x, y) => body.seen(x, y) && own.push([x, y, body.get(x, y)]));
     const heroes = [0, 1, 2, 3, 4, 5].map((i) => {
-      const on = sheet(...HIM.slice(2), HIM[0], HIM[1]);
+      const on = sheet(HERO[2], HERO[3], HERO[0], HERO[1]);
+      shadow(on, 4 / 6);
+      scabbard(on);
       tail(on, { at: [180, 212], long: 74, wide: 15, rise: -3, wave: 1.1, late: 0.1 }, i / 6);
       tail(on, { at: [180, 205], long: 90, wide: 17, rise: 16, wave: 1.2, late: 0 }, i / 6);
       on.outlined(own);
@@ -857,29 +918,14 @@
       return on;
     });
 
-    const animals = herd(beasts);
-    const layers = { night: 0, torches: 0, gold: 0 };
-    for (const light in layers) {
-      const on = (layers[light] = place(light));
-      if (light === 'gold') shine(on);
-      frame(on, light);
-      altar(on, light);
-      for (const [x, to] of [[117, 1], [289, -1]]) plinth(on, x, light === 'gold' ? to : -to, STONE[light], FUR[light].ramp);
-      gild(on, animals, FUR[light]);
-      shadow(on, light === 'gold' ? 0.8 : 0.5);
-      hoard(on, COINS[light], light === 'gold' ? [[92, 297, 0], [57, 281, 1], [296, 305, 2], [329, 280, 0]] : []);
-      each(X0, 326, X0 + W, Y0 + H, (x, y) => on.mix(x, y, NIGHT, Math.round(smooth(326, 350, y) * 6) / 6)); // the painter leaves little of what is below the floor
-      if (light !== 'gold') chest(on, light, 90, 117);
-    }
-    beam(layers.night);
-    const [CHEST, HERO] = [[164, 66, 72, 76], [60, 122, 250, 180]];
-    const opening = [[82, 98], [75, 86], [74, 82], [76, 83]].map(([top, low]) => { // the chest opens
-      const on = sheet(W, H, X0, Y0, layers.gold.data.slice());
-      chest(on, 'gold', top, low);
+    const layers = room();
+    const CHEST = [164, 66, 72, 76];
+    const opening = [[87, 108, 35], [81, 96, 34], [77, 88, 33], [74, 82, 32], [74, 81, 32], [76, 83, 32]].map((lid) => { // the chest opens
+      const on = sheet(W, H, X0, Y0);
+      chest(on, 'gold', ...lid);
       return on;
     });
     const GIVE = 0.5; // the room, and he in it
-    each(CHEST[0], CHEST[1], CHEST[0] + CHEST[2], CHEST[1] + CHEST[3], (x, y) => layers.gold.put(x, y, [0, 0, 0], 0)); // there the chest will be
     // each picture is drawn over the one before: what they share is left out
     for (const [on, under] of [[layers.gold, layers.torches], [layers.torches, layers.night]])
       each(X0, Y0, X0 + W, Y0 + H, (x, y) => on.get(x, y).every((v, i) => v === under.get(x, y)[i]) && on.put(x, y, [0, 0, 0], 0));
@@ -907,12 +953,13 @@
       core: 296,
       room: { ...piece([layers.night, layers.torches, layers.gold], X0, Y0, W, H, GIVE), cold: GLINTS.cold, glints: GLINTS.room, embers: [0, 100, 34] },
       torch: { x: 0, y: 0, give: GIVE, w: flames[0].W, h: flames[0].H, pictures: flames.map((f) => f.data), at: [[-84, 78], [76, 78]] },
-      chest: piece(opening, ...CHEST, GIVE),
+      chest: piece(opening, ...CHEST, GIVE), // nothing but the chest: behind it there is the third picture of the room
       v: { ...piece([v], 177, 71, 46, 46, GIVE), y: 75, edge: 117 }, // its point is in the coins
       side: { ...piece(sides, 0, Y0, 44, 116 - Y0, GIVE), x: 0 },
-      hero: { ...piece(heroes, ...HERO, GIVE), eyes: [4, 185], glints: GLINTS.hero },
-      dusk: piece(heroes.map((on) => moonlit(on, eyes)), ...HERO, GIVE),
+      hero: { ...piece(heroes, ...HERO, GIVE), y: HERO[1] - UP, eyes: [14, 183 - UP], glints: GLINTS.hero },
+      dusk: { ...piece(heroes.map((on) => moonlit(on, eyes)), ...HERO, GIVE), y: HERO[1] - UP },
       name: { ...piece([name], 100, 10, 200, 78, 0.2), y: -7, glints: GLINTS.name },
+      silver: { ...piece([kit.silver(name)], 100, 10, 200, 78, 0.2), y: -7 },
       start: { ...piece(words, 150, 182, 100, 16, 1), y: 279 },
     };
   };

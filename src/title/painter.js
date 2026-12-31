@@ -90,7 +90,7 @@ export function createPainter(canvas, blank, still, tell) {
     // the chest is not in the third picture of the room: its lid opens. Then the V comes up from inside
     const open = age(GOLD) / 0.5;
     const last = chest.frames.length - 1;
-    if (gold) put(chest, still ? last : Math.min(last, Math.floor(open * chest.frames.length)), chest.whole ? 1 : gold);
+    if (gold) put(chest, still ? last : Math.min(last, Math.floor(open * chest.frames.length)));
     if (gold && !still) embers(room);
     const up = still ? Number(open >= 0) : clamp((open - 0.5) / 1.1);
     if (up) {
@@ -116,7 +116,7 @@ export function createPainter(canvas, blank, still, tell) {
       glints(hero, gold);
     }
     c.drawImage(shade, 0, 0); // over him too: nothing bright is under the words of the strip
-    lit(name, 0, Math.max(gold, (silver ? 0 : 0.15) + (level(0) + level(1) + level(2) + level(3)) * 0.12), silver);
+    lit(name, 0, Math.max(gold, (level(0) + level(1) + level(2) + level(3)) * 0.05), silver); // silver, until there is the gold
     gleam(name);
     glints(name, gold);
     if (words >= 0 && age(GOLD) > 0.9) put(start, words, still || t % 1.2 < 0.75 ? 1 : 0.55);

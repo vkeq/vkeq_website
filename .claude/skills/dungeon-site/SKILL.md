@@ -32,8 +32,10 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   its pixels are: what matters stays under the flags and over the strip with the question and the links, whose height (`--strip` in style.css) is known before its words
   come. PRESS START is in the picture, in both languages, and `#start` lies over it. The name of the game stays in English.
 - `scripts/title.cjs` + `scripts/title/` – make the pictures of the title screen and of the link previews from photographs of the real dungeon, painted over pixel by
-  pixel: `npm run title` writes `src/title/{wide,tall}.webp` and `sets.json` (where each piece is), `npm run banner` writes `public/banner.png`. Both take the room, the
-  letters and the V from `scripts/title/kit.js`: whoever changes it runs both, and raises `?v=` in `index.html` only if the banner came out different.
+  pixel: `npm run title` writes `src/title/{wide,tall}.webp` and `sets.json` (where each piece is; `dusk` and `silver` are the ninja and the name as they are in the
+  dark), `npm run banner` writes `public/banner.png`. Both take the room, the letters and the V from `scripts/title/kit.js`: whoever changes it runs both, and raises
+  `?v=` in `index.html` only if the banner came out different. The browser packs the two sets loosely: `convert x.webp -define webp:lossless=true -define webp:method=6
+  -quality 100 x.webp` takes a quarter off and loses no pixel.
 - `src/sea.js` – who taps "Dungeon" on the home (vkeq-home, another site) goes under its sea and arrives at `/#sea`. A few lines at the top of `<body>`
   in `index.html` draw the same squares before anything else is loaded; `openSea()` breaks them into smaller ones when the title screen is drawn (0.6 s),
   and a timer takes them away after five seconds if the game does not come. The stylesheet stays under those lines (`styleAfterSea` in vite.config.js):

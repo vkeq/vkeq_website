@@ -38,6 +38,15 @@
       }
       if (!moved) throw new Error(`the game has no ${what} where this script looks for it`);
     };
+    /** What the katana can break is many things in one mesh: the one that stands at x, z goes somewhere else. */
+    const move = (what, [x, z], [toX, toZ]) => {
+      for (const { instanceMatrix: m } of all.filter((o) => o.isInstancedMesh)) for (let i = 0; i < m.array.length; i += 16) {
+        if (!near(m.array[i + 12], x) || !near(m.array[i + 14], z)) continue;
+        [m.array[i + 12], m.array[i + 14], m.needsUpdate] = [toX, toZ, true];
+        return;
+      }
+      throw new Error(`the game has no ${what} where this script looks for it`);
+    };
 
     // ---- what stays out: the animals, the white glints, the beams, most of the moonlight in the air, what the chart says
     for (const o of all) if ((o.isInstancedMesh && o.layers.mask === 4 && !his.includes(o)) || (o.isPoints && o.geometry.attributes.seed)) o.visible = false;
@@ -160,7 +169,7 @@
       if (!out.some((v) => v)) throw new Error('the engine does not say what the picture is made of');
       return out;
     };
-    return { d, all, his, near, inside, find, rooms, reshape, glows, box, lid, statues, lamps, spare, own, gold, picture, alone, shapes, strike, wind };
+    return { d, all, his, near, inside, find, rooms, reshape, move, glows, box, lid, statues, lamps, spare, own, gold, picture, alone, shapes, strike, wind };
   }
 
   // ---------------- pixels ----------------
@@ -280,6 +289,16 @@
       on.outlined(rule);
     }
   }
+  /** The same words in the moonlight: each colour of the metal has one of silver. */
+  function silver(day) {
+    const on = sheet(day.W, day.H, day.x0, day.y0, day.data.slice());
+    const COLD = ['#d3dffa', '#b3c2f0', '#94a5de', '#7989c8', '#6170b0', '#4b5894', '#394376'].map(rgb);
+    const DEEP = ['#303872', '#242a5a', '#1a1e44', '#121331'].map(rgb);
+    const CANDLE = ['#c8ffdc', '#35dd86', '#128a52'].map(rgb);
+    const to = new Map([[GOLD, COLD], [SILVER, COLD], [UNDER, DEEP], [CANDLE, [COLD[0], COLD[3], COLD[5]]]].flatMap(([from, cold]) => from.map((c, i) => [String(c), cold[i]])));
+    each(day.x0, day.y0, day.x0 + day.W, day.y0 + day.H, (x, y) => on.seen(x, y) && on.put(x, y, to.get(String(on.get(x, y))) ?? LINE));
+    return on;
+  }
 
   // ---------------- the V ----------------
   // The two blades of the logo in scripts/icons.mjs, and its colours, but straight. When it is this small the bent ones read as a U
@@ -320,13 +339,13 @@
   // Everything is where the banner has it, 400 x 210 pixels with the middle at x = 200: a larger sheet has more around it.
   const NIGHT = rgb('#0b0926');
   const hall = {
-    /** No dust: a pixel unlike all those around it. `raw`: the photograph as it was, down to row `y1`. */
-    dust(on, raw, y1) {
+    /** No dust: a pixel unlike all those around it. `raw`: the photograph as it was, down to row `y1`. `almost`: how far two colours are still alike. */
+    dust(on, raw, y1, almost = 40) {
       const { put } = on;
       each(raw.x0, raw.y0, raw.x0 + raw.W, y1, (x, y) => {
         const c = raw.get(x, y);
         const list = raw.around(x, y, 1);
-        if (list.filter((b) => Math.max(...b.map((v, i) => Math.abs(v - c[i]))) < 40).length < 2) put(x, y, middle(list));
+        if (list.filter((b) => Math.max(...b.map((v, i) => Math.abs(v - c[i]))) < almost).length < 2) put(x, y, middle(list));
       });
     },
     /** Flat areas: a pixel takes the mean of those around it that are almost like it. The noise of a photograph goes, its lines stay. */
@@ -357,10 +376,11 @@
         }
       }
     },
-    /** The chest lights the altar and the floor, and its gold is that of the letters. */
-    glow(on) {
+    /** The chest lights the altar and the floor, and its gold is that of the letters. `but(x, y)`: pixels that have this light already. */
+    glow(on, but) {
       const { get, put } = on;
       each(90, 91, 310, 186, (x, y) => {
+        if (but?.(x, y)) return;
         const k = step(smooth(1, 0.25, Math.hypot((x - 200) / 100, (y - 136) / 44)), 5, x, y);
         const [r, g, b] = get(x, y).map((v, i) => v * (1 + k * [0.24, 0.13, 0.05][i]));
         put(x, y, [r, g, Math.max(b, (g - 110) * 0.55)]);
@@ -451,6 +471,30 @@
         else if (kind !== 'stack' && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) list.push([X + x, Y + y - rows.length, rgb('#54230f')]); // a dark line around it
       });
       return list;
+    },
+    /**
+     * Something round, made as on a lathe: altar, pedestal, vase, barrel. It stands at X, Z in the room. `rings`, from its foot up: [how high, how wide from its middle, what it is made of from there on].
+     * `see`: where a point of the room is in the picture. Returns what one sees of it: pixels, [x, y, what it is made of, where in the room (x, y, z), which way it faces (x, y, z)].
+     */
+    turned([X, Z], rings, see) {
+      const pixels = new Map();
+      rings.forEach(([low, wide, stuff], i) => {
+        const [high, narrow] = rings[i + 1] ?? [low, 0];
+        const long = Math.hypot(high - low, wide - narrow);
+        const [out, up] = [(high - low) / long, (wide - narrow) / long]; // how much it faces out, and how much up
+        const steps = Math.ceil(Math.abs(see(X, high, Z)[1] - see(X, low, Z)[1]) * 3) || 1;
+        for (let k = 0; k < steps; k++) { // discs, each a little higher: what shows of one is its front
+          const [y, r] = [low + ((high - low) * k) / steps, wide + ((narrow - wide) * k) / steps];
+          const [[middle], [edge], [, back], [, front]] = [see(X, y, Z), see(X + r, y, Z), see(X, y, Z - r), see(X, y, Z + r)];
+          const [cx, cy, w, h] = [Math.round(middle * 2) / 2, (back + front) / 2, edge - middle, (front - back) / 2];
+          each(Math.floor(cx - w), Math.floor(cy - h), Math.ceil(cx + w), Math.ceil(cy + h), (x, b) => {
+            const [u, v] = [(x + 0.5 - cx) / w, (b + 0.5 - cy) / h];
+            const off = Math.hypot(u, v);
+            if (off < 1) pixels.set(`${x},${b}`, [x, b, stuff, [X + r * u, y, Z + r * v], [(out * u) / off, up, (out * v) / off]]);
+          });
+        }
+      });
+      return [...pixels.values()];
     },
     /** The horns of the bull. */
     horns(on) {
@@ -582,10 +626,10 @@
     halo(on, [X, Y] = [59, 141], [FX, FY, wide, high] = [68, 214, 70, 33]) {
       each(0, on.y0, on.W, on.y0 + on.H, (x, y) => {
         const far = Math.hypot(x - X, y - Y);
-        const air = Math.max(0, 0.62 / (1 + (far / 10) ** 2) - 0.02) + 0.13 * Math.max(0, 1 - far / 56) ** 1.5; // it ends: without, a dot here and there as far as the name
-        const floor = 0.34 * Math.max(0, 1 - Math.hypot((x - FX) / wide, (y - FY) / high)) ** 0.9;
+        const air = Math.max(0, 0.8 / (1 + (far / 13) ** 2) - 0.03) + 0.12 * Math.max(0, 1 - far / 60) ** 1.5; // it ends: without, a dot here and there as far as the name
+        const floor = 0.14 * Math.max(0, 1 - Math.hypot((x - FX) / wide, (y - FY) / high)) ** 0.9;
         const k = Math.floor((1 - (1 - air) * (1 - floor)) * 18 + 0.5 + grain(x, y)) / 18;
-        if (k > 0) on.put(x, y, rgb(k > 0.42 ? '#ffc466' : k > 0.2 ? '#ff8c2e' : '#f0641c'), k * 255);
+        if (k > 0) on.put(x, y, rgb(k > 0.5 ? '#ffa040' : k > 0.2 ? '#ff7a1c' : '#ff5a10'), k * 255);
       });
     },
     /** The candles of the chart: [x, y, how tall, up or down]. */
@@ -623,7 +667,7 @@
         const far = Math.hypot(dx, dy);
         const at = Math.atan2(dy, dx);
         const ray = Math.max(...RAYS.map(([a, wide, k]) => k * smooth(wide * 1.25, wide * 0.55, Math.abs(at - a))));
-        const light = (0.95 * Math.max(0, 1 - far / 78) ** 1.3 + ray * 0.42 * Math.max(0, 1 - far / 150) ** 1.2) * (y < 90 ? 1 : 0.8); // less on the wall, the chart is there
+        const light = (0.95 * Math.max(0, 1 - far / 78) ** 1.3 + ray * 0.42 * Math.max(0, 1 - far / 150) ** 1.2) * (y < 90 ? 1 : 0.4); // less on the wall: the chart is there, with its frame
         const k = Math.floor(Math.min(1, light) * 14 + 0.5 + grain(x, y) * 0.9) / 14;
         if (k > 0) on.mix(x, y, GLOW[Math.min(6, Math.floor(k * 7))], Math.min(0.9, 0.18 + k * 0.85));
       });
@@ -749,5 +793,5 @@
     px.forEach((v, i) => v && (px[i] = to.get(v)));
   }
 
-  window.kit = { reduce, hall, NIGHT, lantern, flames, treasury, rgb, sum, clamp, smooth, middle, luck, each, grain, step, LINE, canvas, sheet, GOLD, SILVER, UNDER, carve, writeName, writeTop, write, drawV, star };
+  window.kit = { reduce, hall, NIGHT, lantern, flames, treasury, rgb, sum, clamp, smooth, middle, luck, each, grain, step, LINE, canvas, sheet, GOLD, SILVER, UNDER, carve, writeName, writeTop, silver, write, drawV, star };
 })();

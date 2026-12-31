@@ -600,10 +600,10 @@ export async function boot(title) {
     setTimeout(() => sfx.room('entrance'), ENTER * 900); // while the camera comes down: by then the recording is here
     if (!calm.matches) {
       // the blade rings when its line crosses the title. Then he strikes: that opens the picture, and there he is. A device may be late with its first sound
-      let struck = false;
-      Promise.all([heard, line]).then(() => (struck ? entering < 0.3 && sfx.slash() : sfx.raise()));
+      let struck = 0;
+      Promise.all([heard, line]).then(() => (struck ? performance.now() - struck < 300 && sfx.slash() : sfx.raise()));
       await open;
-      struck = true;
+      struck = performance.now();
       action.swing();
       await wait(CUT.end - CUT.open);
     }
@@ -843,9 +843,9 @@ export async function boot(title) {
   engine.warm(scene, camera, player.root.position);
   action.rehearse(false);
   for (const [id, room] of secrets) room.visible = grid.knows({ to: id });
-  await breathe(); // a tap from when the page was stuck is heard now, and does not start the game
-  ready = true;
   title.light(5);
+  await wait(0.1); // a tap from when the page was stuck is heard now, and does not start the game
+  ready = true;
   title.is('ready');
   if (document.activeElement === document.body) $('#start').focus(); // or somebody is about to answer the question with the keyboard
   frame();

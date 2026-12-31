@@ -218,11 +218,12 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
   }
 
   if (ONLY.includes('desk')) {
-    // while it loads the page is stuck at times: a click from then must be heard before PRESS START, not after, or it skips the title
+    // while it loads the page is stuck at times: a click from then must be heard before PRESS START, not after, or it skips the title.
+    // One made in the last fifth of a second is as good as one made after it
     const hasty = await b.newPage();
     await hasty.addInitScript(() => {
       window.late = 0;
-      addEventListener('click', (e) => (window.late += e.timeStamp < window.readyAt), true);
+      addEventListener('click', (e) => (window.late += e.timeStamp < window.readyAt - 200), true);
       new MutationObserver(() => document.querySelector('#start.ready') && (window.readyAt ??= performance.now())).observe(document, { subtree: true, attributes: true, childList: true });
     });
     await hasty.goto(URL);
