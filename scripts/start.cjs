@@ -2,7 +2,7 @@
 // except on touch: there it stays shut and the first of the three hints appears. `leave: false` = with the board open. `key` = what opens the title.
 module.exports = async (p, { touch = false, leave = true, key = 'Enter' } = {}) => {
   await p.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
-  for (let heard; !heard; heard = await p.evaluate(() => document.querySelector('#start').ariaBusy)) await (touch ? p.tap('#start') : p.keyboard.press(key)); // in the dark it only brings the lights
+  for (let n = 0, heard; !heard && n < 5; n++, heard = await p.evaluate(() => document.querySelector('#start').ariaBusy)) await (touch ? p.tap('#start') : p.keyboard.press(key)); // in the dark it only brings the lights
   if (touch) {
     await p.waitForFunction(() => !document.querySelector('#hint').hidden, null, { timeout: 15000 });
     if (leave) return;

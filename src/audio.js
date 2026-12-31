@@ -2,7 +2,7 @@
 // - EVENTS: what each event is made of. A new sound is one more line in it
 // - PLACES, AIR, NOW_AND_THEN: what sounds all the time, by place and by room. ECHO: how each room answers
 // - the recordings come in packs: one for the hero and the interface, one for each room, one for the quests (scripts/sounds.mjs makes them)
-// The title screen is silent until somebody presses start, but the sounds of the hero are loaded there; the others after the first touch. What has not arrived yet is not heard: a late sound is worse than none.
+// The title screen is silent until somebody presses start, but the sounds of the hero are loaded there; the others after that press. What has not arrived yet is not heard: a late sound is worse than none.
 
 import { store } from './store.js';
 import { bytesOf } from './files.js';

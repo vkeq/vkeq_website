@@ -238,7 +238,7 @@ export async function boot(title) {
     if (started || !['Enter', ' '].includes(e.key) || UI.isPanelOpen() || e.target.closest?.('a, button:not(#start)')) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // or the same key is the first one of the game too
-    press(e);
+    if (!e.repeat) press(e); // held down since the dark it is no new one
   });
   await breathe(); // the page takes its own words away: the picture has them now
   prepareAudio();

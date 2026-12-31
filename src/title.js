@@ -113,12 +113,12 @@ function speak() {
   tell('say', state === 'ready' ? LANGS.indexOf(getLang()) : -1);
   intro.classList.toggle('plain', !shown && state !== 'loading');
   if (shown || state !== 'loading') open ??= openSea();
-  if (!shown && state === 'ready' && !document.hidden) asks(performance.now());
 }
 speak();
 onLangChange(speak);
 addEventListener('keydown', (e) => e.key === 'Tab' && intro.classList.add('keys')); // only then a frame around the words says where one is
 start.addEventListener('click', () => ['broken', 'unable'].includes(state) && location.reload());
+start.addEventListener('animationend', () => asks(performance.now())); // the plain words can be read: for a second style.css has kept them dark
 
 /** What the game knows of the title. */
 const title = {
@@ -132,10 +132,12 @@ const title = {
   light: (n) => tell('light', n),
   /** When one could read PRESS START for the first time, in the clock of the page. */
   asked,
-  /** Somebody touches it before that: all the lights come on at once, and the words. */
+  /** Somebody touches it, or presses a key: all the lights come on at once, and the words. If it says to try again, it does. */
   hurry() {
+    if (state === 'broken') return location.reload();
     tell('hurry');
-    setTimeout(() => asks(performance.now()), 1000); // whatever happens to who draws it
+    const now = performance.now();
+    setTimeout(() => asks(now), 1000); // whatever happens to who draws it
   },
   /** 'ready', 'broken' if something did not arrive, 'unable' if this browser has no WebGL 2. */
   is(now) {
