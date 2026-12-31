@@ -28,7 +28,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `boot(title)`). The game says how far it is: `title.light(n)` (two lanterns, two torches, the chest), then `title.is('ready')`, or `'broken'` (something did not
   arrive), or `'unable'` (no WebGL 2). PRESS START comes when the walls and the hero are there; the rooms are made behind it, with `await rest()` in `boot()` after each
   long piece of work: a finger is heard, and the graphics card begins with the programs of what is new (`engine.prepare`), many at once. No room is made later than
-  that: while one plays nothing stops. Who presses before the end is heard at once (`title.pressed()`, the words blink) and comes in when all is there:
+  that: while one plays nothing stops. Who presses before the end is heard at once (`title.pressed()`, the words blink) and comes in when all is there. A touch from before
+  one could read PRESS START (`title.asked`) starts nothing: it brings all the lights at once (`title.hurry()`), and the words. Then the next one opens the title:
   `title.leave()`, the ninja cuts the picture in two (`CUT` = the moments of the stroke) and the 3D is behind it,
   which is not drawn while `title.covers`. `painter.js` draws, one canvas pixel for each pixel of the picture, in a worker (`worker.js`): the page is stuck for seconds
   while the game gets ready, the flames are not. A browser that cannot do that draws on the page. `fit()` chooses the set for the screen, `wide` or `tall`, and how large

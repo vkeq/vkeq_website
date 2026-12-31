@@ -215,26 +215,29 @@ export async function boot(title) {
 
   // ---------------- PRESS START ----------------
   // The rooms are made behind the title, while one reads it. Who presses before they are all there is heard at once, and comes in as soon as they are.
-  await rest(); // a tap from when the page was stuck is heard now, and does not start the game
+  await rest();
   title.is('ready');
   const button = $('#start');
   if (document.activeElement === document.body) button.focus(); // or somebody is about to answer the question with the keyboard
   let started = false;
-  const wanted = new Promise((ok) =>
-    button.addEventListener('click', (e) => {
-      e.stopPropagation();
-      title.pressed(); // first: making the sounds can take a moment
+  let dark = true;
+  let press;
+  const wanted = new Promise((ok) => {
+    press = async (e) => {
+      title.hurry(); // first: making the sounds can take a moment
       initAudio(); // now: a browser lets sounds begin only while it hears a finger
+      if (dark && e.timeStamp < (await title.asked)) return void (dark = false); // nobody could read PRESS START yet: it has brought the lights, the next one starts
+      title.pressed();
       ok();
-    }),
-  );
-  $('#intro').addEventListener('click', (e) => e.target.closest('.intro-foot') || button.click());
+    };
+  });
+  $('#intro').addEventListener('click', (e) => e.target.closest('.intro-foot') || press(e));
   window.addEventListener('keydown', (e) => {
     // unless a panel is open or the focus is on another control, which wants the key for itself
     if (started || !['Enter', ' '].includes(e.key) || UI.isPanelOpen() || e.target.closest?.('a, button:not(#start)')) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // or the same key is the first one of the game too
-    button.click();
+    press(e);
   });
   await breathe(); // the page takes its own words away: the picture has them now
   prepareAudio();

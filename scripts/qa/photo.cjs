@@ -7,6 +7,7 @@
 const { chromium, devices } = require('playwright');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const start = require('../start.cjs');
 const [dev, out, shots, lang = 'en'] = process.argv.slice(2);
 const px = +(process.env.PX || 1);
 const CTX = {
@@ -31,9 +32,7 @@ const CTX = {
   for (const s of JSON.parse(shots)) {
     const started = await p.evaluate(() => !document.querySelector('#hud').hidden);
     if (!s.first && !started) {
-      await (CTX[dev].hasTouch ? p.tap('#start') : p.keyboard.press('Enter'));
-      await p.waitForTimeout(3300); // the notice board opens by itself when the camera has arrived
-      await p.keyboard.press('Escape');
+      await start(p, { touch: CTX[dev].hasTouch });
       await p.waitForTimeout(300);
     }
     await p.evaluate((s) => {

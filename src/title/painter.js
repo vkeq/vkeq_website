@@ -35,7 +35,8 @@ export const rowOf = (p, y, core, roof, floor) => roof + y + Math.round(p.give *
 
 /**
  * `blank(w, h)` makes a canvas nobody sees, `still` is for who wants no movement. `tell` hears 'shown' when the picture is there, also after
- * every change of its size, and 'gone' when the stroke is over.
+ * every change of its size, { asked } the first time one can read PRESS START (when that was, in the clock of all the threads), and 'gone' when
+ * the stroke is over.
  */
 export function createPainter(canvas, blank, still, tell) {
   const c = canvas.getContext('2d');
@@ -43,6 +44,7 @@ export function createPainter(canvas, blank, still, tell) {
   let [sheet, set, shade] = []; // all the pieces, where each one is (see sets.json), the dark strip under the words
   let [W, H, roof, floor, goal] = [1, 1, 0, 1, 1]; // what matters is between roof and floor. `goal`: where the floor is going, since the strip has changed
   let [wanted, words] = [0, -1]; // how many lights the game has asked for, and in which language it says to press start
+  let asked = false; // it has said so
   let heard = NaN; // when somebody has pressed it
   const born = []; // when each light came on
   let [t, last, cutAt, halves, ray] = [0, -1, 0, null, null];
@@ -119,7 +121,9 @@ export function createPainter(canvas, blank, still, tell) {
     lit(name, 0, Math.max(gold, (level(0) + level(1) + level(2) + level(3)) * 0.05), silver); // silver, until there is the gold
     gleam(name);
     glints(name, gold);
-    if (words >= 0 && age(GOLD) > 0.6) put(start, words, (t - heard) % 0.4 < 0.2 || (still && heard) ? 0.3 : still || heard || t % 1.2 < 0.75 ? 1 : 0.55);
+    if (words < 0 || age(GOLD) <= 0.6) return;
+    put(start, words, (t - heard) % 0.4 < 0.2 || (still && heard) ? 0.3 : still || heard || t % 1.2 < 0.75 ? 1 : 0.55);
+    if (!asked) (asked = true), tell({ asked: performance.timeOrigin + performance.now() });
   }
 
   /** Every five seconds a ray of light goes over the name. */
@@ -231,8 +235,10 @@ export function createPainter(canvas, blank, still, tell) {
     light: (n) => (wanted = Math.max(wanted, n)),
     /** Which words to show: 0 PRESS START, 1 PREMI START, -1 none. */
     say: (n) => ((words = n), (last = -1)),
+    /** Somebody has touched the dark: all the lights at once, and the words. */
+    hurry: () => asked || (born.splice(0, wanted, ...Array(wanted).fill(-9)), (last = -1)),
     /** They blink fast, twice and a half a second: it was heard. */
-    press: () => (heard ||= t),
+    press: () => cutting || (heard ||= t),
     /** They shine again under the blade: a blink would be in its way. */
     cut: () => ((cutting = true), (heard = NaN)),
   };

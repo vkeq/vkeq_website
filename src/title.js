@@ -48,8 +48,11 @@ try {
 let shown = false;
 let leaving = false;
 let arrived;
+let asks;
+const asked = new Promise((ok) => (asks = ok));
 function hear(news) {
   if (news === 'gone') return end();
+  if (news.asked) return asks(Math.min(news.asked - performance.timeOrigin, performance.now())); // the page may have been stuck since then
   const turn = turns;
   requestAnimationFrame(() => requestAnimationFrame(() => turn === turns && see(true))); // before that the browser may still have the old picture, in the new size
 }
@@ -110,6 +113,7 @@ function speak() {
   tell('say', state === 'ready' ? LANGS.indexOf(getLang()) : -1);
   intro.classList.toggle('plain', !shown && state !== 'loading');
   if (shown || state !== 'loading') open ??= openSea();
+  if (!shown && state === 'ready') asks(performance.now());
 }
 speak();
 onLangChange(speak);
@@ -126,11 +130,16 @@ const title = {
   },
   /** So many lights are on: two lanterns, two torches, the gold in the chest. */
   light: (n) => tell('light', n),
+  /** When one could read PRESS START for the first time, in the clock of the page. */
+  asked,
+  /** Somebody touches it before that: all the lights come on at once, and the words. */
+  hurry: () => tell('hurry'),
   /** 'ready', 'broken' if something did not arrive, 'unable' if this browser has no WebGL 2. */
   is(now) {
     state = now;
     start.ariaBusy = null;
     speak();
+    setTimeout(() => asks(performance.now()), 3000); // whatever happens to who draws it
     if (device.touch) setTimeout(() => [wide, tall].forEach((src) => (new Image().src = src)), 2000); // for who turns the phone: after the sounds of the stroke, which are on their way
   },
   /** Somebody has pressed start: the words say that it was heard, until the game is all there. */

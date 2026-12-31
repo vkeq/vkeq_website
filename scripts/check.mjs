@@ -989,10 +989,14 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   let [alpha, strong] = [1, 1]; // how strong the last one is
   const g = new Proxy({}, { get: (_, what) => (what === 'canvas' ? {} : what === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : (...how) => what === 'drawImage' && ((strong = alpha), drawn.push(how.slice(1, 5).join()), places.push(how[6]))), set: (_, what, k) => (what === 'globalAlpha' && (alpha = k), true) });
   for (const [name, set] of Object.entries(SETS)) {
+    const enter = (news) => {
+      const one = createPainter({ getContext: () => g }, () => ({ getContext: () => g }), false, (what) => news.push(what.asked ? 'asked' : what));
+      one.dress({ width: 9, height: 9 }, set);
+      return one;
+    };
     const news = [];
-    const painter = createPainter({ getContext: () => g }, () => ({ getContext: () => g }), false, (what) => news.push(what));
+    const painter = enter(news);
     drawn.length = 0;
-    painter.dress({ width: 9, height: 9 }, set);
     painter.draw(0);
     assert.ok(!drawn.length, `${name}: nobody has said yet how large it is`);
     painter.resize(480, 270, 0, 254);
@@ -1022,12 +1026,23 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
     assert.ok(answer[0] < 0.5 && flashes > 1 && flashes < 4, `${name}: ${answer}`);
     painter.cut();
     for (const t of [5.7, 6]) painter.draw(t);
-    assert.deepEqual(news, ['shown', 'shown'], `${name}: once for each size`);
+    assert.deepEqual(news, ['shown', 'asked', 'shown'], `${name}: once for each size, and once when one can read the words`);
     drawn.length = 0;
     painter.draw(6.4);
     assert.ok(drawn.length === 2 && !drawn.includes('0,0') && drawn[0] !== drawn[1], `${name}: the two halves go away`);
     for (let t = 6.5; t < 6.8; t += 0.1) painter.draw(t);
     assert.equal(news.pop(), 'gone', `${name}: the picture has opened`);
+    // somebody touches it in the dark: all the lights at once, and the words
+    const told = [];
+    const dark = enter(told);
+    dark.resize(480, 270, 0, 254);
+    dark.light(5);
+    dark.say(0);
+    dark.draw(7);
+    assert.deepEqual(told, ['shown'], `${name}: it is dark`);
+    dark.hurry();
+    dark.draw(7.001);
+    assert.deepEqual(told, ['shown', 'asked'], `${name}: a touch, and one can read the words`);
   }
 }
 

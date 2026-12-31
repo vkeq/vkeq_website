@@ -238,13 +238,18 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
   }
 
   if (ONLY.includes('desk')) {
-    // while it loads the page is stuck at times: a click from then must be heard before PRESS START, not after, or it skips the title.
-    // One made in the last fifth of a second is as good as one made after it
+    const pictures = (p) => p.evaluate(async () => { for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame); }); // not a time: the first one of the game can take seconds here
+    // PRESS START works once one can read it. A click from before, also one the page hears later because it was stuck, only brings the lights and the words; the next one starts
     const hasty = await b.newPage();
+    hasty.on('pageerror', (e) => ok(false, e.message));
     await hasty.addInitScript(() => {
-      window.late = 0;
-      addEventListener('click', (e) => (window.late += e.timeStamp < window.readyAt - 200), true);
-      new MutationObserver(() => document.querySelector('#start.ready') && (window.readyAt ??= performance.now())).observe(document, { subtree: true, attributes: true, childList: true });
+      addEventListener('click', (e) => e.isTrusted && e.timeStamp > window.readyAt && !window.__dungeon && e.stopPropagation(), true); // the mouse stops too late
+      new MutationObserver((_, me) => {
+        if (!document.querySelector('#start.ready')) return;
+        me.disconnect();
+        window.readyAt = performance.now();
+        setTimeout(() => document.querySelector('#start').click());
+      }).observe(document, { subtree: true, attributes: true, childList: true });
     });
     await hasty.goto(URL);
     let loading = true;
@@ -254,53 +259,55 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
       await new Promise((r) => setTimeout(r, 120));
     }
     await loaded;
-    await hasty.waitForTimeout(500);
-    ok(!(await hasty.evaluate(() => window.late)), 'a click from before PRESS START arrives after it');
+    await hasty.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
+    await pictures(hasty);
+    ok(!(await hasty.$('#start[aria-busy]')), 'a click in the dark starts the game');
+    await hasty.mouse.click(300, 300);
+    ok(await hasty.$('#start[aria-busy]'), 'after a click in the dark the next one does not start the game');
     await hasty.close();
 
-    // who presses as soon as it says so is heard at once, and comes in by himself when the rooms are there
+    // who presses as soon as one can read it is heard at once, and comes in by himself when the rooms are there
     const early = await b.newPage();
     early.on('pageerror', (e) => ok(false, e.message));
     await early.addInitScript(() => {
       window.__seen = [];
+      const again = setInterval(() => {
+        const [button, title] = [document.querySelector('#start.ready'), document.querySelector('#intro')];
+        if (!button) return;
+        window.__seen[0] ??= ['ready', !!window.__dungeon];
+        document.activeElement.blur();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+        if (button.ariaBusy) clearInterval(again), window.__seen.push(['heard', !!window.__dungeon, title.className]);
+      }, 50);
       new MutationObserver(() => {
-        const [button, title] = [document.querySelector('#start'), document.querySelector('#intro')];
-        if (button?.matches('.ready') && !window.__seen.length) {
-          window.__seen.push(['ready', !!window.__dungeon]);
-          setTimeout(() => {
-            document.activeElement.blur();
-            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
-            window.__seen.push(['heard', button.ariaBusy, title.className]);
-          });
-        }
-        if (title?.matches('.gone') && window.__seen.length === 2) window.__seen.push(['open', !!window.__dungeon, window.__dungeon?.action.busy]);
+        if (document.querySelector('#intro.gone') && window.__seen.length === 2) window.__seen.push(['open', !!window.__dungeon, window.__dungeon?.action.busy]);
       }).observe(document, { subtree: true, attributes: true, childList: true });
     });
     await early.goto(URL);
     await early.waitForFunction(() => window.__seen.length > 2, null, { timeout: 45000 });
     const seen = JSON.stringify(await early.evaluate(() => window.__seen));
-    ok(seen === '[["ready",false],["heard","true",""],["open",true,false]]', `an early press: ${seen}`);
+    ok(seen === '[["ready",false],["heard",false,""],["open",true,false]]', `an early press: ${seen}`);
     await early.waitForFunction(() => !document.querySelector('#title') && window.__dungeon.renderer.info.render.frame > 9, null, { timeout: 30000 });
     await early.close();
 
     // and who reads a legal page after that finds the title where it was: the game waits until the page is closed
     const reader = await b.newPage();
     reader.on('pageerror', (e) => ok(false, e.message));
-    await reader.addInitScript(() =>
-      new MutationObserver((_, me) => {
-        if (!document.querySelector('#start.ready')) return;
-        me.disconnect();
-        setTimeout(() => ['#start', '#legal a'].forEach((what) => document.querySelector(what).click()));
-      }).observe(document, { subtree: true, attributes: true, childList: true }),
-    );
+    await reader.addInitScript(() => {
+      const again = setInterval(() => {
+        const button = document.querySelector('#start.ready');
+        if (!button?.ariaBusy) return button?.click();
+        clearInterval(again);
+        document.querySelector('#legal a').click();
+      }, 50);
+    });
     await reader.goto(URL);
     await reader.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
-    const pictures = () => reader.evaluate(async () => { for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame); }); // not a time: the first one of the game can take seconds here
-    await pictures();
+    await pictures(reader);
     ok(!(await shut(reader)) && !(await reader.$('#intro.gone')), 'the game opens under the legal page one is reading');
     await reader.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: true })); // he has gone to another tab
     await reader.click('#panel-close');
-    await pictures();
+    await pictures(reader);
     ok(!(await reader.$('#intro.gone')), 'the game opens in a tab nobody is looking at');
     await reader.evaluate(() => delete document.hidden);
     await reader.waitForSelector('#intro.gone', { state: 'attached', timeout: 5000 }).catch(() => ok(false, 'the legal page is closed, and the game does not open'));
