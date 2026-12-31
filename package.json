@@ -11,6 +11,7 @@
     "check": "node scripts/check.mjs",
     "icons": "node scripts/icons.mjs",
     "banner": "node scripts/banner.cjs",
+    "title": "node scripts/title.cjs",
     "readme:images": "node scripts/readme/map.cjs && node scripts/readme/shots.cjs",
     "qa:game": "node scripts/qa/game.cjs qa-shots && node scripts/qa/habits.cjs",
     "qa:quests": "node scripts/qa/forge.cjs qa-shots && node scripts/qa/seals.cjs qa-shots",

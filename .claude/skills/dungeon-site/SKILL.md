@@ -21,11 +21,21 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
 - `src/i18n.js` – UI strings (`t('key')`), content picker `tr(field)`, `setLang`/`onLangChange`. English default, Italian alternative.
   Every visible string must exist in BOTH `en` and `it`; panels re-render on language change via `panel()` in ui.js.
 - `src/store.js` – the only way to remember something for a visitor: `store.get/set(key)`. Nothing reaches localStorage before a yes
-  to the question on the first screen (`#ask`), except the answer. A new key goes in `KEYS` and in the Cookies text of `legal.js`.
+  to the question on the title screen (`#ask`), except the answer. A new key goes in `KEYS` and in the Cookies text of `legal.js`.
 - `src/legal.js` – Privacy, Terms, Cookies, Contacts in both languages (`showLegal(page)` in ui.js; opened by any `<a href="#privacy">`,
   by the MENU entry and by the address `/#privacy`). Mailbox and profiles are written there too, not read from content.json.
+- `src/title.js` + `src/title/` – the title screen and the entry of the page: it draws the treasury in the dark, then asks for the game (`import('./main.js')`,
+  `boot(title)`). The game says how far it is: `title.light(n)` (two lanterns, two torches, the chest), then `title.is('ready')`, or `'broken'` (something did not
+  arrive), or `'unable'` (no WebGL 2). Who presses start: `title.leave()`, the ninja cuts the picture in two (`CUT` = the moments of the stroke) and the 3D is behind it,
+  which is not drawn while `title.covers`. `painter.js` draws, one canvas pixel for each pixel of the picture, in a worker (`worker.js`): the page is stuck for seconds
+  while the game gets ready, the flames are not. A browser that cannot do that draws on the page. `fit()` chooses the set for the screen, `wide` or `tall`, and how large
+  its pixels are: what matters stays under the flags and over the strip with the question and the links, whose height (`--strip` in style.css) is known before its words
+  come. PRESS START is in the picture, in both languages, and `#start` lies over it. The name of the game stays in English.
+- `scripts/title.cjs` + `scripts/title/` – make the pictures of the title screen and of the link previews from photographs of the real dungeon, painted over pixel by
+  pixel: `npm run title` writes `src/title/{wide,tall}.webp` and `sets.json` (where each piece is), `npm run banner` writes `public/banner.png`. Both take the room, the
+  letters and the V from `scripts/title/kit.js`: whoever changes it runs both, and raises `?v=` in `index.html` only if the banner came out different.
 - `src/sea.js` – who taps "Dungeon" on the home (vkeq-home, another site) goes under its sea and arrives at `/#sea`. A few lines at the top of `<body>`
-  in `index.html` draw the same squares before anything else is loaded; `openSea()` breaks them into smaller ones when the first picture is ready (0.6 s),
+  in `index.html` draw the same squares before anything else is loaded; `openSea()` breaks them into smaller ones when the title screen is drawn (0.6 s),
   and a timer takes them away after five seconds if the game does not come. The stylesheet stays under those lines (`styleAfterSea` in vite.config.js):
   before them it would hold the first paint back. The rule of the squares must be the same in the two sites (`src/squares.js` there): 8 across for every
   500 points of the window, 24 at most, from its top left corner (only the width counts, the bars of a phone come and go); six blues, one for each square
@@ -112,7 +122,7 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   added with `ctx.kit.add(piece, x, y, z, { hang: 'wall' })`, or `'free'`, and `nail` if it hangs from higher than `y`; `hanger()` in decor.js is a chain with a
   lantern or a hook. Something new that stands loose is a kind of `ctx.breakable` and a line of `LOOSE`.
 - While the hero walks, he and the camera move by whole pixels (`snap()` in camera.js) so the low-res image never swims.
-- One pixel of the game is a whole number of pixels of the screen, chosen once (`createTrial` in render.js measures on the first screen and makes it
+- One pixel of the game is a whole number of pixels of the screen, chosen once (`createTrial` in render.js measures under the title screen and makes it
   bigger only for machines that need it). While one plays the picture NEVER changes size, and nothing enlarges the page: what one plays with has
   `touch-action: none` (`manipulation` does not stop a double tap in Safari when the other thumb is down) and main.js stops `gesturestart`. Both
   once made the game coarse on the iPhone. Sparks are `speck` pixels wide, so they do not vanish.
@@ -187,11 +197,11 @@ In a frame at most about 90 draw calls and 220k triangles (`engine.stats`, a pho
 one too many stays dark and warns), 137 of 144 slots (`SLOTS`: one too many throws; six of them are the columns of the payouts, which can become twelve).
 A tile keeps its eight strongest lamps: a ninth nearby does nothing.
 The dearest thing in a frame is the light pass (`LIGHT` in render.js, every pixel): lamps are a third of it, the shade in the corners a quarter, then shadows
-and outlines. Whatever is added there must end early where it changes nothing. On the first screen it is drawn twice, so that `createTrial` judges the
+and outlines. Whatever is added there must end early where it changes nothing. Under the title screen it is drawn twice, so that `createTrial` judges the
 heaviest room. `forget()` throws away what will not be read again: on a phone it would be written to memory for nothing.
 No NaN in shaders: no `pow` of a negative, no division without `max(d, 1e-4)`, `normalize(v + 1e-5)`, `smoothstep` with growing edges, peaks clamped.
 Shaders are template strings: no backticks in their comments.
-Everything is drawn once during the intro (`engine.warm`), so nothing is compiled later: build things at the start, hide them, show them when needed.
+Everything is drawn once under the title screen (`engine.warm`), so nothing is compiled later: build things at the start, hide them, show them when needed.
 
 ## What keeps it readable
 - Light must not cover the hero: paint light on a floor (brightness in alpha, peaks about 1.08) instead of adding it, and multiply light in the
@@ -206,7 +216,7 @@ Everything is drawn once during the intro (`engine.warm`), so nothing is compile
 ## Verify visually
 Start `npm run dev -- --port 5173`, then use Playwright (pre-installed) with
 `chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] })`.
-Press Enter to leave the intro; `window.__dungeon.teleport(x, z)` jumps the player, `window.__dungeon.goTo(id)` walks to an interactable,
+Press Enter to leave the title screen; `window.__dungeon.teleport(x, z)` jumps the player, `window.__dungeon.goTo(id)` walks to an interactable,
 `window.__dungeon.photo({ pixelScale: 2 / devicePixelRatio, view: { yaw, pitch, zoom }, hideUI: true })` chooses the view (a slow machine
 would measure itself and draw bigger pixels: `pixelScale` says the size, in CSS pixels, and stops that). Look at a room from four sides.
 `scripts/qa/photo.cjs` takes many such views in one run (its first lines say how). Before publishing something bigger, four reviewers look at it
@@ -227,13 +237,13 @@ A second finger gets no `click` while a thumb is on the joystick: the keys used 
 - No emoji as icons: panel icons are 12x12 pixel maps in `src/icons.js` (`iconHTML(name)`); add new ones there.
 - Every `:hover` lives in the `@media (hover: hover) and (pointer: fine)` block at the end of `style.css`
   (and `admin.css`), so taps never leave hover stuck. Press feedback is `:active` with the `translate` property.
-- One focus ring for everything (`:focus-visible`, gold); don't add `outline: none` to focus styles.
+- One focus ring for everything (`:focus-visible`, gold); don't add `outline: none` to focus styles. Only `#start` waits for the first Tab: it has the focus from the beginning.
 - Animate only `transform` / `opacity` / `translate`. The prompt bob uses `translate` because JS owns `transform`.
 - Gesture-driven motion uses transitions, never keyframes (sheet swipe in ui.js, joystick knob return).
 - Panels must survive worst-case content: wrap with `overflow-wrap: anywhere` / `minmax(0, 1fr)`, and every list
   has an empty state (`payoutsEmpty`, `portalEmpty`). Run `npm run check`, `npm run qa:worst`, `npm run qa:devices`, `npm run qa:game`,
   `npm run qa:quests` and `npm run qa:legal` (dev server running) after UI changes; screenshots land in `qa-shots/` (gitignored).
-- On the first screen Enter starts the game only when no panel is open and no other control has the focus; after a mouse click
+- On the title screen Enter starts the game only when no panel is open and no other control has the focus; after a mouse click
   the focus goes back to `#start` (`backToStart` in ui.js). `#intro` is `inert` under a panel.
 
 ## Typography
@@ -252,7 +262,7 @@ up to date after a release and before the closing message. Their addresses and t
 Regenerate with the dev server running: `npm run readme:images` (or `node scripts/readme/map.cjs`, `node scripts/readme/shots.cjs docs/readme <prefix>`).
 The map is a photo of the real dungeon from above, without the haze of the night (map.cjs takes it out of the shader on the fly).
 All of them use `window.__dungeon.photo({...})` (fixed camera, no UI).
-The map and the first screen weigh 3 MB each: `convert x.png -dither None -colors 256 PNG8:x.png` takes them under 700 KB.
+The map weighs 3 MB: `convert x.png -dither None -colors 256 PNG8:x.png` takes them under 700 KB.
 The page needs `public/models/kaykit.bin` and `public/sounds/*.bin` (`bytesOf` in files.js reads them); the single page has them inside
 (`window.__models`, `window.__sounds`).
 Development / admin / hosting notes moved to `docs/DEVELOPMENT.md`. README text must not assume vkeq's pronouns.

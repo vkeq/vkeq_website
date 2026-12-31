@@ -2,7 +2,7 @@
 // - EVENTS: what each event is made of. A new sound is one more line in it
 // - PLACES, AIR, NOW_AND_THEN: what sounds all the time, by place and by room. ECHO: how each room answers
 // - the recordings come in packs: one for the hero and the interface, one for each room, one for the quests (scripts/sounds.mjs makes them)
-// Nothing is loaded before the first touch. What has not arrived yet is not heard: a late sound is worse than none.
+// Before the first touch only the sounds of the hero are loaded, the others after it. What has not arrived yet is not heard: a late sound is worse than none.
 
 import { store } from './store.js';
 import { bytesOf } from './files.js';
@@ -155,19 +155,27 @@ function lowpass(frequency, to) {
   return f;
 }
 
-/** Call it at every touch: the browser lets sounds begin only then. */
+/** Call it at every touch: the browser lets sounds begin only then. What it returns is ready when they can be heard. */
 export function initAudio() {
-  if (ctx) {
-    if (ctx.state !== 'running') ctx.resume(); // an iPhone also says "interrupted", after a call
-    return;
+  prepareAudio();
+  if (!ctx) return;
+  const on = ctx.state !== 'running' && ctx.resume(); // an iPhone also says "interrupted", after a call
+  if (!here) {
+    document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
+    enter('entrance');
+    startMusic();
   }
+  return on;
+}
+
+/** All that can be done before the first touch: the stroke that opens the game must be heard at once. */
+export function prepareAudio() {
+  if (ctx) return;
   try {
     ctx = new AudioContext();
   } catch {
     return;
   }
-  ctx.resume();
-  document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
 
   // Many sounds at once: only their highest points are rounded (over half of the range), nothing else changes.
   const soft = ctx.createWaveShaper();
@@ -190,8 +198,7 @@ export function initAudio() {
 
   sfxBus = gain(prefs.sfx ? 1 : 0, out);
   send = ctx.createGain();
-  enter('entrance');
-  startMusic();
+  load();
 }
 
 export const audioPrefs = () => ({ ...prefs });
@@ -233,7 +240,7 @@ async function load() {
   if (loading || !prefs.sfx) return;
   loading = true;
   const lost = [];
-  while (missing.size) {
+  while (here ? missing.size : missing.has('hero')) {
     const pack = ['hero', here, ...missing].find((name) => missing.has(name));
     missing.delete(pack);
     try {

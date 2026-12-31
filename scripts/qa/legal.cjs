@@ -1,4 +1,4 @@
-// The question about what the browser may remember and the legal sections, on the first screen and in MENU:
+// The question about what the browser may remember and the legal sections, on the title screen and in MENU:
 // nothing saved before the answer, yes / no / change of mind, keyboard, small screens, no requests to other hosts.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/legal.cjs [outDir] [desk,keys,phone,phoneL,narrow,tablet]
 const { chromium, devices } = require('playwright');
@@ -36,17 +36,17 @@ let bad = 0;
     const started = (p) => p.evaluate(() => document.querySelector('#intro').classList.contains('gone'));
     const shot = (p, what) => p.screenshot({ path: `${OUT}/legal-${name}-${what}.png` });
 
-    // the first screen: everything visible, nothing over anything else, nothing saved
+    // the title screen: everything visible, nothing over anything else, nothing saved
     let p = await open();
     await shot(p, '1-ask');
     const layout = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const parts = ['.intro-name', '.intro-go', '#ask', '#legal', '#lang'].map((s) => [s, box(s)]);
+      const parts = ['#start', '#ask', '#legal', '#lang'].map((s) => [s, box(s)]);
       const wrong = [];
       for (const [s, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) wrong.push(`${s} out of the screen`);
       for (const [s, r] of parts) for (const [z, q] of parts) if (s < z && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) wrong.push(`${s} over ${z}`);
-      for (const e of document.querySelectorAll('#ask *, #legal *, .intro-go *')) {
-        const r = e.getBoundingClientRect(), q = e.closest('#ask, #legal, .intro-go').getBoundingClientRect();
+      for (const e of document.querySelectorAll('#ask *, #legal *')) {
+        const r = e.getBoundingClientRect(), q = e.closest('#ask, #legal').getBoundingClientRect();
         if (r.width && (r.left < q.left - 1 || r.right > q.right + 1)) wrong.push(`${e.id || e.className || e.tagName} out of its box`);
       }
       const small = [...document.querySelectorAll('#ask button, #ask a, #legal a')].filter((e) => e.getBoundingClientRect().height < (document.documentElement.dataset.input === 'touch' ? 32 : 24)).length;
@@ -67,7 +67,7 @@ let bad = 0;
       await p.keyboard.press('Tab');
       await p.keyboard.press('Tab');
       await p.keyboard.press('Enter');
-      await p.waitForTimeout(100);
+      await p.waitForFunction(() => document.activeElement.matches('.panel-box'), null, { timeout: 3000 }).catch(() => 0);
       ok((await p.textContent('#panel-title')) === 'Cookies' && !(await started(p)), 'Enter on Details opens the section and does not start the game');
       ok((await at()).includes('panel-box'), `the panel has the focus (${await at()})`);
       for (let i = 0; i < 3; i++) await p.keyboard.press('Tab');

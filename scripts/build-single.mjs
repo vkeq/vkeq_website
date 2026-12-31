@@ -7,10 +7,13 @@ await build({ root, configFile: false, logLevel: 'error', build: { outDir, empty
 const html = readFileSync(outDir + '/index.html', 'utf8');
 const assets = readdirSync(outDir + '/assets');
 const sounds = readdirSync(root + '/public/sounds').filter((f) => f.endsWith('.bin')).map((f) => [f.slice(0, -4), readFileSync(root + '/public/sounds/' + f, 'base64')]);
-const js = assets.filter((f) => f.endsWith('.js')).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8'));
-const css = assets.filter((f) => f.endsWith('.css')).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8')).join('\n')
-  .replace(/\/assets\/([\w-]+\.woff2)/g, (_, f) => `data:font/woff2;base64,${readFileSync(outDir + '/assets/' + f, 'base64')}`);
-if (css.includes('/assets/')) throw new Error('a file is missing from the single page');
+// what index.html asks for early (fonts, pictures of the title) stays a file for Vite, whatever its size
+const TYPES = { woff2: 'font/woff2', webp: 'image/webp' };
+const read = (kind) => assets.filter((f) => f.endsWith(kind)).map((f) => readFileSync(outDir + '/assets/' + f, 'utf8')
+  .replace(/\/assets\/([\w-]+\.(woff2|webp))/g, (_, name, type) => `data:${TYPES[type]};base64,${readFileSync(outDir + '/assets/' + name, 'base64')}`));
+const js = read('.js');
+const css = read('.css').join('\n');
+if ((css + js).includes('/assets/')) throw new Error('a file is missing from the single page');
 if (js.length !== 1) throw new Error('expected one js chunk, got ' + js.length);
 const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<script[^>]*src=[^>]*><\/script>/g, '');
 const page = `<!doctype html>

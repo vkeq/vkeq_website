@@ -58,11 +58,6 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.9s;
-}
-body.lit #game {
-  opacity: 1;
 }
 body.turning #game {
   cursor: grabbing;
@@ -94,8 +89,7 @@ kbd {
 /* small things have a violet line */
 #prompt,
 #blades button,
-.hud-buttons button,
-#ask {
+.hud-buttons button {
   box-shadow:
     0 -4px 0 0 var(--edge),
     0 4px 0 0 #4d3c8a,
@@ -468,213 +462,138 @@ html[data-input='touch'] #btn-strike {
   display: grid;
 }
 
-/* ---------------- First screen ---------------- */
-/* The hall stays in full light, it only gets darker where the words are: at the right on wide screens... */
+/* ---------------- Title screen ---------------- */
+/* src/title.js draws it on #title. Over the picture there are only #start, where it says to press, and a thin strip along the bottom. */
+#title {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 15; /* the HUD is behind it as soon as somebody presses start: the picture opens on a game that is all there */
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+}
+body:has(#title) #hud:not([hidden]) ~ #lang {
+  z-index: 10;
+}
 #intro {
-  --night: 18, 10, 42;
   position: fixed;
   inset: 0;
   z-index: 20;
-  display: grid;
-  grid-template:
-    '. .' minmax(0, 1fr)
-    '. name' auto
-    '. go' auto
-    '. foot' minmax(min-content, 1fr)
-    / minmax(0, 1fr) minmax(0, min(54vw, 640px));
-  justify-items: center;
-  text-align: center;
-  padding: 16px max(clamp(12px, 3vw, 56px), env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) 16px;
-  background: linear-gradient(to left, rgba(var(--night), 0.86), rgba(var(--night), 0.62) 40%, transparent 68%);
-}
-/* ...above and below the hero on upright ones */
-@media (max-aspect-ratio: 1) {
-  #intro {
-    grid-template:
-      'name' auto
-      '.' minmax(0, 1fr)
-      'go' auto
-      'foot' auto
-      / minmax(0, 1fr);
-    padding: max(76px, calc(env(safe-area-inset-top, 0px) + 68px)) 16px max(8px, env(safe-area-inset-bottom, 0px));
-    background: linear-gradient(to bottom, rgba(var(--night), 0.88), rgba(var(--night), 0.5) 24%, transparent 40%, transparent 54%, rgba(var(--night), 0.72) 74%, rgba(var(--night), 0.94));
-  }
+  cursor: pointer;
+  transition: opacity 0.15s, visibility 0s 0.15s;
 }
 #intro.gone {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
 }
-.intro-name {
-  grid-area: name;
-}
-.intro-go {
-  grid-area: go;
-}
+/* the picture says it: this is for who cannot see it */
 #intro-title {
-  --line: #1b0e33;
+  position: absolute;
   margin: 0;
-  font: 400 96px/1 var(--pixel);
-  color: #ffd35c;
-  /* thick letters: two darker steps below them, then a line all around */
-  text-shadow:
-    0 0.0625em #e2952b, 0 0.125em #a5521f,
-    -0.0625em -0.0625em var(--line), 0.0625em -0.0625em var(--line), -0.0625em 0.0625em var(--line), 0.0625em 0.0625em var(--line),
-    -0.0625em 0.1875em var(--line), 0.0625em 0.1875em var(--line), 0 0.25em rgba(8, 4, 20, 0.6);
-}
-#intro-sub {
-  margin: 28px 0 34px;
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: #f4ecff;
-  text-shadow: 2px 2px 0 #1b0e33;
-}
-#intro-tag {
-  display: none; /* a phone says the trade here, a larger screen in the game */
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 #start {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 10px 24px;
+  position: absolute;
+  top: 70%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: 0;
-  font: 400 16px/24px var(--pixel);
-  white-space: nowrap;
-  color: #2a1036;
-  background: #ffd35c;
-  box-shadow: inset 4px 4px 0 #ffeeb0, inset -4px -4px 0 #dd952f, 0 0 0 4px #1b0e33, 0 8px 0 4px rgba(8, 4, 20, 0.55);
-}
-#start .px-ico {
-  width: 36px;
-  height: 36px;
-  margin-left: -8px;
-}
-#start:not(.ready) {
-  white-space: normal; /* what is wrong, said in full on a narrow screen too */
-  color: #f4ecff;
   background: none;
-  box-shadow: none;
+  font: 400 16px/1 var(--pixel);
+  white-space: nowrap;
+  color: transparent; /* the words are in the picture */
 }
-#start.loading {
-  animation: blink 1.2s steps(1) infinite;
+#start::after {
+  content: '';
+  position: absolute;
+  inset: -12px -20px;
 }
-@keyframes blink {
-  50% { opacity: 0.45; }
+#intro:not(.keys) #start {
+  outline: none; /* it has the focus from the beginning, and any key or tap starts */
 }
-#intro-hint {
-  max-width: 24em;
-  margin: 24px auto 0;
-  color: #d9cdf2;
-  text-shadow: 1px 1px 0 #1b0e33;
-  text-wrap: balance;
+/* what only the page says: that it is loading, or what is wrong */
+#start:not(.ready),
+.plain #start {
+  font: 600 20px/1.3 var(--body);
+  color: #f4ecff;
+  text-shadow: var(--outline);
 }
-@media (max-aspect-ratio: 1) {
-  #intro-title {
-    font-size: 80px;
-  }
-  #intro-sub {
-    margin: 26px 0 0;
-    font-size: 24px;
-  }
-  #start {
-    padding: 10px 16px;
-    gap: 6px;
-  }
-  #intro-hint {
-    margin-top: 20px;
-  }
-}
-@media (max-width: 379px) {
-  #intro-title {
-    font-size: 64px;
-  }
-  #start {
-    font: 600 24px/28px var(--body);
-  }
-}
-@media (min-width: 1200px) and (min-height: 640px), (min-width: 700px) and (max-aspect-ratio: 1) {
-  #intro-title {
-    font-size: 128px;
-  }
-}
-/* large monitors: the hall fills them, the words grow with it (by halves, the pixel letters stay sharp) */
-@media (min-width: 1800px) and (min-height: 860px) and (min-aspect-ratio: 1) {
-  #intro {
-    zoom: 1.5;
-  }
-  #start .px-ico {
-    width: 32px;
-    height: 32px;
-  }
-}
-@media (min-width: 2400px) and (min-height: 1200px) and (min-aspect-ratio: 1) {
-  #intro {
-    zoom: 2;
-  }
-}
-/* low screens, like a phone held sideways */
-@media (max-height: 480px) {
-  #intro-title {
-    font-size: 64px;
-  }
-  #intro-sub {
-    margin: 18px 0 16px;
-    font-size: 20px;
-  }
-  #start {
-    min-height: 48px;
-    padding: 6px 20px;
-  }
-  #intro-hint {
-    margin-top: 14px;
-    font-size: 16px;
-  }
-}
-@media (max-height: 480px) and (max-width: 700px) {
-  #intro-title {
-    font-size: 48px;
-  }
-  #start {
-    font: 600 24px/28px var(--body);
-  }
-}
-@media (max-height: 300px) {
-  #intro-sub {
-    margin: 12px 0 8px;
-    font-size: 17px;
-  }
-  body:has(#intro:not(.gone)) #lang {
-    right: auto;
-    left: max(12px, env(safe-area-inset-left, 0px));
-  }
-}
-@media (max-height: 330px) {
-  .intro-foot > #ask:not([hidden]) ~ #legal {
-    display: none; /* "Details" leads to all of them */
-  }
+/* the picture did not come: the same in plain words, over the game */
+.plain #intro-title {
+  inset: 14% 16px auto;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  font: 400 clamp(24px, 6vw, 48px)/1.4 var(--pixel);
+  text-align: center;
+  color: var(--gold);
+  text-shadow: var(--outline);
 }
 
-/* the question about what the browser may remember, and the legal links */
+/* The strip: the question about what the browser may remember, and the legal links. Its height, --strip, does not wait for the words, which
+   come with the game: the picture is drawn above it (see lay() in title.js). One row, two, or the question over its answers. */
 .intro-foot {
-  grid-area: foot;
-  align-self: end;
-  width: 100%;
+  --strip: 48px;
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: content-box;
+  min-height: var(--strip);
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 32px;
+  font-size: 17px;
+  line-height: 1.15;
+  text-align: center;
+  color: #d9cdf2;
+  text-shadow: 1px 1px 0 #1b0e33;
+  cursor: default;
+}
+@media (max-width: 1120px) {
+  .intro-foot:has(#ask:not([hidden])) {
+    --strip: 74px;
+  }
+}
+@media (max-width: 560px) {
+  .intro-foot:has(#ask:not([hidden])) {
+    --strip: 106px;
+  }
+}
+.intro-foot:has(#legal:empty) {
+  visibility: hidden;
+}
+.intro-foot :is(button, a) {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 14px;
-  padding-top: 24px;
+  place-items: center;
+  min-height: 32px;
+  padding-block: 2px;
+}
+html[data-input='touch'] .intro-foot :is(button, a)::after {
+  content: ''; /* small to the eye: a finger has 44px */
+  position: absolute;
+  inset: -6px 0;
 }
 #ask {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 10px 18px;
-  width: 100%;
-  max-width: 560px;
-  padding: 12px 16px;
-  background: rgba(36, 26, 75, 0.94);
+  gap: 6px 16px;
+}
+@media (max-width: 560px) {
+  #ask {
+    flex-direction: column;
+  }
 }
 #ask[hidden] {
   display: none;
@@ -682,8 +601,12 @@ html[data-input='touch'] #btn-strike {
 #ask p {
   margin: 0;
 }
-#ask-text {
-  flex: 1 1 250px;
+#ask .pair {
+  flex: none;
+}
+#ask .pair :is(button, a) {
+  padding-block: 2px;
+  color: #f4ecff;
 }
 /* the two answers weigh the same */
 .pair {
@@ -704,15 +627,10 @@ html[data-input='touch'] #btn-strike {
 }
 #legal {
   display: flex;
-  font-size: clamp(15px, 4.4vw, 17px);
 }
 #legal a {
-  display: grid;
-  place-items: center;
-  min-height: 32px;
-  padding: 0 clamp(5px, 2vw, 11px);
-  color: #d9cdf2;
-  text-shadow: 1px 1px 0 #1b0e33;
+  padding-inline: clamp(5px, 2vw, 11px);
+  color: inherit;
   text-decoration: none;
 }
 /* ---------------- Panel ---------------- */
@@ -1494,6 +1412,7 @@ body.photo #lang,
 body.photo #prompt,
 body.photo #blades,
 body.photo #labels,
+body.photo #title,
 body.photo #intro {
   display: none !important;
 }
@@ -1587,16 +1506,12 @@ html[data-input='touch'] .btn {
 html[data-input='touch'] .social-list a {
   min-height: 56px;
 }
-html[data-input='touch'] .pair button,
-html[data-input='touch'] .tabs a,
-html[data-input='touch'] #legal a {
+html[data-input='touch'] #panel .pair button,
+html[data-input='touch'] .tabs a {
   min-height: 44px;
 }
-html[data-input='touch'] .pair a {
+html[data-input='touch'] #panel .pair a {
   padding: 11px 4px;
-}
-html[data-input='touch'] .intro-foot {
-  gap: 8px;
 }
 html[data-input='touch'] #game {
   cursor: default;
@@ -1807,80 +1722,28 @@ html[data-device='phone'][data-orient='landscape'] .map small {
   display: none;
 }
 
-/* --- the first screen of a phone: the hero is whole, between the words and the button --- */
-html[data-device='phone'] :is(#intro-sub, #intro-tag) {
-  margin-bottom: 0;
-  text-shadow: var(--outline); /* the arch and the torches behind them are bright */
-}
-html[data-device='phone'] #intro-tag {
-  display: block;
-  margin-top: 6px;
-  font-size: 16px;
-  color: #ffe9a8;
-}
-html[data-device='phone'][data-orient='portrait'] #intro {
-  background: linear-gradient(to bottom, rgba(var(--night), 0.88), rgba(var(--night), 0.5) 34%, transparent 44%, transparent 56%, rgba(var(--night), 0.72) 74%, rgba(var(--night), 0.94));
-}
-/* the question takes the place of the hint: one line and two answers that weigh the same */
-html[data-device='phone'] #intro:has(#ask:not([hidden])) #intro-hint {
-  display: none;
-}
-html[data-device='phone'] #ask {
-  gap: 6px;
-  padding: 7px 10px 8px;
-  font-size: clamp(14px, 3.9vw, 15px);
-  line-height: 1.25;
-  border: 2px solid var(--edge);
-  box-shadow: none;
-}
-html[data-device='phone'] #ask :is(button, a) {
-  position: relative;
-  min-height: 32px;
-  padding-block: 4px;
-  font-size: 16px;
-}
-/* a finger has 44px for each */
-html[data-device='phone'] #ask :is(button, a)::after {
-  content: '';
-  position: absolute;
-  inset: -6px 0;
-}
+/* --- the strip of the title screen --- */
 html[data-device='phone'] .intro-foot {
-  gap: 4px;
-  padding-top: 20px;
+  --strip: 40px;
+  font-size: 16px;
 }
-/* an upright phone with little height, like the iPhone SE: he needs all there is */
-@media (max-height: 600px) {
-  html[data-device='phone'][data-orient='portrait'] #intro {
-    padding-top: max(52px, calc(env(safe-area-inset-top, 0px) + 44px));
+html[data-device='phone'][data-orient='landscape'] .intro-foot:has(#ask:not([hidden])) {
+  --strip: 72px;
+}
+html[data-device='phone'][data-orient='portrait'] .intro-foot:has(#ask:not([hidden])) {
+  --strip: 106px;
+}
+html[data-device='phone'] #ask-text {
+  font-size: 15px;
+}
+/* the lowest screens have one row: "Details" leads to all the links */
+@media (max-height: 330px) {
+  html .intro-foot.intro-foot:has(#ask:not([hidden])) {
+    --strip: 40px;
   }
-  html[data-device='phone'][data-orient='portrait'] #intro-sub {
-    margin-top: 12px;
-    font-size: 20px;
+  #ask:not([hidden]) ~ #legal {
+    display: none;
   }
-  html[data-device='phone'][data-orient='portrait'] #start {
-    min-height: 48px;
-    padding-block: 6px;
-  }
-  html[data-device='phone'][data-orient='portrait'] .intro-foot {
-    padding-top: 12px;
-  }
-}
-/* sideways the words are at the right, and nothing is over the hero */
-html[data-device='phone'][data-orient='landscape'] #intro {
-  padding-top: max(12px, env(safe-area-inset-top, 0px));
-}
-html[data-device='phone'][data-orient='landscape'] .intro-name {
-  margin-bottom: 18px;
-}
-html[data-device='phone'][data-orient='landscape'] .intro-foot {
-  padding-top: 14px;
-}
-html[data-device='phone'][data-orient='landscape'] #intro:has(#ask:not([hidden])) #intro-title {
-  font-size: 48px;
-}
-html[data-device='phone'][data-orient='landscape'] #legal a {
-  min-height: 32px;
 }
 
 /* --- tablet: roomy, bigger targets, centred panels --- */
@@ -2062,8 +1925,7 @@ a,
 .tabs a:active,
 #legal a:active,
 #prompt:active,
-#blades button:active,
-#start:active {
+#blades button:active {
   translate: 0 2px;
   filter: brightness(0.88);
 }

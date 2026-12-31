@@ -1,5 +1,5 @@
 // Who taps "Dungeon" on the home goes under its sea, and arrives here in the same squares: index.html draws them before anything else is loaded.
-// When the first picture is ready they break into smaller and smaller ones and go, from the bottom up: what the sea did to the picture there, backwards.
+// When the title screen is ready they break into smaller and smaller ones and go, from the bottom up: what the sea did to the picture there, backwards.
 
 export const LONG = 0.6; // seconds
 const FINE = 8; // the smallest squares on a side of a large one
@@ -20,7 +20,6 @@ export function openSea() {
   sea.replaceChildren(canvas);
   sea.style.background = 'none';
   sea.style.pointerEvents = 'none'; // the start button works already
-  document.getElementById('game').style.transition = 'none'; // the picture is there at once: it is the squares that open it
   const squares = Array.from({ length: wide * tall }, (_, i) => ({ x: i % wide, y: Math.floor(i / wide), luck: Math.random(), times: 0 }));
   const rows = (innerHeight * wide) / innerWidth;
   let [s, last] = [0, 0];

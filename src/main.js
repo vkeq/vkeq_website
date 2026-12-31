@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import './style.css';
 import { buildGrid, findPath, sees, SPAWN } from './map.js';
 import { createEngine, createTrial, pixelSize, speck, time as clock } from './render.js';
 import { loadKit } from './kit.js';
@@ -8,7 +7,6 @@ import { createCamera, heading, place, snap, enter, TITLE } from './camera.js';
 import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
 import { createPlayer } from './player.js';
-import { iconHTML } from './icons.js';
 import { createHints } from './hud.js';
 import { SHOW } from './rooms/columns.js';
 import { buildShrine } from './rooms/shrine.js';
@@ -16,11 +14,11 @@ import { createBursts } from './burst.js';
 import { createAction } from './action.js';
 import { REACH } from './stroke.js';
 import { createDeck } from './verses.js';
-import { initAudio, sfx, ambient, expect, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
+import { initAudio, prepareAudio, sfx, ambient, expect, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
 import * as UI from './ui.js';
 import { labels } from './voxel.js';
-import { t, tr, onLangChange } from './i18n.js';
-import { CONFIG, IS_DRAFT } from './config.js';
+import { t, onLangChange } from './i18n.js';
+import { IS_DRAFT } from './config.js';
 import { device, onDeviceChange, haptic } from './device.js';
 import { createJoystick } from './joystick.js';
 import { ROLL, arriving, createWalk } from './walk.js';
@@ -33,13 +31,13 @@ import { createBlade } from './quests/blade.js';
 import { createStir } from './stir.js';
 import { showSky } from './telescope.js';
 import { showPlaque, showQuests } from './questbook.js';
-import { openSea } from './sea.js';
+import { CUT } from './title/painter.js';
 
 const $ = (s) => document.querySelector(s);
 
 const WALK_SPEED = 4.2;
 const RUN_SPEED = 5.6;
-const ENTER = 1.6; // seconds from the first screen to the game
+const ENTER = 1.6; // seconds from the title screen to the game, once the picture opens
 const LUNGE = 1.6; // tiles a second, until the blade passes: a small step into each stroke
 const LABEL_FAR = 7.5; // tiles: farther than this a label is not shown
 const LEAN = 0.15; // how much closer the camera comes while something opens
@@ -51,24 +49,16 @@ const WAYS = { w: UP, arrowup: UP, s: DOWN, arrowdown: DOWN, a: LEFT, arrowleft:
 const TWICE = 250; // milliseconds between two presses of the same direction: a roll
 const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' }; // the others are of stone
 
-async function boot() {
+const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+/** Between two long pieces of work: the title screen is drawn, a finger is heard. A page that nobody looks at has no frames to wait for. */
+const breathe = () => Promise.race([new Promise((done) => requestAnimationFrame(() => setTimeout(done))), wait(0.1)]);
+
+/** Makes the game, behind the title screen: see `title` in title.js. */
+export async function boot(title) {
   // none of this needs the 3D world: the legal sections open even where the game cannot start
   UI.initPanel();
   UI.initLangSwitch();
   UI.initLegal();
-
-  // ---------------- Intro ----------------
-  let state = 'loading'; // then 'ready', or 'broken' if the models did not arrive, or 'unable' if this browser has no WebGL 2
-  const introText = () => {
-    $('#intro-sub').textContent = t('introSub');
-    $('#intro-tag').textContent = tr(CONFIG.tagline);
-    $('#start').className = state;
-    $('#start').innerHTML = state === 'ready' ? iconHTML('katana') + t('introStart') : t({ loading: 'introLoading', broken: 'introBroken', unable: 'introUnable' }[state]);
-    $('#intro-hint').textContent = t(device.touch ? 'introHintTouch' : 'introHint');
-  };
-  introText();
-  onLangChange(introText);
-  onDeviceChange(introText);
 
   // Pixel font must be ready before we rasterise the voxel title and canvas text.
   const [kit] = await Promise.all([
@@ -82,13 +72,9 @@ async function boot() {
   } catch (e) {
     console.error(e);
   }
-  if (!engine) {
-    state = kit ? 'unable' : 'broken';
-    introText();
-    openSea();
-    $('#start').addEventListener('click', () => location.reload());
-    return;
-  }
+  if (!engine) return title.is(kit ? 'unable' : 'broken');
+  title.light(4);
+  await breathe();
 
   // ---------------- Renderer ----------------
   const { renderer } = engine;
@@ -132,6 +118,7 @@ async function boot() {
   const grid = buildGrid();
   const cut = createCutaway();
   const world = buildWorld(scene, grid, kit, cut);
+  await breathe();
 
   const player = createPlayer(kit);
   player.root.scale.setScalar(1.12);
@@ -217,6 +204,7 @@ async function boot() {
   const bursts = createBursts(scene);
   const props = buildProps(scene, grid, world, kit, actions, quests, bursts);
   world.finish();
+  await breathe();
   const items = props.items;
   const shrine = buildShrine({ scene, world, grid, kit, bursts, actions });
   // whoever comes and goes for a quest. Each has update(seconds, dt, now), and strike(hero, facing) and around() if the katana can touch it
@@ -450,6 +438,7 @@ async function boot() {
 
   // ---------------- Input ----------------
   const keys = new Set();
+  let ready = false; // all is made: who presses start comes in
   let started = false;
   let pressed = { t: -TWICE }; // the last direction, and when
   const joystick = createJoystick($('#stick'), canvas, { onStart: () => (initAudio(), stopPath()), tap, flick: roll });
@@ -596,37 +585,43 @@ async function boot() {
   });
 
   // ---------------- Start ----------------
-  function start() {
-    if (started) return;
+  async function start() {
+    if (!ready || started) return;
     started = true;
-    initAudio();
-    setTimeout(() => sfx.room('entrance'), ENTER * 700); // while the camera comes down: by then the recording is here
-    $('#intro').classList.add('gone');
-    $('#hud').hidden = false;
+    title.leave();
+    $('#hud').hidden = false; // behind the title, like all the game
+    taken = UI.hudBoxes();
     UI.roomToast('entrance');
     minimap.revealRoom('entrance');
-    // the notice board opens by itself where there is room for it; fingers get the hints, one at a time
-    if (!device.touch)
-      setTimeout(() => {
-        if (UI.isPanelOpen() || coming) return;
-        sfx.board();
-        actions.welcome();
-      }, calm.matches ? 300 : ENTER * 1000 + 200);
+    const heard = initAudio();
+    setTimeout(() => sfx.room('entrance'), ENTER * 900); // while the camera comes down: by then the recording is here
+    if (!calm.matches) {
+      // the blade rings when its line crosses the title, or as soon as the browser lets it. Then he strikes: that opens the picture, and there he is
+      Promise.all([heard, wait(CUT.line)]).then(() => entering < 0 && sfx.raise());
+      await wait(CUT.open);
+      action.swing();
+      await wait(CUT.end - CUT.open);
+    }
     player.face(-Math.sin(view.view.yaw), -Math.cos(view.view.yaw)); // from the visitor to the dungeon
+    // when the camera is there the notice board opens by itself, where there is room for it; fingers get the hints, one at a time
+    if (device.touch) return;
+    await wait(calm.matches ? 0.3 : 1.2);
+    if (UI.isPanelOpen() || coming) return;
+    sfx.board();
+    actions.welcome();
   }
   $('#start').addEventListener('click', (e) => {
     e.stopPropagation();
     start();
   });
   $('#intro').addEventListener('click', (e) => e.target.closest('.intro-foot') || start());
-  $('#start').focus();
 
   // ---------------- Loop ----------------
   let nearest = null;
   let currentRoom = 'entrance';
   const camTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
-  let entering = 0; // 0 = the view of the intro, 1 = the one of the game
+  let entering = (CUT.hold - CUT.open) / ENTER; // from 0, the view behind the title, to 1, the one of the game. It waits until the picture opens
   let lean = 0; // 1 = as close as it comes to what is opening
   const hints = createHints();
   const board = items.find((it) => it.id === 'welcome');
@@ -655,6 +650,7 @@ async function boot() {
     const dt = real * action.pace(); // the game almost stops for the moment of a blow
     const time = timer.getElapsed();
     clock.value = time;
+    if (title.covers && trial.over && frames) return; // nobody would see it
     const trying = !photo.pixelScale && entering < 1 && !trial.over && !$('#sea');
     if (trying && trial.watch(timer.getDelta())) resize();
 
@@ -759,13 +755,14 @@ async function boot() {
     }
     // ---- camera ----
     view.update(real, started && !UI.isPanelOpen() ? keys.has('q') - keys.has('r') : 0, speed > 0 && !path);
-    entering = started ? (calm.matches ? 1 : Math.min(1, entering + real / ENTER)) : 0;
+    if (started) entering = calm.matches ? 1 : Math.min(1, entering + real / ENTER);
     let v = view.view;
     if (entering < 1) {
-      const title = TITLE[camera.aspect > 1 ? 'wide' : 'tall'];
+      const near = TITLE[camera.aspect > 1 ? 'wide' : 'tall'];
       const sway = calm.matches ? 0 : Math.sin(time * 0.3) * 0.09;
-      v = enter({ ...title, yaw: title.yaw + sway }, v, entering * entering * (3 - 2 * entering));
-      if (!started) player.facing = title.yaw + 0.25;
+      const k = Math.max(0, entering);
+      v = enter({ ...near, yaw: near.yaw + sway }, v, k * k * (3 - 2 * k));
+      if (!started) player.facing = near.yaw + 0.25;
     }
     lean += ((coming?.lean ?? (lean > 0.5 && UI.isPanelOpen() ? 1 : 0)) - lean) * (1 - Math.exp(-real * 6));
     const { eye, target, distance } = place({ ...v, zoom: v.zoom * (1 - LEAN * lean) }, shown.x, shown.z, farther);
@@ -837,14 +834,16 @@ async function boot() {
   const secrets = Object.entries(world.hidden);
   action.rehearse(true);
   for (const [, room] of secrets) room.visible = true;
+  await breathe();
   engine.warm(scene, camera, player.root.position);
   action.rehearse(false);
   for (const [id, room] of secrets) room.visible = grid.knows({ to: id });
-  state = 'ready';
-  introText();
+  ready = true;
+  title.light(5);
+  title.is('ready');
+  $('#start').focus();
   frame();
-  document.body.classList.add('lit'); // the torches are on: the picture fades in
-  openSea();
+  prepareAudio();
 
   // Debug / automated screenshot hooks
   window.__dungeon = {
@@ -894,5 +893,3 @@ async function boot() {
     },
   };
 }
-
-boot();

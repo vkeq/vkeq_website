@@ -40,13 +40,19 @@ Tutti i testi, i numeri e i link stanno in `src/content.json` e si modificano da
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # sito statico in dist/
-npm run check    # mappa, telecamera, katana, frasi, pannelli, suoni, nastro del PC, memoria del browser e testi legali nelle due lingue
+npm run check    # mappa, telecamera, schermata del titolo, katana, frasi, pannelli, suoni, nastro del PC, memoria del browser e testi legali nelle due lingue
 npm run icons    # logo in pixel: favicon.svg, favicon.ico, apple-touch-icon.png e icon-512.png in public/
 npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm run dev acceso)
+npm run title    # disegni della schermata del titolo: src/title/ (con npm run dev acceso)
 ```
 
 Il logo è disegnato in due mappe di pixel, 16x16 e 32x32, in `scripts/icons.mjs`: si cambia lì, poi si rilancia
-`npm run icons`. La V delle anteprime è un disegno a parte, in `scripts/banner.cjs`, che da lì prende solo i colori.
+`npm run icons`. La V delle anteprime e della schermata del titolo è un disegno a parte, in `scripts/title/kit.js`.
+
+La schermata del titolo ha due disegni: `wide`, per PC, tablet in orizzontale e telefono girato, e `tall`, per gli schermi in piedi. Sono fotografie del
+gioco vero ridipinte pixel per pixel da `scripts/title/`: se la Sala del Tesoro cambia, `npm run title` li rifà. Il titolo resta in inglese in tutte e due le
+lingue. Le luci si accendono mentre il gioco carica, l'ultima è quella del forziere: da lì in poi si può premere start.
+
 Titolo e descrizione delle anteprime (Discord, Telegram, X...) sono nei tag in cima a `index.html`. L'immagine viene letta
 da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia dominio. Le chat ricordano un'immagine dal suo
 indirizzo: quando cambia, va aumentato il numero dopo `?v=` nei due tag di `index.html`.

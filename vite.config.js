@@ -51,10 +51,28 @@ function styleAfterSea() {
   };
 }
 
+// src/title.js asks for the game when it runs: the browser is told before, so that the files come while the title is drawn.
+function gameSoon() {
+  return {
+    name: 'game-soon',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle = {} }) {
+        const game = Object.values(bundle).find((f) => f.facadeModuleId?.endsWith('/src/main.js'));
+        if (!game || !html.includes('id="title"')) return;
+        const files = new Set([game.fileName]);
+        for (const file of files) bundle[file].imports.forEach((f) => files.add(f));
+        const there = [...files].filter((file) => !html.includes(file));
+        return there.map((file) => ({ tag: 'link', injectTo: 'head', attrs: { rel: 'modulepreload', crossorigin: true, fetchpriority: 'low', href: (process.env.VITE_BASE || '/') + file } }));
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages serves the site from /<repo>/ unless a custom domain is set (see .github/workflows/deploy.yml)
   base: process.env.VITE_BASE || '/',
-  plugins: [adminSave(), styleAfterSea()],
+  plugins: [adminSave(), styleAfterSea(), gameSoon()],
   build: {
     chunkSizeWarningLimit: 900,
     rollupOptions: {

@@ -27,9 +27,12 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icon-512.png" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" href="/models/kaykit.bin" as="fetch" crossorigin />
+    <!-- the title screen first, then what the game needs -->
+    <link rel="preload" href="/src/title/wide.webp" as="image" type="image/webp" fetchpriority="high" media="(min-aspect-ratio: 11/10)" />
+    <link rel="preload" href="/src/title/tall.webp" as="image" type="image/webp" fetchpriority="high" media="(max-aspect-ratio: 1099/1000)" />
     <link rel="preload" href="/src/fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/fonts/pixelify-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/models/kaykit.bin" as="fetch" crossorigin fetchpriority="low" />
   </head>
   <body>
     <!-- Who taps "Dungeon" on the home arrives with #sea, under its water: the same squares are here from the first paint, nothing has to load. src/sea.js opens them.
@@ -103,17 +106,11 @@
     <!-- Language switch (always visible, top right) -->
     <div id="lang" role="group" aria-label="Language"></div>
 
-    <!-- Intro -->
+    <!-- The title screen: src/title.js draws it, and puts the button over the words in the picture -->
+    <canvas id="title" aria-hidden="true"></canvas>
     <div id="intro">
-      <header class="intro-name">
-        <h1 id="intro-title">VKEQ</h1>
-        <p id="intro-sub"></p>
-        <p id="intro-tag"></p>
-      </header>
-      <div class="intro-go">
-        <button id="start"></button>
-        <p id="intro-hint"></p>
-      </div>
+      <h1 id="intro-title">VKEQ · The Trader's Dungeon</h1>
+      <button id="start"></button>
       <footer class="intro-foot">
         <section id="ask" aria-label="Cookies" hidden>
           <p id="ask-text"></p>
@@ -148,6 +145,6 @@
       </div>
     </noscript>
 
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/title.js"></script>
   </body>
 </html>

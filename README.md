@@ -96,7 +96,7 @@ from which you can see the sky.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/shot-intro.png" alt="Title screen" /><br /><sub><b>The first screen.</b> Press Enter or tap to start.</sub></td>
+    <td width="50%"><img src="docs/readme/shot-intro.png" alt="Title screen" /><br /><sub><b>The title screen.</b> The lights come on while the dungeon loads. Press start, and the ninja cuts it in two.</sub></td>
     <td width="50%"><img src="docs/readme/shot-welcome.png" alt="Notice board with the controls" /><br /><sub><b>The notice board.</b> How to play, shown on arrival.</sub></td>
   </tr>
   <tr>

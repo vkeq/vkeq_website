@@ -9,9 +9,9 @@ const START = { pitch: 0.36, zoom: 1 };
 export const BEST = { treasury: 0, bio: 0.5, social: -0.5, shrine: -1.3, trophies: Math.PI, forge: 0.45, observatory: -1.3, sinking: 1.45, anvil: -0.2 }; // sinking: the wall in the west of the treasury
 const RIDE = 0.8; // seconds that turn takes
 const REST = 0.25; // and how long nobody has moved the hero before it begins
-// The first screen: low and close, the hero looks at the visitor. On wide screens he stands left of the words.
+// Behind the title screen, seen when its picture opens: low and close, the hero looks at the visitor.
 export const TITLE = {
-  wide: { yaw: 1.15, pitch: 0.12, zoom: 0.4, ahead: 0, aside: 1.2, high: 0.9 },
+  wide: { yaw: 1.15, pitch: 0.12, zoom: 0.4, ahead: 0, aside: 0, high: 0.9 },
   tall: { yaw: 1.15, pitch: 0.14, zoom: 0.48, ahead: 0, aside: 0, high: 0.66 },
 };
 const DISTANCE = 10.1;
@@ -34,7 +34,7 @@ export function place({ yaw, pitch, zoom, ahead = AHEAD, aside = 0, high = 0.5 }
   return { eye: { x: target.x - f.x * flat, y: target.y + d * Math.sin(pitch), z: target.z - f.z * flat }, target, distance: d };
 }
 
-/** The way from the first screen (k = 0) to the game (k = 1). */
+/** The way from the title screen (k = 0) to the game (k = 1). */
 export function enter(title, view, k) {
   const game = { ahead: AHEAD, aside: 0, high: 0.5, ...view };
   return Object.fromEntries(Object.keys(title).map((name) => [name, title[name] + (game[name] - title[name]) * k]));
