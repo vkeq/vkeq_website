@@ -261,8 +261,8 @@ up to date after a release and before the closing message. Their addresses and t
 `README.md` shows `docs/readme/*.png` (banner 3840x1280, map 3200x2960, highlights 3840x2160).
 Regenerate with the dev server running: `npm run readme:images` (or `node scripts/readme/map.cjs`, `node scripts/readme/shots.cjs docs/readme <prefix>`).
 The map is a photo of the real dungeon from above, without the haze of the night (map.cjs takes it out of the shader on the fly).
-All of them use `window.__dungeon.photo({...})` (fixed camera, no UI).
-The map weighs 3 MB: `convert x.png -dither None -colors 256 PNG8:x.png` takes them under 700 KB.
+All of them use `window.__dungeon.photo({...})` (fixed camera, no UI), but `shot-intro`, which is the title screen as it is.
+The map weighs 3 MB: `convert x.png -dither None -colors 256 PNG8:x.png` takes it under 700 KB.
 The page needs `public/models/kaykit.bin` and `public/sounds/*.bin` (`bytesOf` in files.js reads them); the single page has them inside
 (`window.__models`, `window.__sounds`).
 Development / admin / hosting notes moved to `docs/DEVELOPMENT.md`. README text must not assume vkeq's pronouns.

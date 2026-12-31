@@ -28,14 +28,13 @@ const SHOTS = [
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   for (const s of SHOTS) {
     if (ONLY && !s.name.startsWith(ONLY)) continue;
-    const p = await b.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: s.dsf || 2 });
+    const p = await b.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: s.dsf || 2, reducedMotion: s.intro ? 'reduce' : 'no-preference' }); // the title at rest: its words are never half gone
     await p.addInitScript(() => localStorage.setItem('vkeq-cookies', 'no')); // no question in the pictures
     p.on('pageerror', (e) => console.log('ERR', e.message));
     await p.goto(URL);
     await p.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
     if (s.intro) {
-      await p.evaluate((pixelScale) => window.__dungeon.photo({ pixelScale }), PIXEL);
-      await p.waitForTimeout(3000);
+      await p.waitForTimeout(1000);
       await p.screenshot({ path: path.join(OUT, s.name + '.png') });
       console.log('saved', s.name);
       await p.close();

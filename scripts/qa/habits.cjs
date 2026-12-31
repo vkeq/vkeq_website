@@ -1,5 +1,5 @@
 // Habits of real people that broke something once: a tap that closes a panel, a key held down, a trackpad, a window that
-// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once.
+// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once, a tap before PRESS START and two on it.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/habits.cjs [phone,desk]
 const { chromium, devices } = require('playwright');
 const start = require('../start.cjs');
@@ -38,9 +38,12 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
   if (ONLY.includes('phone')) {
     const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
     const menu = await middle(p, '#btn-menu');
-    await p.touchscreen.tap(...(await middle(p, '#btn-sfx'))); // where the menu will be, the first screen has a flag
-    await p.waitForTimeout(350);
+    await p.touchscreen.tap(...(await middle(p, '#btn-sfx'))); // where the menu will be, the title screen has a flag
+    await p.touchscreen.tap(195, 330);
+    await p.waitForTimeout(1200);
     ok(!(await p.$('#btn-sfx.off')), 'the tap that enters the game also presses the key below it');
+    const walked = await p.evaluate(() => Math.hypot(window.__dungeon.pos.x - 20, window.__dungeon.pos.z - 21)); // his stroke takes him a quarter of a tile
+    ok(walked < 0.5, `who taps twice on the title sends the hero for a walk: ${walked.toFixed(2)} tiles`);
 
     // for fingers the board stays shut: three hints, one at a time, each until it is done
     const hint = (name) =>
@@ -215,6 +218,25 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
   }
 
   if (ONLY.includes('desk')) {
+    // while it loads the page is stuck at times: a click from then must be heard before PRESS START, not after, or it skips the title
+    const hasty = await b.newPage();
+    await hasty.addInitScript(() => {
+      window.late = 0;
+      addEventListener('click', (e) => (window.late += e.timeStamp < window.readyAt), true);
+      new MutationObserver(() => document.querySelector('#start.ready') && (window.readyAt ??= performance.now())).observe(document, { subtree: true, attributes: true, childList: true });
+    });
+    await hasty.goto(URL);
+    let loading = true;
+    const loaded = hasty.waitForFunction(() => window.readyAt, null, { timeout: 45000 }).then(() => (loading = false));
+    while (loading) {
+      hasty.mouse.click(300, 300).catch(() => {}); // nobody waits for an answer
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    await loaded;
+    await hasty.waitForTimeout(500);
+    ok(!(await hasty.evaluate(() => window.late)), 'a click from before PRESS START arrives after it');
+    await hasty.close();
+
     const p = await open({ viewport: { width: 1000, height: 640 } });
     await start(p);
 

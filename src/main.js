@@ -499,6 +499,7 @@ export async function boot(title) {
   }
   // A tap (or a click) goes there, or to the object under the finger. Turning the view is in camera.js.
   function tap(x, y) {
+    if (entering < (CUT.end - CUT.open) / ENTER) return; // the picture is still opening: start was pressed twice
     if (coming?.lean < 0) return openNow(); // the columns rise only once, but not everybody wants to look at them
     // a word leads to its own thing, not to what is behind it: the gold sign over the board, and the names in the air
     const on = (el) => ((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)(el.getBoundingClientRect());
@@ -838,6 +839,7 @@ export async function boot(title) {
   engine.warm(scene, camera, player.root.position);
   action.rehearse(false);
   for (const [id, room] of secrets) room.visible = grid.knows({ to: id });
+  await breathe(); // a tap from when the page was stuck is heard now, and does not start the game
   ready = true;
   title.light(5);
   title.is('ready');
