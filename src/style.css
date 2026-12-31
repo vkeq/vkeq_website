@@ -475,6 +475,10 @@ html[data-input='touch'] #btn-strike {
 }
 body:has(#title) #hud:not([hidden]) ~ #lang {
   z-index: 10;
+  pointer-events: none;
+}
+body:has(#title) #hud * {
+  pointer-events: none; /* the second of two quick taps presses nothing that is still hidden */
 }
 #intro {
   position: fixed;
@@ -516,9 +520,14 @@ body:has(#title) #hud:not([hidden]) ~ #lang {
   inset: -12px -20px;
 }
 #intro:not(.keys) #start {
-  outline: none; /* it has the focus from the beginning, and any key or tap starts */
+  outline: none; /* it has the focus as soon as the game is ready: Enter, Space or a tap anywhere starts */
 }
 /* what only the page says: that it is loading, or what is wrong */
+#start:not(.ready) {
+  width: calc(100vw - 24px);
+  white-space: normal;
+  align-content: end; /* a second line goes up, not over the strip */
+}
 #start:not(.ready),
 .plain #start {
   font: 600 20px/1.3 var(--body);
@@ -583,6 +592,9 @@ html[data-input='touch'] .intro-foot :is(button, a)::after {
   content: ''; /* small to the eye: a finger has 44px */
   position: absolute;
   inset: -6px 0;
+}
+#ask:not([hidden]) ~ #legal a::after {
+  top: 0; /* above are the answers */
 }
 #ask {
   display: flex;
@@ -1537,6 +1549,9 @@ html[data-device='phone'] :is(#lang, .hud-buttons) button::after {
 html[data-device='phone'] #lang {
   gap: 16px;
 }
+html[data-device='phone'] #hud[hidden] ~ #lang {
+  top: max(6px, env(safe-area-inset-top, 0px)); /* on the title screen: clear of the golden line beside VKEQ */
+}
 html[data-device='phone'] #lang span {
   display: none;
 }
@@ -1579,7 +1594,7 @@ html[data-device='phone'] #btn-menu::before {
   height: 12px;
   background: linear-gradient(var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 7px, transparent 7px 10px, var(--ink) 10px);
 }
-/* the trade is on the first screen and in "About me": here there is only room for name and room, beside the row of keys */
+/* the trade is in "About me": here there is only room for name and room, beside the row of keys */
 html[data-device='phone'] #hud-tag {
   display: none;
 }
@@ -1738,7 +1753,7 @@ html[data-device='phone'] #ask-text {
 }
 /* the lowest screens have one row: "Details" leads to all the links */
 @media (max-height: 330px) {
-  html .intro-foot.intro-foot:has(#ask:not([hidden])) {
+  html .intro-foot.intro-foot.intro-foot:has(#ask:not([hidden])) {
     --strip: 40px;
   }
   #ask:not([hidden]) ~ #legal {

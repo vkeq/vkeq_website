@@ -89,7 +89,7 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
 - `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars
   `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
 - `src/audio.js` + `scripts/sounds.mjs` – real recordings in ten packs, `public/sounds/<name>.bin`: the hero and the interface, the quests, one for
-  each room, loaded only after the first touch. The ones in `SECRET` wait for `expect(room)`: what can be heard elsewhere must not need a take of theirs. `EVENTS` says what an event is made of: takes, level in dB, wait, speed, echo.
+  each room, loaded only after the first touch; the hero's own pack while the title screen gets ready. The ones in `SECRET` wait for `expect(room)`: what can be heard elsewhere must not need a take of theirs. `EVENTS` says what an event is made of: takes, level in dB, wait, speed, echo.
   `sfx.name(…, at)` plays it at `{ x, z }` (far = quieter, duller, more echo), without `at` where the hero is. `PLACES`, `AIR`, `NOW_AND_THEN` =
   what sounds all the time (move a fireplace, move it there too), `ECHO` = how a room answers. The music is still played note by note.
   New takes: one line in `PACKS` of sounds.mjs, run on a folder of recordings (not in the repo). Who made a CC BY one goes in `legal.js` too.
@@ -237,7 +237,7 @@ A second finger gets no `click` while a thumb is on the joystick: the keys used 
 - No emoji as icons: panel icons are 12x12 pixel maps in `src/icons.js` (`iconHTML(name)`); add new ones there.
 - Every `:hover` lives in the `@media (hover: hover) and (pointer: fine)` block at the end of `style.css`
   (and `admin.css`), so taps never leave hover stuck. Press feedback is `:active` with the `translate` property.
-- One focus ring for everything (`:focus-visible`, gold); don't add `outline: none` to focus styles. Only `#start` waits for the first Tab: it has the focus from the beginning.
+- One focus ring for everything (`:focus-visible`, gold); don't add `outline: none` to focus styles. Only `#start` waits for the first Tab: it gets the focus by itself when the game is ready.
 - Animate only `transform` / `opacity` / `translate`. The prompt bob uses `translate` because JS owns `transform`.
 - Gesture-driven motion uses transitions, never keyframes (sheet swipe in ui.js, joystick knob return).
 - Panels must survive worst-case content: wrap with `overflow-wrap: anywhere` / `minmax(0, 1fr)`, and every list

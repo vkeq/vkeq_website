@@ -2,7 +2,7 @@
 // - EVENTS: what each event is made of. A new sound is one more line in it
 // - PLACES, AIR, NOW_AND_THEN: what sounds all the time, by place and by room. ECHO: how each room answers
 // - the recordings come in packs: one for the hero and the interface, one for each room, one for the quests (scripts/sounds.mjs makes them)
-// Before the first touch only the sounds of the hero are loaded, the others after it. What has not arrived yet is not heard: a late sound is worse than none.
+// The title screen is silent, but the sounds of the hero are loaded there; the others after the first touch. What has not arrived yet is not heard: a late sound is worse than none.
 
 import { store } from './store.js';
 import { bytesOf } from './files.js';
@@ -198,6 +198,7 @@ export function prepareAudio() {
 
   sfxBus = gain(prefs.sfx ? 1 : 0, out);
   send = ctx.createGain();
+  gateOf('entrance');
   load();
 }
 
@@ -280,7 +281,7 @@ export const pick = (n, last, random = Math.random) => (n < 2 ? 0 : (last + 1 + 
 
 function play(name, level, at, { wait = 0, speed = 1, echo = 0.8, pan = 0, take } = {}) {
   const found = shelf[name];
-  if (!found || !prefs.sfx || ctx.state !== 'running') return;
+  if (!found || !here || !prefs.sfx || ctx.state !== 'running') return;
   const now = ctx.currentTime;
   const place = heard(at);
   found.until = found.until.filter((end) => end > now);
@@ -351,8 +352,7 @@ function impulse(seconds, high) {
   return echo;
 }
 
-function enter(room) {
-  here = room;
+function gateOf(room) {
   if (!gates[room]) {
     const [seconds, high, wet] = ECHO[room];
     const echo = ctx.createConvolver();
@@ -361,7 +361,12 @@ function enter(room) {
     echo.connect(gain(wet, sfxBus));
     gates[room] = gain(0, echo);
   }
-  send.connect(gates[room]);
+  return gates[room];
+}
+
+function enter(room) {
+  here = room;
+  send.connect(gateOf(room));
   for (const id in gates) gates[id].gain.setTargetAtTime(id === room ? 1 : 0, ctx.currentTime, 0.3);
   setTimeout(() => {
     send.disconnect(); // an echo that has faded away costs as much as one that is heard

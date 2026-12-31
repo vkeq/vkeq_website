@@ -956,7 +956,7 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
 // ---- the title screen: on every screen the name and PRESS START are whole, over the strip with the question
 {
   const SETS = JSON.parse(readFileSync('src/title/sets.json', 'utf8'));
-  const screens = [[390, 664, 3, 106], [390, 844, 3, 40], [320, 460, 2, 106], [360, 640, 3, 106], [750, 342, 3, 72], [844, 390, 3, 72], [667, 331, 2, 72], [568, 232, 2, 40], [820, 1080, 2, 74], [1024, 698, 2, 74], [1000, 600, 1, 74], [1440, 810, 1, 48], [1920, 1080, 1, 48], [3440, 1300, 1, 48], [500, 900, 1, 106]];
+  const screens = [[390, 664, 3, 106], [390, 844, 3, 40], [360, 880, 3, 40], [320, 460, 2, 106], [360, 640, 3, 106], [750, 342, 3, 72], [844, 390, 3, 72], [667, 331, 2, 72], [568, 232, 2, 40], [820, 1080, 2, 74], [1024, 698, 2, 74], [1000, 600, 1, 74], [1440, 810, 1, 48], [1920, 1080, 1, 48], [3440, 1300, 1, 48], [500, 900, 1, 106]];
   for (const [w, h, dots, strip] of screens) {
     const { name, k, W, H, roof, floor } = fit(w * dots, h * dots, 41 * dots, strip * dots);
     const { core, name: title, start } = SETS[name];
@@ -964,30 +964,40 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
     const why = `${w}x${h}: ${name} x${k}, ${W}x${H}, ${roof} to ${floor}, name ${top}, words ${words}`;
     assert.ok(k >= 1 && W * k >= w * dots && H * k >= h * dots, why);
     assert.ok(title.w <= W && top + title.h < words && (words + start.h - 2) * k <= (h - strip) * dots, why);
-    // the flags, 100 x 41, are in the corner: over the name on a tall screen, beside it on a wide one
-    assert.ok(name === 'tall' ? (top + 2) * k >= 41 * dots : (W + title.w) * k <= (w - 100) * dots * 2, why);
+    // the flags, 100 x 41, are in the corner: over the name on a tall screen (its letters begin at the fifth row), beside it on a wide one
+    assert.ok(name === 'tall' ? (top + 5) * k >= 41 * dots : (W + title.w) * k <= (w - 100) * dots * 2, why);
   }
 
-  // the lights come on one after the other, and who presses start is told when the picture is open
-  const drawn = [];
-  const g = new Proxy({}, { get: (_, what) => (what === 'canvas' ? {} : what === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : (...how) => what === 'drawImage' && drawn.push(how.slice(1, 5).join())), set: () => true });
-  let gone = 0;
+  // the lights wait for the game, then it says to press start; the picture opens in two halves
+  const [drawn, places] = [[], []]; // which part of the sheet, and the row where the last one of each picture went: that is the one with the words
+  const g = new Proxy({}, { get: (_, what) => (what === 'canvas' ? {} : what === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : (...how) => what === 'drawImage' && (drawn.push(how.slice(1, 5).join()), places.push(how[6]))), set: () => true });
   for (const [name, set] of Object.entries(SETS)) {
-    const painter = createPainter({ getContext: () => g }, () => ({ getContext: () => g }), false, () => gone++);
+    const news = [];
+    const painter = createPainter({ getContext: () => g }, () => ({ getContext: () => g }), false, (what) => news.push(what));
     painter.resize(480, 270, 0, 254);
     painter.dress({ width: 9, height: 9 }, set);
     const sees = (piece, t) => ((drawn.length = 0), painter.draw(t), drawn.includes([...set[piece].frames[0], set[piece].w, set[piece].h].join()));
-    painter.light(5);
+    painter.light(4);
     painter.say(0);
-    assert.ok(!sees('start', 0.1), `${name}: not before the last light`);
-    for (let t = 0.2; t < 3; t += 0.1) painter.draw(t);
-    assert.ok(sees('start', 3.1), `${name}: then it says to press start`);
+    for (let t = 0.1; t < 2; t += 0.1) painter.draw(t);
+    assert.ok(!sees('chest', 2) && !sees('start', 2.1), `${name}: the gold waits for the game`);
+    painter.light(5);
+    assert.ok(!sees('start', 2.2), `${name}: not before the last light`);
+    for (let t = 2.3; t < 4; t += 0.1) painter.draw(t);
+    assert.ok(sees('start', 4), `${name}: then it says to press start`);
+    // the question is answered: the picture goes down with the strip, a bit at a time
+    const at = (t) => ((drawn.length = 0), painter.draw(t), places.at(-1));
+    painter.resize(480, 270, 0, 264);
+    const way = [4.1, 4.2, 4.3, 4.4, 4.5, 4.6].map(at);
+    assert.ok(way[0] < way[1] && way.at(-2) === way.at(-1), `${name}: ${way}`);
     painter.cut();
-    painter.draw(3.2);
-    assert.equal(gone, 0);
-    for (let t = 3.3; t < 4.2; t += 0.1) painter.draw(t);
-    assert.equal(gone, 1, `${name}: the picture has opened`);
-    gone = 0;
+    for (const t of [4.7, 5]) painter.draw(t);
+    assert.deepEqual(news, ['shown', 'shown'], `${name}: once for each size`);
+    drawn.length = 0;
+    painter.draw(5.4);
+    assert.ok(drawn.length === 2 && !drawn.includes('0,0') && drawn[0] !== drawn[1], `${name}: the two halves go away`);
+    for (let t = 5.5; t < 5.8; t += 0.1) painter.draw(t);
+    assert.equal(news.pop(), 'gone', `${name}: the picture has opened`);
   }
 }
 

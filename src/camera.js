@@ -11,8 +11,8 @@ const RIDE = 0.8; // seconds that turn takes
 const REST = 0.25; // and how long nobody has moved the hero before it begins
 // Behind the title screen, seen when its picture opens: low and close, the hero looks at the visitor.
 export const TITLE = {
-  wide: { yaw: 1.15, pitch: 0.12, zoom: 0.4, ahead: 0, aside: 0, high: 0.9 },
-  tall: { yaw: 1.15, pitch: 0.14, zoom: 0.48, ahead: 0, aside: 0, high: 0.66 },
+  wide: { yaw: 1.15, pitch: 0.12, zoom: 0.4, ahead: 0, high: 0.9 },
+  tall: { yaw: 1.15, pitch: 0.14, zoom: 0.48, ahead: 0, high: 0.66 },
 };
 const DISTANCE = 10.1;
 const AHEAD = 2; // it looks a bit past the hero, who stays in the lower part of the picture
@@ -25,9 +25,9 @@ const clamp = (v, [a, b]) => Math.min(b, Math.max(a, v));
 export const heading = (right, down, yaw) => ({ x: right * Math.cos(yaw) + down * Math.sin(yaw), z: down * Math.cos(yaw) - right * Math.sin(yaw) });
 
 /** Where the camera is and where it looks, for a hero at (x, z). `far` pulls it back on narrow screens. */
-export function place({ yaw, pitch, zoom, ahead = AHEAD, aside = 0, high = 0.5 }, x, z, far = 1) {
+export function place({ yaw, pitch, zoom, ahead = AHEAD, high = 0.5 }, x, z, far = 1) {
   const f = heading(0, -1, yaw);
-  const to = heading(aside, -ahead, yaw);
+  const to = heading(0, -ahead, yaw);
   const d = DISTANCE * far * zoom;
   const flat = d * Math.cos(pitch);
   const target = { x: x + to.x, y: high, z: z + to.z };
@@ -36,7 +36,7 @@ export function place({ yaw, pitch, zoom, ahead = AHEAD, aside = 0, high = 0.5 }
 
 /** The way from the title screen (k = 0) to the game (k = 1). */
 export function enter(title, view, k) {
-  const game = { ahead: AHEAD, aside: 0, high: 0.5, ...view };
+  const game = { ahead: AHEAD, high: 0.5, ...view };
   return Object.fromEntries(Object.keys(title).map((name) => [name, title[name] + (game[name] - title[name]) * k]));
 }
 

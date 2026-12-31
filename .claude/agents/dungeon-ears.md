@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash, Write
 
 You cannot listen, so measure. Read `src/audio.js` and `scripts/sounds.mjs`, record what the page really plays (an extra node on the master, or an OfflineAudioContext) while the hero walks, strikes, breaks and opens things and stands in each room, and compute loudness, peaks, spectrum, clicks at the start, at the end and at the seam of loops, silence where there should be sound, the same take twice in a row, left and right, echo.
 
-Rules: nothing loads before the first touch; one AudioContext, resumed inside a tap, also after "interrupted" on an iPhone; silent when the page is hidden; both buttons really silence what they say; a file that does not load leaves the game quiet and working; about -18 LUFS on a phone, peaks under -1 dBTP; every recording has its author, page and licence in `public/sounds/LICENSE.txt`, and those that ask for it are credited in the game's Terms. Say in plain words which sounds a person should listen to first.
+Rules: before the first touch only the hero's pack loads, and nothing is heard; one AudioContext, resumed inside a tap, also after "interrupted" on an iPhone; silent when the page is hidden; both buttons really silence what they say; a file that does not load leaves the game quiet and working; about -18 LUFS on a phone, peaks under -1 dBTP; every recording has its author, page and licence in `public/sounds/LICENSE.txt`, and those that ask for it are credited in the game's Terms. Say in plain words which sounds a person should listen to first.
 
 How you work:
 

@@ -74,6 +74,7 @@ export async function boot(title) {
   }
   if (!engine) return title.is(kit ? 'unable' : 'broken');
   title.light(4);
+  prepareAudio();
   await breathe();
 
   // ---------------- Renderer ----------------
@@ -243,7 +244,7 @@ export async function boot(title) {
 
   engine.settle(scene, (lamp, x, z) => sees(grid, lamp.x, lamp.z, x, z));
   // phones take the graphics away from a page left in the background: three.js brings all back but what is drawn only once
-  canvas.addEventListener('webglcontextrestored', () => engine.recast(scene));
+  canvas.addEventListener('webglcontextrestored', () => (engine.recast(scene), engine.warm(scene, camera, player.root.position)));
   grid.seal();
 
   UI.initHUD();
@@ -590,6 +591,7 @@ export async function boot(title) {
     if (!ready || started) return;
     started = true;
     title.leave();
+    const [line, open] = [wait(CUT.line), wait(CUT.open)]; // from now, like the picture
     $('#hud').hidden = false; // behind the title, like all the game
     taken = UI.hudBoxes();
     UI.roomToast('entrance');
@@ -597,9 +599,11 @@ export async function boot(title) {
     const heard = initAudio();
     setTimeout(() => sfx.room('entrance'), ENTER * 900); // while the camera comes down: by then the recording is here
     if (!calm.matches) {
-      // the blade rings when its line crosses the title, or as soon as the browser lets it. Then he strikes: that opens the picture, and there he is
-      Promise.all([heard, wait(CUT.line)]).then(() => entering < 0 && sfx.raise());
-      await wait(CUT.open);
+      // the blade rings when its line crosses the title. Then he strikes: that opens the picture, and there he is. A device may be late with its first sound
+      let struck = false;
+      Promise.all([heard, line]).then(() => (struck ? entering < 0.3 && sfx.slash() : sfx.raise()));
+      await open;
+      struck = true;
       action.swing();
       await wait(CUT.end - CUT.open);
     }
@@ -843,9 +847,8 @@ export async function boot(title) {
   ready = true;
   title.light(5);
   title.is('ready');
-  $('#start').focus();
+  if (document.activeElement === document.body) $('#start').focus(); // or somebody is about to answer the question with the keyboard
   frame();
-  prepareAudio();
 
   // Debug / automated screenshot hooks
   window.__dungeon = {

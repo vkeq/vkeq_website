@@ -54,10 +54,10 @@ function pack(set, COLOURS) {
     assert.ok(picture.length < 200e3, `${picture.length} bytes: too heavy for a loading screen`);
     fs.writeFileSync(path.join(OUT, `${name}.webp`), picture);
     all[name] = set;
+    fs.writeFileSync(sets, `${JSON.stringify(all).replace(/("\w+":\{"\w+")/g, '\n$1')}\n`);
     console.log(`saved ${name}.webp, ${picture.length} bytes`);
     await p.close();
   }
-  fs.writeFileSync(sets, `${JSON.stringify(all).replace(/("\w+":\{"\w+")/g, '\n$1')}\n`);
   await b.close();
 })().catch((error) => {
   console.error(error);

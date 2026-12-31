@@ -3,7 +3,7 @@
 // How it is drawn: title/painter.js. The pictures are made by scripts/title.cjs.
 
 import './style.css';
-import './device.js'; // writes on <html> what device this is: the stylesheet asks
+import { device } from './device.js'; // it also writes on <html> what device this is: the stylesheet asks
 import SETS from './title/sets.json';
 import wide from './title/wide.webp';
 import tall from './title/tall.webp';
@@ -37,7 +37,7 @@ try {
   worker = new Away();
   const paper = canvas.transferControlToOffscreen();
   worker.onmessage = ({ data }) => hear(data);
-  worker.onerror = () => (worker.terminate(), drawHere());
+  worker.onerror = () => ((worker.onerror = null), worker.terminate(), intro.classList.contains('gone') ? end() : drawHere());
   worker.postMessage(['begin', paper, still], [paper]);
   painter = (...words) => worker.postMessage(words);
 } catch {
@@ -48,28 +48,38 @@ try {
 let shown = false;
 let leaving = false;
 function hear(news) {
-  if (news === 'gone') return end();
-  shown = true;
+  if (news === 'gone') end();
+  else see(true);
+}
+/** Is the picture there? Without it the screen says the same in plain words, over the game. */
+function see(yes) {
+  shown = yes;
+  canvas.style.visibility = yes ? '' : 'hidden';
   speak();
 }
 function end() {
   worker?.terminate();
   canvas.remove();
+  said.clear(); // the pictures are 5 MB
 }
 
 // ---------------- where it goes ----------------
 let dressed; // the set on the screen: 'wide' or 'tall'
 let turns = 0;
+let kept = 0; // the height of the strip under the picture
 async function lay() {
   const turn = ++turns;
+  if (!innerWidth || !innerHeight) return; // a frame that has no size yet
   const dots = window.devicePixelRatio || 1;
   // the language switch above, on narrow screens, and the strip below, whose words come later: style.css keeps their place
-  const above = parseFloat(getComputedStyle($('#lang')).top) + 24;
-  const { name, k, W, H, roof, floor } = fit(innerWidth * dots, innerHeight * dots, above * dots, foot.offsetHeight * dots);
+  const above = parseFloat(getComputedStyle($('#lang')).top) + (device.phone ? 34 : 24);
+  kept = foot.getBoundingClientRect().height;
+  const { name, k, W, H, roof, floor } = fit(innerWidth * dots, innerHeight * dots, above * dots, kept * dots);
   if (name !== dressed) {
+    if (dressed) see(false), start.removeAttribute('style'); // the screen has been turned, and the picture that fits it is not here yet
     const picture = new Image();
     picture.src = { wide, tall }[name];
-    await picture.decode();
+    await new Promise((ok, no) => Object.assign(picture, { onload: ok, onerror: no })); // not decode(): in a tab behind another one it does not answer
     const sheet = await createImageBitmap(picture);
     if (turn !== turns) return; // turned again meanwhile
     tell('dress', sheet, SETS[(dressed = name)]);
@@ -84,6 +94,8 @@ const lost = (e) => console.error(e); // without its picture the screen says the
 const layAgain = () => lay().catch(lost);
 addEventListener('resize', layAgain);
 layAgain();
+const strip = new ResizeObserver(() => foot.getBoundingClientRect().height !== kept && layAgain()); // the question is answered, or its letters are larger than style.css thinks
+strip.observe(foot);
 
 // ---------------- what it says ----------------
 let state = 'loading';
@@ -112,15 +124,18 @@ const title = {
   is(now) {
     state = now;
     speak();
+    if (device.touch) for (const src of [wide, tall]) new Image().src = src; // now that there is time: for who turns the phone
   },
   /** Somebody has pressed start. */
   leave() {
     removeEventListener('resize', layAgain);
+    strip.disconnect();
     intro.classList.add('gone');
     const cuts = shown && !still;
     if (cuts) painter('cut');
     else canvas.animate({ opacity: 0 }, 200).onfinish = end;
     setTimeout(() => (leaving = true), cuts ? CUT.hold * 1000 : 0);
+    setTimeout(end, 2000); // whatever happens to who draws it
   },
 };
 

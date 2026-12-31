@@ -30,7 +30,7 @@
         const { position: p, pal } = geometry.attributes;
         for (let i = 0; i < p.count; i++) {
           const at = [p.getX(i), p.getY(i), p.getZ(i)];
-          if (!test(...at)) continue;
+          if (!test(...at, pal.array[i * 4 + 2])) continue; // the last one: the wall it goes away with
           p.setXYZ(i, ...to(...at, pal.array[i * 4]));
           p.needsUpdate = true;
           moved++;
@@ -124,7 +124,43 @@
       if (n < least || n > most) throw new Error(`cut out of ${n} pixels: something is missing, or in the way`);
       return out;
     };
-    return { d, all, his, near, inside, find, rooms, reshape, glows, box, lid, statues, lamps, spare, own, gold, picture, alone, strike, wind };
+    /**
+     * What the last picture() was made of (see src/render.js, 1. shapes): nine numbers for each pixel, where it is (x, y, z), which way it faces
+     * and the colour of the thing without any light. All 0 where there is only the cave.
+     */
+    const shapes = () => {
+      const { tShape, tColour, lens, back } = engine.look.light;
+      const gl = d.renderer.getContext();
+      const { width, height } = d.renderer.domElement;
+      const read = ({ value }) => {
+        const out = new Float32Array(width * height * 4);
+        const [was, mine] = [gl.getParameter(gl.FRAMEBUFFER_BINDING), gl.createFramebuffer()];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, mine);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, d.renderer.properties.get(value).__webglTexture, 0);
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.FLOAT, out);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, was);
+        gl.deleteFramebuffer(mine);
+        return out;
+      };
+      const [shape, colour] = [read(tShape), read(tColour)];
+      const m = back.value.elements;
+      const turn = (x, y, z, w) => [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i] * w); // from the camera to the room
+      const out = new Float32Array(W * H * 9);
+      each(0, 0, W, H, (x, y) => {
+        const i = ((height - 1 - y) * width + x) * 4; // the first row is the lowest
+        const deep = shape[i + 2] + shape[i + 3];
+        if (deep <= 0) return;
+        let [a, b] = [shape[i], shape[i + 1]];
+        const c = 1 - Math.abs(a) - Math.abs(b);
+        if (c < 0) [a, b] = [(1 - Math.abs(b)) * (a < 0 ? -1 : 1), (1 - Math.abs(a)) * (b < 0 ? -1 : 1)];
+        const long = Math.hypot(a, b, c);
+        const place = turn((((x + 0.5) / width) * 2 - 1) * lens.value.x * deep, (1 - ((y + 0.5) / height) * 2) * lens.value.y * deep, -deep, 1);
+        out.set([...place, ...turn(a / long, b / long, c / long, 0), colour[i], colour[i + 1], colour[i + 2]], (y * W + x) * 9);
+      });
+      if (!out.some((v) => v)) throw new Error('the engine does not say what the picture is made of');
+      return out;
+    };
+    return { d, all, his, near, inside, find, rooms, reshape, glows, box, lid, statues, lamps, spare, own, gold, picture, alone, shapes, strike, wind };
   }
 
   // ---------------- pixels ----------------
@@ -293,6 +329,22 @@
         if (list.filter((b) => Math.max(...b.map((v, i) => Math.abs(v - c[i]))) < 40).length < 2) put(x, y, middle(list));
       });
     },
+    /** Flat areas: a pixel takes the mean of those around it that are almost like it. The noise of a photograph goes, its lines stay. */
+    flat(on, almost = 18, times = 2) {
+      for (let n = 0; n < times; n++) {
+        const from = on.data.slice();
+        each(1, 1, on.W - 1, on.H - 1, (x, y) => {
+          const i = (y * on.W + x) * 4;
+          let [r, g, b, many] = [0, 0, 0, 0];
+          for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) {
+            const j = i + (v * on.W + u) * 4;
+            if (Math.abs(from[j] - from[i]) + Math.abs(from[j + 1] - from[i + 1]) + Math.abs(from[j + 2] - from[i + 2]) > almost) continue;
+            (r += from[j]), (g += from[j + 1]), (b += from[j + 2]), many++;
+          }
+          on.data.set([Math.round(r / many), Math.round(g / many), Math.round(b / many)], i);
+        });
+      }
+    },
     /** The top of the back wall is worn: [from, to, how much higher that stone is]. */
     worn(on) {
       const { get, put } = on;
@@ -314,12 +366,12 @@
         put(x, y, [r, g, Math.max(b, (g - 110) * 0.55)]);
       });
     },
-    /** The heaps far away: calm and dark, their photograph is all noise. */
-    calm(on) {
+    /** The heaps far away: calm and dark, their photograph is all noise. `places`: others, [from x, to x, from y, to y]. */
+    calm(on, places = [[63, 94], [301, 336]], dark = 0.85) {
       const { put, around } = on;
-      for (const [x0, x1] of [[63, 94], [301, 336]]) {
+      for (const [x0, x1, y0 = 116, y1 = 143] of places) {
         const calm = [];
-        each(x0, 116, x1, 143, (x, y) => calm.push([x, y, middle(around(x, y, 2)).map((v) => v * 0.85)]));
+        each(x0, y0, x1, y1, (x, y) => calm.push([x, y, middle(around(x, y, 2)).map((v) => v * dark)]));
         for (const pixel of calm) put(...pixel);
       }
     },
@@ -334,6 +386,71 @@
         const [h, g, d] = SHADES[clamp(Math.floor(((Y - top(X + 3)) / 20 + luck(i + 300) * 0.75 - 0.12) / 0.38), 0, 3)]; // the light comes from above
         ['.hhhhh..', 'hggggghg', 'dggggggd', '.dddddd.'].forEach((row, b) => [...row].forEach((c, a) => c !== '.' && put(X + a, Y + b, rgb({ h, g, d }[c]))));
       }
+    },
+    /**
+     * A heap of coins to paint in many lights. `line`: [x, y]... its outline from left to right, `foot(x)`: where it ends in front, `size`: 0 the coins of a heap far away, 1 of one near us.
+     * Returns its pixels, [x, y, part, how far right it is on the heap (-1 to 1), how far down (0 to 1), a number of its coin (0 to 1)]. The parts: h the light of a coin, g its gold, m its mark, d its shade, k what is between them.
+     */
+    heap(line, foot, size) {
+      const top = (x) => { const i = Math.max(1, line.findIndex(([a]) => a > x)); const [[a, b], [c, d]] = [line[i - 1], line[i]]; return b + ((d - b) * (x - a)) / (c - a); };
+      const [x0, x1] = [line[0][0], line.at(-1)[0]];
+      const COINS = size ? [
+        ['..hhhhhh..', 'hhgggggggh', 'hggggggggd', 'ddggggggdd', '..dddddd..'], // flat
+        ['..hhhhhh..', 'hhggggghgh', 'hggmmgghgd', 'ddggggggdd', '..dddddd..'],
+        ['.hhhhh....', 'hggggghhh.', 'hgggmmgggh', 'ddggggggdd', '..ddddddd.'], // it leans
+        ['....hhhhh.', '.hhhgggggh', 'hgggmmgggd', 'ddggggggdd', '.ddddddd..'],
+        ['..hhhh..', '.hggggh.', 'hggmmggd', 'hgmhhmgd', 'hgmhgmgd', 'dggmmggd', '.dggggd.', '..dddd..'], // it stands
+      ] : [['.hhh.', 'hgggd', '.ddd.'], ['.hhh.', 'hgggd', '.ddd.'], ['.hh..', 'hgghd', 'dgggd', '.dd..'], ['hhhh', 'dggd', '.dd.']];
+      const [wide, tall] = size ? [9, 4] : [5, 2];
+      const pixels = new Map();
+      const put = (x, y, part, own) => {
+        const [a, b] = [top(clamp(x, x0, x1 - 1)), foot(x)];
+        const half = (x1 - x0) / 2;
+        pixels.set(`${x},${y}`, [x, y, part, clamp((x - x0 - half) / half, -1, 1), clamp((y - a) / Math.max(1, b - a), 0, 1), own]);
+      };
+      for (let x = x0; x < x1; x++) for (let y = Math.round(top(x)) + 1; y < foot(x) - 1; y++) put(x, y, 'k', 0.5);
+      let i = 0;
+      for (let y = Math.min(...line.map(([, b]) => b)) - 1, row = 0; y < Math.max(foot(x0), foot(x1), foot((x0 + x1) / 2)); y += tall, row++) for (let x = x0 - 3 + (row % 2) * (wide >> 1); x < x1; x += wide) {
+        const [X, Y] = [x + Math.round((luck(++i) - 0.5) * wide * 0.5), y + Math.round((luck(i + 500) - 0.5) * tall * 0.7)];
+        const mid = X + (wide >> 1);
+        if (mid < x0 || mid >= x1 || top(mid) > Y + 2 || foot(mid) < Y + 2) continue;
+        const coin = COINS[Math.floor(luck(i + 700) ** 1.4 * COINS.length)];
+        coin.forEach((r, b) => [...r].forEach((c, a) => c !== '.' && put(X + a, Y + b, c, luck(i + 300))));
+      }
+      return [...pixels.values()];
+    },
+    /** What lies among the coins, in the light of gold: pixels, [x, y, colour]. `kind`: crown, cup, ruby, emerald, sapphire or stack, which is as many coins as `tall` says. */
+    jewel(kind, X, Y, tall = 1) {
+      const INK = { w: '#fffbe0', h: '#ffe68a', g: '#ffbf33', m: '#dd8420', d: '#9a4a16', k: '#4a2010' };
+      const GEMS = { ruby: ['#ffd0d0', '#ff5a68', '#d01c3c', '#7a0f30'], emerald: ['#e0ffe8', '#5cf0a0', '#1fa866', '#0c5a48'], sapphire: ['#e0f0ff', '#6cb0ff', '#2f63d8', '#1b2c86'] };
+      const CROWN = [
+        '........w.........',
+        '.......hgm........',
+        '.w.....hgm.....w..',
+        'hgm...hhgmd...hgm.',
+        'hgm...hggmd...hgm.',
+        '.hhm..hggmd..hgd..',
+        '.hggm.hggmd.hgmd..',
+        '.hgggmhggmdhggmd..',
+        '.hgg01gg01gg01md..',
+        '.hgg23gg23gg23md..',
+        '.hhhhhhhhhhhhgmd..',
+        '..mmmmmmmmmmmdd...',
+        '...kkkkkkkkkkk....',
+      ];
+      const CUP = ['whhhhhhhm', 'hkkkkkkmd', 'hhggggmmd', '.hg01gmd.', '.hg23gmd.', '..hggmd..', '...hgd...', '....g....', '...hgd...', '....g....', '..hhgmd..', '.mmmmmdd.'];
+      const GEM = ['..011..', '.01112.', '0111223', '1122233', '.12233.', '..233..', '...3...'];
+      const STACK = ['.hhhhhh.', 'hggggggm', 'hgggggmm', ...Array(tall - 1).fill(['dmmmmmdd', 'hggggmmm']).flat(), 'dmmmmddd', '.dddddd.'];
+      const rows = { crown: CROWN, cup: CUP, stack: STACK }[kind] ?? GEM;
+      const stones = kind === 'crown' ? [GEMS.ruby, GEMS.sapphire, GEMS.emerald] : [GEMS[kind] ?? GEMS.ruby];
+      const at = (x, y) => (rows[y]?.[x] ?? '.') !== '.';
+      const list = [];
+      each(-1, -1, 19, rows.length + 1, (x, y) => {
+        const c = rows[y]?.[x];
+        if (at(x, y)) list.push([X + x, Y + y - rows.length, rgb(INK[c] ?? (stones[Math.min(stones.length - 1, Math.floor((x - 3) / 4))]?.[c] ?? stones[0][c]))]);
+        else if (kind !== 'stack' && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) list.push([X + x, Y + y - rows.length, rgb('#54230f')]); // a dark line around it
+      });
+      return list;
     },
     /** The horns of the bull. */
     horns(on) {
@@ -371,6 +488,106 @@
       });
       if (lit) each(47, 81, 62, 82, (x, y) => put(right ? 399 - x : x, y, rgb('#8a4c2a'))); // the light of the lantern under its bracket
     },
+    /**
+     * A pillar in front, on the left, and the arch that starts from it: the picture is seen through them. It goes on over and under the banner.
+     * `lit`: by the lantern that hangs at `lamp`, or else only the night is on it.
+     */
+    arch(on, lit, lamp = [59, 145]) {
+      const STONE = (lit ? ['#0a0820', '#120e29', '#1d1633', '#2c203d', '#432d44', '#643f47', '#8d5748', '#ba7a4a', '#e6a558', '#ffd588'] : ['#070618', '#0b0a22', '#100f2d', '#171639', '#1f2047', '#2a2e5b', '#384274', '#4c5c92', '#6b82b6', '#9ab6dc']).map(rgb);
+      const [SPRING, MIDDLE, WIDE, HIGH] = [20, 230, 197, 88]; // the row where the arch starts, its middle, and from there to its edge
+      const [FAR, HORIZON] = [0.933, 85]; // how much smaller its far edge is, and the row all lines run to
+      const CAPITAL = [6, 7, 7, 7, 7, 6, 5, 4, 3, 3, 2, 2, 1, 3, 3, 1]; // how much it comes out, from the spring down
+      const COURSES = [16, 45, 74, 118, 154, 196, 238, 280]; // the joints of the pillar, from the spring down
+      // what time has done to it, darker and lighter: [x, y, rows]
+      const worn = new Map();
+      for (const [X, Y, rows] of [[29, 62, ['d.', 'dd', 'ld']], [17, 75, ['d...', '.dd.', '..ld', '...d']], [33, 96, ['ddd', 'ld.', '.l.']], [12, 117, ['.dd', 'dl.', 'l..']], [28, 131, ['.d', 'dd', '.l']], [20, 151, ['d....', 'ddd..', '.lldd', '....l']], [38, 168, ['dd.', '.dd', '.ll']], [14, 190, ['..d', '.dl', 'dd.', 'l..']], [30, 205, ['dd', 'ld', '.l']], [22, 4, ['d...', 'dd..', 'l.dd', '...l']], [44, -12, ['.d.', 'ddd', 'l.l']], [70, -34, ['dd..', '.ldd', '...l']]])
+        rows.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && worn.set(`${X + x},${Y + y}`, c === 'd' ? -1.6 : 1)));
+      /** Where the face that looks at us ends, on each row. */
+      const edge = (y) => (y < SPRING ? MIDDLE - WIDE * Math.sqrt(1 - Math.min(1, (SPRING - y) / HIGH) ** 2) : 31 + (y - 34) * 0.02 + (CAPITAL[Math.floor(y) - SPRING] ?? 0));
+      each(0, on.y0, on.W, on.y0 + on.H, (x, y) => {
+        // the side that looks into the room: it runs from that edge towards the middle of the picture. `k`: how far
+        const nearer = (k) => [MIDDLE + (x - MIDDLE) / k, HORIZON + (y - HORIZON) / k];
+        const covers = (k) => { const [a, b] = nearer(k); return a <= edge(b); };
+        const face = covers(1);
+        if (!face && !covers(FAR)) return;
+        let [out, far] = [1, face ? 1 : FAR];
+        for (let i = 0; i < 9 && !face; i++) { const k = (out + far) / 2; if (covers(k)) far = k; else out = k; }
+        const [a, b] = nearer(far);
+        const pillar = b >= SPRING + 16;
+        if (pillar && x < 9 + (y - 34) * 0.03) return on.put(x, y, STONE[0]);
+
+        // which stone it is, and how far it is from its joint: dark in it, light under it
+        let [k, joint, id] = [0, 9, 0];
+        if (pillar) {
+          id = COURSES.findLastIndex((c) => b - SPRING >= c);
+          joint = b - SPRING - COURSES[id];
+        } else if (b < SPRING) {
+          const [u, v] = [(MIDDLE - a) / WIDE, (SPRING - b) / HIGH];
+          const r = Math.hypot(u, v);
+          const over = (r * (r - 1)) / Math.hypot(u / WIDE, v / HIGH); // how far from the edge of the arch
+          const t = Math.atan2(v, u) * 130;
+          id = 20 + Math.floor(t / 24);
+          joint = 24 - (t % 24);
+          const tall = 23 + (id % 2) * 5;
+          if (over > tall + 1) { // over the wedges, the wall
+            const row = Math.floor((y + 400) / 17);
+            [id, joint] = [40 + row * 9 + Math.floor((x + (row % 2) * 14) / 28), Math.min((y + 400) % 17, (x + (row % 2) * 14) % 28)];
+            k -= 0.9;
+          } else if (over > tall) joint = 0;
+        }
+        const [dx, dy] = [(x - lamp[0]) * 1.6, y - lamp[1]];
+        const near = lit ? Math.max(0, 1.12 / (1 + (dx * dx + dy * dy) / 1000) - 0.12) : 0; // to the lantern
+        const line = face && edge(b) - a < 1.2; // its edge
+        if (face) k += 1.8 + luck(id * 7 + 3) * 0.8 + (line ? 1.2 : 0);
+        else k += (lit ? 3.4 : 2.7) + luck(id * 5 + 1) * 0.7 - (b < 0 ? 0.6 : 0);
+        if (joint < 1) k -= 2;
+        else if (joint < 2) k += 1;
+        if (!pillar && b >= SPRING) { // the capital. What looks down has the light of the lantern, what looks up that of the night
+          const [here, under] = [CAPITAL[Math.floor(b) - SPRING], CAPITAL[Math.floor(b) - SPRING + 1] ?? 0];
+          k += Math.sign(here - under) * (lit ? 1.6 : -1);
+        }
+        if (!face && !covers(FAR + 0.0045)) k -= 1.4; // its far edge
+        const glow = near * (face ? 1 + line * 2.5 : 5.6);
+        on.put(x, y, STONE[clamp(Math.floor(Math.round(k + (worn.get(`${x},${y}`) ?? 0)) + glow + 0.5 + grain(x, y) * 0.5), 0, 9)]);
+      });
+      // the bracket: an iron plate on the stone, an arm, and what holds it up. `u` looks down at the lantern
+      const IRON = lit ? { k: '#0a0713', i: '#241c36', I: '#4d3d56', o: '#ffc06a', u: '#c8641c' } : { k: '#060512', i: '#17153a', I: '#46588e', o: '#7f97cc', u: '#201f4a' };
+      [
+        '..kk',
+        '.kIik',
+        'kIiiik',
+        'kIiiik.................kkkk',
+        'kIooik................kIIIik',
+        'kIiiik...............kIikkiik',
+        'kIiiikkkkkkkkkkkkkkkkkIk..kik',
+        'kIiiiIIIIIIIIIIIIIIIIIIkkkiik',
+        'kIiiiiiiiiiiiiiiiiiiiiiiiiik',
+        'kIiiikuuuuuuuukkkuuukIkuukk',
+        'kIiiikkkkkkkkkIiuk.kkikkk',
+        'kIiiik......kIiuk..kiuik',
+        'kIiiik.....kIiuk....kkk',
+        'kIiiik...kkIiuk',
+        'kIiiik.kkIiiuk',
+        'kIiiikkIiiuuk',
+        'kIiiiiiiuukk',
+        'kIiiiuukkk',
+        'kIooik',
+        'kIiiik',
+        'kIiiik',
+        '.kiuk',
+        '..kk',
+      ].forEach((row, y) => [...row].forEach((c, x) => IRON[c] && on.put(lamp[0] - 22 + x, lamp[1] - 74 + y, rgb(IRON[c]))));
+    },
+    /** The light of a lantern in the air around it and on the floor, half transparent: it goes over whatever is behind. It ends in dots, not in a circle. */
+    halo(on, [X, Y] = [59, 141], [FX, FY, wide, high] = [68, 214, 70, 33]) {
+      each(0, on.y0, on.W, on.y0 + on.H, (x, y) => {
+        const far = Math.hypot(x - X, y - Y);
+        const air = Math.max(0, 0.62 / (1 + (far / 10) ** 2) - 0.02) + 0.13 * Math.max(0, 1 - far / 56) ** 1.5; // it ends: without, a dot here and there as far as the name
+        const floor = 0.34 * Math.max(0, 1 - Math.hypot((x - FX) / wide, (y - FY) / high)) ** 0.9;
+        const k = Math.floor((1 - (1 - air) * (1 - floor)) * 18 + 0.5 + grain(x, y)) / 18;
+        if (k > 0) on.put(x, y, rgb(k > 0.42 ? '#ffc466' : k > 0.2 ? '#ff8c2e' : '#f0641c'), k * 255);
+      });
+    },
     /** The candles of the chart: [x, y, how tall, up or down]. */
     candles(on) {
       const { mix } = on;
@@ -379,11 +596,12 @@
         each(X, Y - 3, X + 4, Y + tall + 3, (x, y) => (y >= Y && y < Y + tall ? mix(x, y, x === X ? edge : color, 0.85) : x === X + 1 && mix(x, y, color, 0.85)));
       }
     },
-    /** The chest cut out, `gold`, with what shines out of it and the light of its gold. */
-    chest(on, gold) {
+    /** The chest cut out, `gold`, with what shines out of it and the light of its gold. `rays`: more of it, far up, in rays. */
+    chest(on, gold, rays) {
       const { put, mix } = on;
       const GLOW = ['#4a2a62', '#7a3a5a', '#b4553c', '#e07a28', '#ffa030'].map(rgb);
-      each(140, 50, 260, 93, (x, y) => {
+      if (rays) hall.rays(on);
+      else each(140, 50, 260, 93, (x, y) => {
         const k = step(smooth(1.05, 0, Math.hypot((x - 200) / 52, (y - 94) / 38)), 5, x, y) * 5;
         if (k) mix(x, y, GLOW[k - 1], 0.3 + k * 0.09);
       });
@@ -396,8 +614,22 @@
       ['.OOOOO.', 'OhhhhhO', 'OgggggO', 'OggkggO', 'OggkggO', 'OddkddO', '.OdddO.', '..OOO..'].forEach((row, y) => [...row].forEach((c, x) => LOCK[c] && put(197 + x, 114 + y, rgb(LOCK[c]))));
       each(184, 88, 217, 112, (x, y) => mix(x, y, rgb(y + ((x + y) & 1) > 105 ? '#ffdc6e' : '#ffbe46'), step(0.95 * smooth(80, 102, y) * smooth(18, 12, Math.abs(x - 200.5)), 6, x, y)));
     },
-    /** The hero cut out, two pixels lower than in the photograph: light passes between his hood and the chest. Gold on what looks at it, and a bright blade. */
-    hero(on, hero) {
+    /** What shines out of the chest, in the air: rays, brighter and closer the nearer to it. They end in dots, not in a circle. */
+    rays(on) {
+      const GLOW = ['#3d2a68', '#6a3364', '#a04848', '#d4702c', '#ffa030', '#ffd060', '#fff0a8'].map(rgb);
+      const RAYS = [[0.2, 0.1, 0.6], [0.48, 0.08, 0.75], [0.74, 0.1, 0.95], [1.02, 0.07, 0.7], [1.27, 0.09, 1], [1.56, 0.07, 0.8], [1.83, 0.1, 1], [2.1, 0.07, 0.7], [2.38, 0.1, 0.95], [2.66, 0.08, 0.75], [2.95, 0.1, 0.6]]; // [where, how wide, how strong], where and how wide in radians
+      each(50, -40, 350, 113, (x, y) => {
+        const [dx, dy] = [x - 200, 112 - y];
+        const far = Math.hypot(dx, dy);
+        const at = Math.atan2(dy, dx);
+        const ray = Math.max(...RAYS.map(([a, wide, k]) => k * smooth(wide * 1.25, wide * 0.55, Math.abs(at - a))));
+        const light = (0.95 * Math.max(0, 1 - far / 78) ** 1.3 + ray * 0.42 * Math.max(0, 1 - far / 150) ** 1.2) * (y < 90 ? 1 : 0.8); // less on the wall, the chart is there
+        const k = Math.floor(Math.min(1, light) * 14 + 0.5 + grain(x, y) * 0.9) / 14;
+        if (k > 0) on.mix(x, y, GLOW[Math.min(6, Math.floor(k * 7))], Math.min(0.9, 0.18 + k * 0.85));
+      });
+    },
+    /** The hero cut out, two pixels lower than in the photograph: light passes between his hood and the chest. Gold on what looks at it (`gilt`), and a bright blade. */
+    hero(on, hero, gilt = true) {
       const { put, outlined } = on;
       const him = hero.seen;
       each(150, 100, 260, 185, (x, y) => {
@@ -406,8 +638,8 @@
         const hood = [-2, 0, 2].every((a) => [-2, 0, 2].every((b) => him(x + a, y + b))) && y < 143;
         let c = hero.get(x, y);
         if (hood) c = middle(hero.around(x, y, 2)); // without the dark seam on its top
-        if (free(0, -1) && y < 158) c = rgb(y < 134 ? '#fff0a6' : '#f0a63a');
-        else if ((free(1, 0) || free(-1, 0)) && y < 145) c = rgb(y < 139 ? '#e2952b' : '#a4591c');
+        if (gilt && free(0, -1) && y < 158) c = rgb(y < 134 ? '#fff0a6' : '#f0a63a');
+        else if (gilt && (free(1, 0) || free(-1, 0)) && y < 145) c = rgb(y < 139 ? '#e2952b' : '#a4591c');
         put(x, y, c);
       });
       const blade = []; // two pixels of steel along the whole blade, and a dark line around it
@@ -464,7 +696,7 @@
 
   // ---------------- few colours ----------------
   /** Changes the pixels so that they have `n` colours at most, the ones that serve them best. What is almost empty becomes empty. */
-  function reduce(data, n) {
+  function reduce(data, n, rounds = 0) {
     const count = new Map();
     const px = new Uint32Array(data.buffer, data.byteOffset, data.length >> 2);
     px.forEach((v, i) => {
@@ -491,20 +723,29 @@
       const { list, axis, at } = widest;
       boxes.splice(boxes.indexOf(widest), 1, measure(list.filter(([c]) => c[axis] <= at)), measure(list.filter(([c]) => c[axis] > at)));
     }
-    const mean = boxes.map(({ list }) => {
+    let mean = boxes.map(({ list }) => {
       const w = list.reduce((a, [, m]) => a + m, 0);
       return [0, 1, 2, 3].map((k) => Math.round(list.reduce((a, [c, m]) => a + c[k] * m, 0) / w));
     });
     const to = new Map();
-    for (const v of count.keys()) {
-      const c = split(v);
-      let [best, near] = [null, Infinity];
-      for (const m of mean) {
-        const far = m.reduce((a, b, k) => a + ((b - c[k]) * EYE[k]) ** 2, 0);
-        if (far < near) [best, near] = [m, far];
+    for (let round = 0; round <= rounds; round++) { // each round moves the colours to the middle of what they stand for
+      const total = mean.map(() => [0, 0, 0, 0, 0]);
+      for (const [v, m] of count) {
+        const c = split(v);
+        let [best, near] = [0, Infinity];
+        for (let i = 0; i < mean.length; i++) {
+          let far = 0;
+          for (let k = 0; k < 4; k++) far += ((mean[i][k] - c[k]) * EYE[k]) ** 2;
+          if (far < near) [best, near] = [i, far];
+        }
+        to.set(v, best);
+        const w = m ** 0.6;
+        for (let k = 0; k < 4; k++) total[best][k] += c[k] * w;
+        total[best][4] += w;
       }
-      to.set(v, ((best[3] << 24) | (best[2] << 16) | (best[1] << 8) | best[0]) >>> 0);
+      if (round < rounds) mean = mean.map((c, i) => (total[i][4] ? c.map((_, k) => Math.round(total[i][k] / total[i][4])) : c));
     }
+    for (const [v, i] of to) to.set(v, ((mean[i][3] << 24) | (mean[i][2] << 16) | (mean[i][1] << 8) | mean[i][0]) >>> 0);
     px.forEach((v, i) => v && (px[i] = to.get(v)));
   }
 

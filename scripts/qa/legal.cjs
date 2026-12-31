@@ -51,12 +51,22 @@ let bad = 0;
       }
       const small = [...document.querySelectorAll('#ask button, #ask a, #legal a')].filter((e) => e.getBoundingClientRect().height < (document.documentElement.dataset.input === 'touch' ? 32 : 24)).length;
       if (small) wrong.push(`${small} targets too small`);
+      for (const e of document.querySelectorAll('#ask button, #ask a')) {
+        const r = e.getBoundingClientRect();
+        if (document.elementFromPoint(r.left + r.width / 2, r.bottom - 2) !== e) wrong.push(`a finger on the lower edge of ${e.id} presses something else`);
+      }
       const [y, n] = ['#ask-yes', '#ask-no'].map((s) => box(s).width);
       if (Math.abs(y - n) > 1) wrong.push('the two answers do not weigh the same');
       return wrong;
     });
     ok(!layout.length, layout.join(', '));
     ok((await saved(p)) === '{}', 'something is saved before the answer');
+    // larger letters than ours: the picture gives way to the strip
+    const larger = await p.addStyleTag({ content: '#ask *, #legal * { font-size: 23px !important; }' });
+    await p.waitForTimeout(500);
+    const over = await p.evaluate(() => document.querySelector('#start').getBoundingClientRect().bottom - document.querySelector('.intro-foot').getBoundingClientRect().top);
+    ok(over < 6, `with larger letters the question covers PRESS START (${over.toFixed()}px)`);
+    await larger.evaluate((e) => e.remove());
 
     if (name === 'keys') {
       // keyboard only: Enter on the question answers it, Enter on the start button starts

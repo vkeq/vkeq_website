@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 
-export const PAL = {
+const PAL = {
   '.': '#1d1534', // night
   ':': '#30245a', // its glow behind the logo
   W: '#ffffff', // chrome and steel, from light to dark
@@ -126,16 +126,13 @@ function ico(images) {
   return Buffer.concat([list, ...images]);
 }
 
-// not when the banner borrows the colours
-if (process.argv[1].endsWith('icons.mjs')) {
-  const files = {
-    'favicon.svg': svg(SMALL),
-    'favicon.ico': ico([png(SMALL, 1), png(LOGO, 1), png(SMALL, 3)]), // 16, 32, 48
-    'apple-touch-icon.png': png(LOGO, 5, 180, PAL['.']),
-    'icon-512.png': png(LOGO, 14, 512, PAL['.']), // not 16: a round crop would cut the hilt
-  };
-  for (const [name, data] of Object.entries(files)) {
-    writeFileSync(new URL(`../public/${name}`, import.meta.url), data);
-    console.log('saved', name, data.length + ' bytes');
-  }
+const files = {
+  'favicon.svg': svg(SMALL),
+  'favicon.ico': ico([png(SMALL, 1), png(LOGO, 1), png(SMALL, 3)]), // 16, 32, 48
+  'apple-touch-icon.png': png(LOGO, 5, 180, PAL['.']),
+  'icon-512.png': png(LOGO, 14, 512, PAL['.']), // not 16: a round crop would cut the hilt
+};
+for (const [name, data] of Object.entries(files)) {
+  writeFileSync(new URL(`../public/${name}`, import.meta.url), data);
+  console.log('saved', name, data.length + ' bytes');
 }

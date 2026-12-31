@@ -25,7 +25,7 @@ export function fit(w, h, above, below) {
   if (name === 'wide') above = 0; // there it is beside the name
   const [cols, rows, most, high] = name === 'tall' ? [212, 296, 360, 524] : [400, 196, 730, 350]; // the ends of the wide room are behind the pillars
   let k = Math.max(1, Math.floor(Math.min(w / cols, (h - above - below) / rows)));
-  while ((w / k > most || h / k > high) && w / (k + 1) >= cols * 0.82 && (h - above - below) / (k + 1) >= rows * 0.92) k++; // the picture ends there: larger, with less around it
+  while ((w / k > most || h / k > high) && w / (k + 1) >= Math.max(187, cols * 0.82) && (h - above - below) / (k + 1) >= rows * 0.86) k++; // the picture ends there: larger, with less around it. The name needs 187
   const [W, H] = [Math.ceil(w / k), Math.ceil(h / k)];
   return { name, k, W, H, roof: Math.ceil(above / k), floor: H - Math.ceil(below / k) };
 }
@@ -33,15 +33,19 @@ export function fit(w, h, above, below) {
 /** The row where a piece begins, if it is `y` rows under the roof on the smallest screen: `give` is its share of the rows there are to spare. */
 export const rowOf = (p, y, core, roof, floor) => roof + y + Math.round(p.give * (floor - roof - core));
 
-/** `blank(w, h)` makes a canvas nobody sees, `still` is for who wants no movement, `gone` is called when the stroke is over. */
-export function createPainter(canvas, blank, still, gone) {
+/**
+ * `blank(w, h)` makes a canvas nobody sees, `still` is for who wants no movement. `tell` hears 'shown' when the picture is there, also after
+ * every change of its size, and 'gone' when the stroke is over.
+ */
+export function createPainter(canvas, blank, still, tell) {
   const c = canvas.getContext('2d');
   const paper = (w, h) => blank(w, h).getContext('2d');
   let [sheet, dark, set, shade] = []; // all the pieces, the same in the night, where each one is (see sets.json), the dark strip under the words
-  let [W, H, roof, floor] = [1, 1, 0, 1]; // what matters is between roof and floor
+  let [W, H, roof, floor, goal] = [1, 1, 0, 1, 1]; // what matters is between roof and floor. `goal`: where the floor is going, since the strip has changed
   let [wanted, words] = [0, -1]; // how many lights the game has asked for, and in which language it says to press start
   const born = []; // when each light came on
   let [t, last, cutAt, halves, ray] = [0, -1, 0, null, null];
+  let [fresh, cutting] = [false, false]; // nobody has seen it in this size yet, somebody has pressed start
 
   const age = (i) => (i < born.length ? t - born[i] : -1);
   /** How strong a light is, 0 to 1: it grows in a moment, then it trembles. */
@@ -60,30 +64,33 @@ export function createPainter(canvas, blank, still, gone) {
     c.drawImage(from, ...p.frames[frame % p.frames.length], p.w, p.h, x, y, p.w, p.h);
     c.globalAlpha = 1;
   }
-  /** One that has no picture of its own for the night. */
-  function lit(p, frame, k) {
-    if (k < 1) put(p, frame, 1, X(p.x), Y(p, p.y), dark);
+  /** `night`: the same piece as it is in the dark. Without it, it is only darker. */
+  function lit(p, frame, k, night) {
+    if (k < 1) night ? put(night, frame) : put(p, frame, 1, X(p.x), Y(p, p.y), dark);
     if (k) put(p, frame, k);
   }
   const dot = (x, y, colour, w = 1, h = 1) => ((c.fillStyle = colour), c.fillRect(Math.round(x), Math.round(y), w, h));
-  function star(x, y, r) {
-    for (const [colour, s] of r > 1 ? [['#ffd35c', r], ['#fff', r - 1]] : [['#ffd35c', r]]) (dot(x - s, y, colour, s * 2 + 1), dot(x, y - s, colour, 1, s * 2 + 1));
+  function star(x, y, r, tint = '#ffd35c') {
+    for (const [colour, s] of r > 1 ? [[tint, r], ['#fff', r - 1]] : [[tint, r]]) (dot(x - s, y, colour, s * 2 + 1), dot(x, y - s, colour, 1, s * 2 + 1));
   }
 
   /** The whole picture. `without`: he is not in it any more. */
   function paint(without) {
     dot(0, 0, NIGHT, W, H);
-    const { room, torch, chest, v, side, hero, name, start } = set;
+    const { room, torch, chest, v, side, hero, dusk, name, silver, start } = set;
     const gold = level(GOLD);
-    put(room, 0);
-    put(room, 1, (level(2) + level(3)) / 2);
-    put(room, 2, gold);
+    const walls = () => (put(room, 0), put(room, 1, (level(2) + level(3)) / 2), put(room, 2, gold));
+    walls();
+    if (X(room.x) > 0) {
+      for (const edge of [X(room.x), X(room.x) + room.w]) c.setTransform(-1, 0, 0, 1, 2 * edge, 0), walls(); // a wider window: the room goes on as in a mirror
+      c.setTransform(1, 0, 0, 1, 0, 0);
+    }
     torch.at.forEach(([x, y], i) => level(2 + i) && put(torch, still ? 0 : Math.floor(t * 10) + i * 3, 1, X(x), Y(torch, y)));
 
     // the chest is not in the third picture of the room: its lid opens. Then the V comes up from inside
     const open = age(GOLD) / 0.5;
     const last = chest.frames.length - 1;
-    if (gold) put(chest, still ? last : Math.min(last, Math.floor(open * chest.frames.length)), gold);
+    if (gold) put(chest, still ? last : Math.min(last, Math.floor(open * chest.frames.length)), chest.whole ? 1 : gold);
     if (gold && !still) embers(room);
     const up = still ? Number(open >= 0) : clamp((open - 0.5) / 1.1);
     if (up) {
@@ -91,23 +98,25 @@ export function createPainter(canvas, blank, still, gone) {
       const seen = Math.min(v.h, v.edge - v.y - low); // the front of the chest hides the rest
       if (seen > 0) c.drawImage(sheet, ...v.frames[0], v.w, seen, X(v.x), Y(v, v.y + low), v.w, seen);
     }
-    glints(room, gold);
+    gold ? glints(room, gold) : glints(room, 1, room.cold ?? [], '#7fb4ff');
 
     // the sides stay at the edges of the screen, however wide it is: one is the other in a mirror
     for (const i of [0, 1]) {
       c.setTransform(i ? -1 : 1, 0, 0, 1, i ? W : 0, 0);
       put(side, 0, 1, side.x);
+      c.globalCompositeOperation = 'lighten'; // the light of a lantern darkens nothing
       put(side, 1, level(i), side.x);
+      c.globalCompositeOperation = 'source-over';
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
 
-    c.drawImage(shade, 0, 0);
     if (!without) {
-      lit(hero, still ? 0 : Math.floor(t * 7), Math.max(gold, (level(2) + level(3)) * 0.2));
+      lit(hero, still ? 0 : Math.floor(t * 7), Math.max(gold, (level(2) + level(3)) * 0.2), dusk);
       if (hero.blink && !still && t % 4.3 < 0.13) c.drawImage(sheet, ...hero.blink.slice(2), X(hero.blink[0]), Y(hero, hero.blink[1]), ...hero.blink.slice(4));
       glints(hero, gold);
     }
-    lit(name, 0, Math.max(gold, 0.15 + (level(0) + level(1) + level(2) + level(3)) * 0.12));
+    c.drawImage(shade, 0, 0); // over him too: nothing bright is under the words of the strip
+    lit(name, 0, Math.max(gold, (silver ? 0 : 0.15) + (level(0) + level(1) + level(2) + level(3)) * 0.12), silver);
     gleam(name);
     glints(name, gold);
     if (words >= 0 && age(GOLD) > 0.9) put(start, words, still || t % 1.2 < 0.75 ? 1 : 0.55);
@@ -128,12 +137,12 @@ export function createPainter(canvas, blank, still, gone) {
     own();
     c.drawImage(ray.canvas, X(p.x), Y(p, p.y));
   }
-  /** Something shines here, then there. */
-  function glints(p, k) {
-    p.glints?.forEach(([x, y], i) => {
+  /** Something shines here, then there: `cold` is in the moonlight, before the gold. */
+  function glints(p, k, places = p.glints, tint) {
+    places?.forEach(([x, y], i) => {
       const turn = 2.6 + luck(i + x) * 3;
       const now = still ? (i % 3 ? 9 : 0.2) : (t + luck(i + 50) * turn) % turn;
-      if (k > 0.5 && now < 0.42) star(X(x), Y(p, y), [1, 2, 3, 2, 1][Math.floor(now / 0.085)]);
+      if (k > 0.5 && now < 0.42) star(X(x), Y(p, y), [1, 2, 3, 2, 1][Math.floor(now / 0.085)], tint);
     });
   }
   /** Specks of gold go up from the chest. */
@@ -187,21 +196,23 @@ export function createPainter(canvas, blank, still, gone) {
   }
 
   return {
-    /** `now`: seconds. Says if there was something new to draw. */
+    /** `now`: seconds. */
     draw(now) {
-      if (!set) return false;
+      if (!set) return;
       t = now;
-      if (cutAt) {
-        if (t - cutAt < CUT.end) stroke(t - cutAt);
-        else (set = null), gone();
-        return true;
+      if (cutting) {
+        cutAt ||= t; // the stroke begins with the first picture after the touch
+        if (t - cutAt < CUT.end) return stroke(t - cutAt);
+        set = null;
+        return tell('gone');
       }
       while (born.length < wanted && (still || !born.length || t - born.at(-1) >= PACE)) born.push(still ? -9 : t);
       const tick = Math.floor(t / TICK);
-      if (tick === last) return false;
+      if (tick === last) return;
       last = tick;
+      floor += Math.sign(goal - floor) * Math.ceil(Math.abs(goal - floor) / 3);
       paint();
-      return true;
+      if (fresh) (fresh = false), tell('shown');
     },
     /** The pictures: others, when the screen is turned. */
     dress(newSheet, newSet) {
@@ -214,31 +225,31 @@ export function createPainter(canvas, blank, still, gone) {
       g.fillRect(0, 0, sheet.width, sheet.height);
       dark = g.canvas;
     },
-    resize(...size) {
-      [W, H, roof, floor] = size;
+    resize(w, h, up, down) {
+      if (still || w !== W || h !== H) floor = down;
+      [W, H, roof, goal] = [w, h, up, down];
       [canvas.width, canvas.height] = [W, H];
       const g = paper(W, H);
       const pixels = g.createImageData(W, H);
-      for (let y = Math.max(0, floor - 12); y < H; y++) for (let x = 0; x < W; x++) pixels.data.set([11, 9, 38, 255 * step(clamp((y - floor + 12) / 15) * 0.9, 6, x, y)], (y * W + x) * 4);
+      for (let y = Math.max(0, down - 12); y < H; y++) for (let x = 0; x < W; x++) pixels.data.set([11, 9, 38, 255 * step(clamp((y - down + 12) / 15) * (5 / 6), 6, x, y)], (y * W + x) * 4);
       g.putImageData(pixels, 0, 0);
       shade = g.canvas;
-      last = -1;
+      [last, fresh] = [-1, true];
     },
     /** The game has come this far: n lights are on. */
     light: (n) => (wanted = Math.max(wanted, n)),
     /** Which words to show: 0 PRESS START, 1 PREMI START, -1 none. */
     say: (n) => ((words = n), (last = -1)),
-    cut: () => (cutAt ||= t),
+    cut: () => (cutting = true),
   };
 }
 
-/** A painter that goes on by itself. `tell` hears 'shown' after its first picture, and 'gone' when the stroke is over. */
+/** A painter that goes on by itself, until the stroke is over. */
 export function setUp(canvas, blank, still, tell) {
   let going = true;
-  let shown = false;
-  const painter = createPainter(canvas, blank, still, () => ((going = false), tell('gone')));
+  const painter = createPainter(canvas, blank, still, (news) => ((going = news !== 'gone'), tell(news)));
   requestAnimationFrame(function draw(now) {
-    if (painter.draw(now / 1000) && !shown) (shown = true), tell('shown');
+    painter.draw(now / 1000);
     if (going) requestAnimationFrame(draw);
   });
   return painter;
