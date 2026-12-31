@@ -14,7 +14,7 @@ import { createBursts } from './burst.js';
 import { createAction } from './action.js';
 import { REACH } from './stroke.js';
 import { createDeck } from './verses.js';
-import { initAudio, prepareAudio, sfx, ambient, expect, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
+import { askSounds, initAudio, prepareAudio, sfx, ambient, expect, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
 import * as UI from './ui.js';
 import { labels } from './voxel.js';
 import { t, onLangChange } from './i18n.js';
@@ -75,6 +75,7 @@ export async function boot(title) {
   }
   if (!engine) return title.is(kit ? 'unable' : 'broken');
   title.light(4);
+  askSounds();
   await breathe();
 
   // ---------------- Renderer ----------------
@@ -217,8 +218,8 @@ export async function boot(title) {
   const wanted = new Promise((ok) =>
     button.addEventListener('click', (e) => {
       e.stopPropagation();
+      title.pressed(); // first: making the sounds can take a moment
       initAudio(); // now: a browser lets sounds begin only while it hears a finger
-      title.pressed();
       ok();
     }),
   );
@@ -677,7 +678,7 @@ export async function boot(title) {
     clock.value = time;
     if (title.covers && trial.over && frames) return; // nobody would see it
     const still = pos.x === SPAWN.x && pos.z === SPAWN.z; // from the first step on, the picture never changes
-    const trying = still && !photo.pixelScale && !trial.over && !$('#sea') && !UI.isPanelOpen(); // behind a panel most frames are not drawn
+    const trying = still && !photo.pixelScale && !trial.over && !$('#sea');
     if (trying && trial.watch(timer.getDelta(), title.covers ? 1 / 38 : 1 / 28)) resize(); // who is in the game already sees the picture change: only a slow one is worth it
 
     // ---- movement (keyboard has priority over click-to-walk) ----
@@ -853,7 +854,7 @@ export async function boot(title) {
     if (started) minimap.draw(pos.x, pos.z, time, view.view.yaw);
     updateLabels();
     // behind an open panel one frame in three is enough
-    if (frames++ % 3 === 0 || resized || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position, trying);
+    if (frames++ % 3 === 0 || resized || trying || !UI.isPanelOpen()) engine.render(scene, camera, player.root.position, trying);
     resized = false;
   }
   // everything is drawn once now, also what is not in sight: nothing will have to stop later to prepare it
@@ -913,7 +914,8 @@ export async function boot(title) {
   };
   await breathe();
   frame();
+  await breathe(); // the first picture of the game can hold all the others for a moment: the stroke begins after it
   await wanted;
-  while (document.hidden) await new Promise((back) => document.addEventListener('visibilitychange', back, { once: true })); // not in the pocket: it opens, and sounds, when somebody looks
+  while (document.hidden || UI.isPanelOpen()) await wait(0.2); // in another tab, or reading a legal page: it opens, and sounds, when somebody looks
   start();
 }

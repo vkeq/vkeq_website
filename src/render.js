@@ -560,6 +560,7 @@ export function createEngine(canvas) {
       const culled = [];
       scene.traverse((o) => o.frustumCulled && ((o.frustumCulled = false), culled.push(o)));
       render(scene, camera, hero);
+      renderer.clear(); // where the title has no picture the screen is over the game, and this one has all the secrets in it
       for (const o of culled) o.frustumCulled = true;
     },
     /** 'high' for computers and tablets, 'low' for phones and slow machines: how many places the corner shade looks at. */

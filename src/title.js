@@ -131,7 +131,7 @@ const title = {
     state = now;
     start.ariaBusy = null;
     speak();
-    if (device.touch) for (const src of [wide, tall]) new Image().src = src; // now that there is time: for who turns the phone
+    if (device.touch) setTimeout(() => [wide, tall].forEach((src) => (new Image().src = src)), 2000); // for who turns the phone: after the sounds of the stroke, which are on their way
   },
   /** Somebody has pressed start: the words say that it was heard, until the game is all there. */
   pressed() {

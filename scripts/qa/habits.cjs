@@ -1,5 +1,5 @@
 // Habits of real people that broke something once: a tap that closes a panel, a key held down, a trackpad, a window that
-// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once, a tap before PRESS START, one as soon as it is there and two on it, coming from the home.
+// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once, a tap before PRESS START, one as soon as it is there, a legal page after that, and two on it, coming from the home.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/habits.cjs [phone,desk]
 const { chromium, devices } = require('playwright');
 const start = require('../start.cjs');
@@ -282,6 +282,24 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     ok(seen === '[["ready",false],["heard","true",""],["open",true,false]]', `an early press: ${seen}`);
     await early.waitForFunction(() => !document.querySelector('#title') && window.__dungeon.renderer.info.render.frame > 9, null, { timeout: 30000 });
     await early.close();
+
+    // and who reads a legal page after that finds the title where it was: the game waits until the page is closed
+    const reader = await b.newPage();
+    reader.on('pageerror', (e) => ok(false, e.message));
+    await reader.addInitScript(() =>
+      new MutationObserver((_, me) => {
+        if (!document.querySelector('#start.ready')) return;
+        me.disconnect();
+        setTimeout(() => ['#start', '#legal a'].forEach((what) => document.querySelector(what).click()));
+      }).observe(document, { subtree: true, attributes: true, childList: true }),
+    );
+    await reader.goto(URL);
+    await reader.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
+    await reader.waitForTimeout(600);
+    ok(!(await shut(reader)) && !(await reader.$('#intro.gone')), 'the game opens under the legal page one is reading');
+    await reader.click('#panel-close');
+    await reader.waitForSelector('#intro.gone', { state: 'attached', timeout: 5000 }).catch(() => ok(false, 'the legal page is closed, and the game does not open'));
+    await reader.close();
 
     const p = await open({ viewport: { width: 1000, height: 640 } });
     await start(p);

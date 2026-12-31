@@ -226,6 +226,11 @@ const missing = new Set(PACKS);
 const secret = new Set(SECRET);
 const shelf = {}; // name: { takes: [{ sound, start, db, loop }], last, until }
 let loading = false;
+const bytes = (pack) => bytesOf(`sounds/${pack}.bin`, window.__sounds?.[pack]);
+let hero; // what the hero needs, if somebody has asked for it already
+
+/** The first recordings, as soon as nothing else is on the line: the stroke that opens the game must be heard, also by who presses start at once. */
+export const askSounds = () => prefs.sfx && (hero = bytes('hero')).catch(() => (hero = null));
 
 /** The takes inside a pack: the length of the index, the index, then one MP3 after the other. */
 export function takesOf(pack) {
@@ -245,7 +250,7 @@ async function load() {
     const pack = ['hero', here, ...missing].find((name) => missing.has(name));
     missing.delete(pack);
     try {
-      const takes = takesOf(await bytesOf(`sounds/${pack}.bin`, window.__sounds?.[pack]));
+      const takes = takesOf(await ((pack === 'hero' && hero) || bytes(pack)));
       const sounds = await Promise.all(takes.map(({ mp3 }) => ctx.decodeAudioData(mp3)));
       takes.forEach(({ name, db, loop }, i) => {
         // an MP3 begins with a silence, not the same in every browser
@@ -255,6 +260,7 @@ async function load() {
     } catch {
       lost.push(pack);
     }
+    hero = null; // a third of a megabyte that nobody needs any more; and if it got lost, it is asked for again
   }
   lost.forEach((pack) => missing.add(pack));
   loading = false;
@@ -514,10 +520,8 @@ function startMusic() {
   nextBar = ctx.currentTime + 0.5;
   setInterval(() => {
     if (ctx.state !== 'running') return;
-    if (!prefs.music) {
-      nextBar = Math.max(nextBar, ctx.currentTime + 0.6); // it begins again as soon as it is wanted
-      return;
-    }
+    nextBar = Math.max(nextBar, ctx.currentTime + (prefs.music ? 0.05 : 0.6)); // whole, also after the page was stuck, and as soon as it is wanted again
+    if (!prefs.music) return;
     while (nextBar < ctx.currentTime + 2) {
       scheduleBar(nextBar);
       nextBar += BAR;
