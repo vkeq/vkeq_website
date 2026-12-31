@@ -105,8 +105,7 @@ export function buildPortals(ctx) {
     const color = new THREE.Color(s.color);
     color.multiplyScalar(Math.min(1, 0.3 / Math.max(0.01, color.r * 0.3 + color.g * 0.59 + color.b * 0.11))); // a white one would blind the others
     const air = color.getHSL({}).s < 0.2 ? new THREE.Color('#2f6fb8') : color; // white light in this blue air would look like dust
-    const holder = new THREE.Group(); // a child of the scene: scripts/banner.cjs looks for it by name
-    holder.name = 'logo-' + s.id;
+    const holder = new THREE.Group();
     holder.position.set(ax, high, az);
     const logo = voxelLogo(s.icon || s.id, { u: 0.06 }) ?? new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: s.color }));
     // it always looks at whoever is watching, or half of the time a name would be read from behind

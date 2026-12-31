@@ -952,4 +952,14 @@ assert.deepEqual([0, 9, 10, 49, 50].map(nextGoal), [10, 10, 25, 50, null]);
   }
 }
 
+// ---- the link previews: the picture is there, as big as the page says, and no chat finds it too heavy
+{
+  const page = readFileSync('index.html', 'utf8');
+  const says = (name) => page.match(new RegExp(`(?:property|name)="${name}" content="([^"]+)"`))[1];
+  assert.equal(says('og:image'), says('twitter:image'));
+  const png = readFileSync('public/' + says('og:image').match(/([^/?]+)(\?|$)/)[1]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [+says('og:image:width'), +says('og:image:height')], 'size of the picture');
+  assert.ok(png.length < 400e3, `${png.length} bytes`);
+}
+
 console.log('check ok');

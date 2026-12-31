@@ -76,8 +76,8 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   `columns()` in figures.js: one scale for all, from zero, the last twelve payouts. They rise the first time the chest opens (`rise()`, then
   `actions.payouts`: the panel after `SHOW` ms, the camera a step back, a tap anywhere opens it now) and stay up for the whole visit. Their plates
   are solid from the start. Each column is an item: month and amount are its prompt, its key plays its note. `visited` = what was done here.
-- `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars they are
-  found by name, `logo-<id>`, and `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
+- `src/logos.js` – pixel maps of social logos → floating voxel logos and panel icons (`icon` field of a social). Over the altars
+  `userData.swing` is their turn. A sixth social would stand at (33.5, 23), where the slime walks.
 - `src/audio.js` + `scripts/sounds.mjs` – real recordings in ten packs, `public/sounds/<name>.bin`: the hero and the interface, the quests, one for
   each room, loaded only after the first touch. The ones in `SECRET` wait for `expect(room)`: what can be heard elsewhere must not need a take of theirs. `EVENTS` says what an event is made of: takes, level in dB, wait, speed, echo.
   `sfx.name(…, at)` plays it at `{ x, z }` (far = quieter, duller, more echo), without `at` where the hero is. `PLACES`, `AIR`, `NOW_AND_THEN` =

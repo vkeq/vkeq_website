@@ -48,7 +48,8 @@ npm run banner   # immagine delle anteprime dei link: public/banner.png (con npm
 Il logo è disegnato in due mappe di pixel, 16x16 e 32x32, in `scripts/icons.mjs`: si cambia lì, poi si rilanciano
 `npm run icons` e `npm run banner`.
 Titolo e descrizione delle anteprime (Discord, Telegram, X...) sono nei tag in cima a `index.html`. L'immagine viene letta
-da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia dominio.
+da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia dominio. Le chat ricordano un'immagine dal suo
+indirizzo: quando cambia, va aumentato il numero dopo `?v=` nei due tag di `index.html`.
 
 Con `npm run dev` acceso, `npm run qa:game`, `qa:legal`, `qa:devices` e `qa:worst` provano il sito vero su computer, telefono e
 tablet e lasciano le foto in `qa-shots/`. `npm run readme:images` rifà le immagini del README, mappa compresa.
