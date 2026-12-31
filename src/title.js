@@ -47,6 +47,7 @@ try {
 
 let shown = false;
 let leaving = false;
+let arrived;
 function hear(news) {
   if (news === 'gone') end();
   else see(true);
@@ -55,6 +56,7 @@ function hear(news) {
 function see(yes) {
   shown = yes;
   canvas.style.visibility = yes ? '' : 'hidden';
+  if (yes) requestAnimationFrame(() => setTimeout(arrived));
   speak();
 }
 function end() {
@@ -115,6 +117,8 @@ start.addEventListener('click', () => ['broken', 'unable'].includes(state) && lo
 
 /** What the game knows of the title. */
 const title = {
+  /** Its first picture is on the screen. */
+  drawn: new Promise((ok) => (arrived = ok)),
   /** The picture hides all that is behind it: until the line of the blade has passed. */
   get covers() {
     return shown && !leaving;

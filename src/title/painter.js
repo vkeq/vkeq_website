@@ -164,8 +164,6 @@ export function createPainter(canvas, blank, still, tell) {
     const { hero } = set;
     halves = { x: X(hero.x + (hero.w >> 1)), y: Y(hero, hero.y + Math.round(hero.h * 0.45)) };
     paint(true);
-    halves.whole = paper(W, H);
-    halves.whole.drawImage(canvas, 0, 0);
     for (const half of ['above', 'under']) {
       const g = paper(W, H);
       g.drawImage(canvas, 0, 0);
@@ -184,9 +182,8 @@ export function createPainter(canvas, blank, still, tell) {
     const k = clamp((s - CUT.open) / (CUT.end - CUT.open)) ** 2;
     const far = Math.round(k * (H + (W / 2) * slope()));
     const aside = Math.round(far * slope() * 0.4);
-    c.clearRect(0, 0, W, H);
-    if (k) return c.drawImage(halves.above, -aside, -far), c.drawImage(halves.under, aside, far);
-    c.drawImage(halves.whole.canvas, 0, 0); // the edges come with the line
+    if (k) return c.clearRect(0, 0, W, H), c.drawImage(halves.above, -aside, -far), c.drawImage(halves.under, aside, far);
+    paint(true); // still whole: the hot edges come with the halves
     const to = clamp((s - CUT.line) / (CUT.hold - CUT.line)) * W;
     for (let x = 0; x < to; x++) {
       const thick = 1 + Math.round((s < CUT.hold ? 4 : 2) * Math.sin((Math.PI * x) / W));

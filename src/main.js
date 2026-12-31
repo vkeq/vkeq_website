@@ -63,7 +63,8 @@ export async function boot(title) {
   // Pixel font must be ready before we rasterise the voxel title and canvas text.
   const [kit] = await Promise.all([
     loadKit().catch((e) => console.error(e)),
-    Promise.race([Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('600 16px "Pixelify Sans"')]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}),
+    Promise.race([Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('600 16px "Pixelify Sans"')]), wait(2.5)]).catch(() => {}),
+    Promise.race([title.drawn, wait(1)]), // the 3D keeps the whole browser busy, and nobody would see the lights come on
   ]);
   const canvas = $('#game');
   let engine = null;
