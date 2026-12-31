@@ -243,6 +243,11 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     const hasty = await b.newPage();
     hasty.on('pageerror', (e) => ok(false, e.message));
     await hasty.addInitScript(() => {
+      window.notes = 0;
+      for (const { prototype } of [AudioScheduledSourceNode, AudioBufferSourceNode]) {
+        const own = prototype.start;
+        prototype.start = function (...how) { return window.notes++, own.apply(this, how); };
+      }
       addEventListener('click', (e) => e.isTrusted && e.timeStamp > window.readyAt && !window.__dungeon && e.stopPropagation(), true); // the mouse stops too late
       new MutationObserver((_, me) => {
         if (!document.querySelector('#start.ready')) return;
@@ -262,8 +267,10 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     await hasty.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
     await pictures(hasty);
     ok(!(await hasty.$('#start[aria-busy]')), 'a click in the dark starts the game');
+    ok(!(await hasty.evaluate(() => window.notes)), 'a click in the dark starts the music');
     await hasty.mouse.click(300, 300);
     ok(await hasty.$('#start[aria-busy]'), 'after a click in the dark the next one does not start the game');
+    await hasty.waitForFunction(() => window.notes, null, { timeout: 5000 }).catch(() => ok(false, 'the game starts without its music'));
     await hasty.close();
 
     // who presses as soon as one can read it is heard at once, and comes in by himself when the rooms are there

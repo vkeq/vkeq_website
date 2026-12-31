@@ -14,7 +14,7 @@ import { createBursts } from './burst.js';
 import { createAction } from './action.js';
 import { REACH } from './stroke.js';
 import { createDeck } from './verses.js';
-import { askSounds, initAudio, prepareAudio, sfx, ambient, expect, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
+import { askSounds, initAudio, prepareAudio, wakeAudio, sfx, ambient, expect, toggleMusic, toggleSfx, audioPrefs } from './audio.js';
 import * as UI from './ui.js';
 import { labels } from './voxel.js';
 import { t, onLangChange } from './i18n.js';
@@ -225,9 +225,10 @@ export async function boot(title) {
   const wanted = new Promise((ok) => {
     press = async (e) => {
       title.hurry(); // first: making the sounds can take a moment
-      initAudio(); // now: a browser lets sounds begin only while it hears a finger
+      wakeAudio(); // now: a browser lets sounds begin only while it hears a finger
       if (dark && e.timeStamp < (await title.asked)) return void (dark = false); // nobody could read PRESS START yet: it has brought the lights, the next one starts
       title.pressed();
+      initAudio();
       ok();
     };
   });

@@ -2,7 +2,7 @@
 // - EVENTS: what each event is made of. A new sound is one more line in it
 // - PLACES, AIR, NOW_AND_THEN: what sounds all the time, by place and by room. ECHO: how each room answers
 // - the recordings come in packs: one for the hero and the interface, one for each room, one for the quests (scripts/sounds.mjs makes them)
-// The title screen is silent until somebody touches it, but the sounds of the hero are loaded there; the others after the first touch. What has not arrived yet is not heard: a late sound is worse than none.
+// The title screen is silent until somebody presses start, but the sounds of the hero are loaded there; the others after the first touch. What has not arrived yet is not heard: a late sound is worse than none.
 
 import { store } from './store.js';
 import { bytesOf } from './files.js';
@@ -155,12 +155,16 @@ function lowpass(frequency, to) {
   return f;
 }
 
-/** Call it at every touch: the browser lets sounds begin only then. What it returns is ready when they can be heard. */
-export function initAudio() {
+/** Call it at a touch: the browser lets sounds begin only then. What it returns is ready when they can be heard. */
+export function wakeAudio() {
   prepareAudio();
-  if (!ctx) return;
-  const on = ctx.state !== 'running' && ctx.resume(); // an iPhone also says "interrupted", after a call
-  if (!here) {
+  return ctx && ctx.state !== 'running' && ctx.resume(); // an iPhone also says "interrupted", after a call
+}
+
+/** The same, and from the first time on there are the music and the sounds of the place. Call it at every touch in the game. */
+export function initAudio() {
+  const on = wakeAudio();
+  if (ctx && !here) {
     document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
     enter('entrance');
     startMusic();
