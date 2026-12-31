@@ -369,6 +369,14 @@ const inFront = (seconds) => {
   return changes;
 };
 assert.deepEqual([() => 1 / 30, (c) => 0.05 / (c + 1)].map(inFront), [0, 1]);
+// and who presses in the middle of a try: the first picture he sees is the fine one for a battery saver, the one that helps for a slow machine
+const inTheMiddle = (seconds) => {
+  const trial = createTrial();
+  for (let i = 0; i < 30; i++) trial.watch(seconds(trial.coarser));
+  trial.watch(seconds(trial.coarser), 1 / 28);
+  return trial.coarser;
+};
+assert.deepEqual([() => 1 / 30, (c) => 0.05 / (c + 1)].map(inTheMiddle), [0, 1]);
 
 // the thumb that walks: the lower left part of the picture, on a phone held in both ways
 assert.deepEqual([[60, 760, 390, 844], [300, 760, 390, 844], [60, 300, 390, 844], [90, 250, 844, 390], [500, 250, 844, 390], [90, 60, 844, 390]].map((p) => forThumb(...p)), [true, false, false, true, false, false]);

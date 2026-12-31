@@ -258,7 +258,7 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     ok(!(await hasty.evaluate(() => window.late)), 'a click from before PRESS START arrives after it');
     await hasty.close();
 
-    // who presses as soon as it says so is heard at once, and comes in by himself when the rooms are there. The key is not the first stroke of the game too
+    // who presses as soon as it says so is heard at once, and comes in by himself when the rooms are there
     const early = await b.newPage();
     early.on('pageerror', (e) => ok(false, e.message));
     await early.addInitScript(() => {
@@ -295,14 +295,30 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     );
     await reader.goto(URL);
     await reader.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
-    await reader.waitForTimeout(600);
+    const pictures = () => reader.evaluate(async () => { for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame); }); // not a time: the first one of the game can take seconds here
+    await pictures();
     ok(!(await shut(reader)) && !(await reader.$('#intro.gone')), 'the game opens under the legal page one is reading');
+    await reader.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: true })); // he has gone to another tab
     await reader.click('#panel-close');
+    await pictures();
+    ok(!(await reader.$('#intro.gone')), 'the game opens in a tab nobody is looking at');
+    await reader.evaluate(() => delete document.hidden);
     await reader.waitForSelector('#intro.gone', { state: 'attached', timeout: 5000 }).catch(() => ok(false, 'the legal page is closed, and the game does not open'));
     await reader.close();
 
+    // when all is there the space bar opens the title, and is not the first stroke of the game too
     const p = await open({ viewport: { width: 1000, height: 640 } });
-    await start(p);
+    await p.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
+    await p.evaluate(() => {
+      document.activeElement.blur();
+      const { action } = window.__dungeon;
+      const own = action.swing;
+      window.strokes = 0;
+      action.swing = (...how) => (window.strokes++, own(...how));
+    });
+    await start(p, { key: ' ' });
+    const strokes = await p.evaluate(() => window.strokes);
+    ok(strokes === 1, `the space bar that opens the title strikes ${strokes - 1} times in the game too`);
 
     // a trackpad sends many small steps, a wheel few large ones
     const zoom = () => p.evaluate(() => window.__dungeon.view.zoom);

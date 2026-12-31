@@ -1,8 +1,8 @@
 // Enters the game from the first screen and waits until the camera has arrived. There the notice board opens by itself,
-// except on touch: there it stays shut and the first of the three hints appears. `leave: false` = with the board open.
-module.exports = async (p, { touch = false, leave = true } = {}) => {
+// except on touch: there it stays shut and the first of the three hints appears. `leave: false` = with the board open. `key` = what opens the title.
+module.exports = async (p, { touch = false, leave = true, key = 'Enter' } = {}) => {
   await p.waitForFunction(() => window.__dungeon, null, { timeout: 45000 });
-  await (touch ? p.tap('#start') : p.keyboard.press('Enter'));
+  await (touch ? p.tap('#start') : p.keyboard.press(key));
   if (touch) {
     await p.waitForFunction(() => !document.querySelector('#hint').hidden, null, { timeout: 15000 });
     if (leave) return;

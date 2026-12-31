@@ -682,8 +682,8 @@ export async function boot(title) {
     const time = timer.getElapsed();
     clock.value = time;
     if (title.covers && trial.over && frames) return; // nobody would see it
-    const still = pos.x === SPAWN.x && pos.z === SPAWN.z; // from the first step on, the picture never changes
-    const trying = still && !photo.pixelScale && !trial.over && !$('#sea');
+    // once the camera is down and the hero has taken a step, the picture never changes
+    const trying = (entering < 1 || (pos.x === SPAWN.x && pos.z === SPAWN.z)) && !photo.pixelScale && !trial.over && !$('#sea');
     if (trying && trial.watch(timer.getDelta(), title.covers ? 1 / 38 : 1 / 28)) resize(); // who is in the game already sees the picture change: only a slow one is worth it
 
     // ---- movement (keyboard has priority over click-to-walk) ----

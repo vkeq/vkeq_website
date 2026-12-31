@@ -233,7 +233,8 @@ export function createPainter(canvas, blank, still, tell) {
     say: (n) => ((words = n), (last = -1)),
     /** They blink fast, twice and a half a second: it was heard. */
     press: () => (heard ||= t),
-    cut: () => (cutting = true),
+    /** They shine again under the blade: a blink would be in its way. */
+    cut: () => ((cutting = true), (heard = NaN)),
   };
 }
 
