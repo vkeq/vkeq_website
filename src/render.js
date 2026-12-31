@@ -561,11 +561,12 @@ export function createEngine(canvas) {
     if (gl.isContextLost()) return false; // see prepare()
     if (sent && gl.getSyncParameter(sent, gl.SYNC_STATUS) === gl.UNSIGNALED) return true;
     const [now, fresh, all] = [new Set(), new Set(), []];
+    const made = new Set(renderer.info.programs.filter((p) => p.isReady())); // each is asked once: in some browsers a question to the card takes time
     let more = false;
     scene.traverseVisible((o) => {
       if (!o.material || drawn.has(o)) return;
       const programs = [o.material].flat().flatMap((m) => [...(renderer.properties.get(m).programs?.values() ?? [])]).filter((p) => !drawn.has(p) && !fresh.has(p));
-      if (programs.some((p) => !p.isReady()) || (programs.length && fresh.size > 5)) return (more = true);
+      if (!programs.every((p) => made.has(p)) || (programs.length && fresh.size > 5)) return (more = true);
       programs.forEach((p) => fresh.add(p));
       now.add(o);
     });

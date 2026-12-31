@@ -26,7 +26,7 @@ its short side: `pixelSize` in render.js) with outlines, steps of light, real sh
   by the MENU entry and by the address `/#privacy`). Mailbox and profiles are written there too, not read from content.json.
 - `src/title.js` + `src/title/` – the title screen and the entry of the page: it draws the treasury in the dark, then asks for the game (`import('./main.js')`,
   `boot(title)`). The game says how far it is: `title.light(n)` (two lanterns, two torches, the chest), then `title.is('ready')`, or `'broken'` (something did not
-  arrive), or `'unable'` (no WebGL 2). PRESS START comes when the walls and the hero are there; the rooms are made behind it, with `await rest()` in `boot()` after each
+  arrive: a key or a touch anywhere loads the page again), or `'unable'` (no WebGL 2). PRESS START comes when the walls and the hero are there; the rooms are made behind it, with `await rest()` in `boot()` after each
   long piece of work: a finger is heard, and the graphics card begins with the programs of what is new (`engine.prepare`), many at once. No room is made later than
   that: while one plays nothing stops. Who presses before the end is heard at once (`title.pressed()`, the words blink) and comes in when all is there. A touch from before
   one could read PRESS START (`title.asked`) starts nothing: it brings all the lights at once (`title.hurry()`), and the words. Then the next one opens the title:
@@ -211,7 +211,7 @@ Shaders are template strings: no backticks in their comments.
 Everything is drawn once under the title screen, so nothing is compiled later: build things at the start, hide them, show them when needed. A first time costs a slow
 card much more than the next ones, and the same card draws the title: `rest()` gives it a few new things after each piece of work (`engine.rehearse`), and at the end
 comes the whole picture (`engine.warm`). So the card has a thing before `boot()` is over: whoever changes it after that says `needsUpdate`, as in the game.
-Whatever else draws while the title is up comes after `await ready()` in `boot()`: a program used before the card has made it stops the whole page, and PRESS START
+Whatever else draws while the title is up comes after the first `await ready(…)` in `boot()`: a program used before the card has made it stops the whole page, and PRESS START
 does not answer. A new kind of thing that casts a shadow needs its stand-in in `casters` (render.js).
 
 ## What keeps it readable

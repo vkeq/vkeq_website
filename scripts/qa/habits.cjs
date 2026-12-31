@@ -305,6 +305,23 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     await early.waitForFunction(() => !document.querySelector('#title') && window.__dungeon.renderer.info.render.frame > 9, null, { timeout: 30000 });
     await early.close();
 
+    // twice nothing arrives, then a room cannot be made: every time the title says to try again, and a key does, or a click anywhere
+    const broken = await b.newPage();
+    await broken.addInitScript(() => {
+      window.visit = sessionStorage.visit = +(sessionStorage.visit ?? 0) + 1;
+      if (window.visit < 3) window.fetch = () => Promise.reject(new Error('no connection'));
+      if (window.visit === 3) Object.defineProperty(window, '__dungeon', { set() { throw new Error('a room cannot be made'); } });
+    });
+    await broken.goto(URL);
+    const [enter, click] = [() => broken.keyboard.press('Enter'), () => broken.mouse.click(300, 300)];
+    for (const [n, what, again] of [[1, 'nothing arrives: Enter', enter], [2, 'nothing arrives: a click', click], [3, 'a room is not made: Enter', enter]]) {
+      await broken.waitForFunction((n) => window.visit === n && document.querySelector('#start.broken'), n, { timeout: 45000 }).catch(() => ok(false, `visit ${n}: the title does not say to try again`));
+      await again();
+      await broken.waitForFunction((n) => window.visit > n, n, { timeout: 5000 }).catch(() => ok(false, `${what} does not try again`));
+    }
+    await broken.waitForFunction(() => window.__dungeon, null, { timeout: 45000 }).catch(() => ok(false, 'the page is loaded again, and the game does not come'));
+    await broken.close();
+
     // and who reads a legal page after that finds the title where it was: the game waits until the page is closed
     const reader = await b.newPage();
     reader.on('pageerror', (e) => ok(false, e.message));

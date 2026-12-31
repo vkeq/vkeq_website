@@ -110,14 +110,14 @@ let open; // the sea: a promise, done when it has gone
 function speak() {
   start.className = state;
   start.textContent = t({ loading: 'introLoading', ready: 'introStart', broken: 'introBroken', unable: 'introUnable' }[state]);
-  tell('say', state === 'ready' ? LANGS.indexOf(getLang()) : -1);
+  tell('say', shown && state === 'ready' ? LANGS.indexOf(getLang()) : -1); // or it would say that one can read them, where nobody sees them
   intro.classList.toggle('plain', !shown && state !== 'loading');
   if (shown || state !== 'loading') open ??= openSea();
 }
 speak();
 onLangChange(speak);
 addEventListener('keydown', (e) => e.key === 'Tab' && intro.classList.add('keys')); // only then a frame around the words says where one is
-start.addEventListener('click', () => ['broken', 'unable'].includes(state) && location.reload());
+intro.addEventListener('click', (e) => ['broken', 'unable'].includes(state) && !e.target.closest('.intro-foot') && location.reload());
 start.addEventListener('animationend', () => asks(performance.now())); // the plain words can be read: for a second style.css has kept them dark
 
 /** What the game knows of the title. */
@@ -132,9 +132,9 @@ const title = {
   light: (n) => tell('light', n),
   /** When one could read PRESS START for the first time, in the clock of the page. */
   asked,
-  /** Somebody touches it, or presses a key: all the lights come on at once, and the words. If it says to try again, it does. */
+  /** Somebody touches it, or presses a key: all the lights come on at once, and the words. If it says to try again, it does, and answers true. */
   hurry() {
-    if (state === 'broken') return location.reload();
+    if (state === 'broken') return location.reload(), true;
     tell('hurry');
     const now = performance.now();
     setTimeout(() => asks(now), 1000); // whatever happens to who draws it
@@ -144,6 +144,7 @@ const title = {
     state = now;
     start.ariaBusy = null;
     speak();
+    if (document.activeElement === document.body) start.focus(); // a key works at once, unless somebody is about to answer the question with the keyboard
     if (device.touch) setTimeout(() => [wide, tall].forEach((src) => (new Image().src = src)), 2000); // for who turns the phone: after the sounds of the stroke, which are on their way
   },
   /** Somebody has pressed start: the words say that it was heard, until the game is all there. */

@@ -50,8 +50,8 @@ const TWICE = 250; // milliseconds between two presses of the same direction: a 
 const FLOOR_SOUND = { entrance: 'stone', bio: 'wood', treasury: 'gold', social: 'crystal', shrine: 'grass' }; // the others are of stone
 
 const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
-/** Between two long pieces of work: the title screen is drawn, a finger is heard (it takes some milliseconds to come through). A page that nobody looks at has no frames to wait for. */
-const breathe = () => Promise.race([new Promise((done) => requestAnimationFrame(() => setTimeout(done, 8))), wait(0.1)]);
+/** Between two long pieces of work: the title screen is drawn, a finger is heard (it takes some milliseconds to come through; not after the press that starts the game). A page that nobody looks at has no frames to wait for. */
+const breathe = () => Promise.race([new Promise((done) => requestAnimationFrame(() => setTimeout(done, $('#start').ariaBusy ? 8 : 24))), wait(0.1)]);
 
 /** Makes the game, behind the title screen: see `title` in title.js. */
 export async function boot(title) {
@@ -123,8 +123,8 @@ export async function boot(title) {
   title.light(5);
   /** Between two long pieces of work: the card begins to make the programs of what is new, draws a few things for the first time, and see breathe() */
   const rest = () => (engine.prepare(scene), engine.rehearse(scene, camera), breathe());
-  /** Before drawing, also until they are all made, but not for ever: some cards take their time. Meanwhile the title goes on, and who presses start is heard. */
-  const ready = async (all = engine.ready) => {
+  /** The same, until `all` says that it is done, but not for ever: some cards take their time. Meanwhile the title goes on, and who presses start is heard. */
+  const ready = async (all) => {
     await rest();
     for (let n = 0; n < 200 && !all(); n++) await breathe();
   };
@@ -217,14 +217,12 @@ export async function boot(title) {
   // The rooms are made behind the title, while one reads it. Who presses before they are all there is heard at once, and comes in as soon as they are.
   await rest();
   title.is('ready');
-  const button = $('#start');
-  if (document.activeElement === document.body) button.focus(); // or somebody is about to answer the question with the keyboard
   let started = false;
   let dark = true;
   let press;
   const wanted = new Promise((ok) => {
     press = async (e) => {
-      title.hurry(); // first: making the sounds can take a moment
+      if (title.hurry()) return; // first: making the sounds can take a moment
       wakeAudio(); // now: a browser lets sounds begin only while it hears a finger
       if (dark && e.timeStamp < (await title.asked)) return void (dark = false); // nobody could read PRESS START yet: it has brought the lights, the next one starts
       title.pressed();
@@ -284,7 +282,7 @@ export async function boot(title) {
   marker.rotation.z = Math.PI / 4;
   marker.visible = false;
   scene.add(marker);
-  await ready();
+  await ready(() => (engine.rehearse(scene, camera), engine.ready())); // it tries those that are made, while it makes the others
 
   engine.settle(scene, (lamp, x, z) => sees(grid, lamp.x, lamp.z, x, z));
   // phones take the graphics away from a page left in the background: three.js brings all back but what is drawn only once
