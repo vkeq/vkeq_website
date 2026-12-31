@@ -51,7 +51,8 @@ Il logo è disegnato in due mappe di pixel, 16x16 e 32x32, in `scripts/icons.mjs
 
 La schermata del titolo ha due disegni: `wide`, per PC, tablet in orizzontale e telefono girato, e `tall`, per gli schermi in piedi. Sono fotografie del
 gioco vero ridipinte pixel per pixel da `scripts/title/`: se la Sala del Tesoro cambia, `npm run title` li rifà. Il titolo resta in inglese in tutte e due le
-lingue. Le luci si accendono mentre il gioco carica, l'ultima è quella del forziere: da lì in poi si può premere start.
+lingue. Le luci si accendono mentre il gioco carica, l'ultima è quella del forziere: subito dopo si legge PRESS START. A quel punto sono pronti i muri e il
+ninja; le stanze si costruiscono dietro il disegno, e chi preme prima che siano finite viene sentito ed entra da solo appena lo sono.
 
 Titolo e descrizione delle anteprime (Discord, Telegram, X...) sono nei tag in cima a `index.html`. L'immagine viene letta
 da GitHub, dal ramo `main`: così resta valida anche quando il gioco cambia dominio. Le chat ricordano un'immagine dal suo
