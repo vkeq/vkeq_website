@@ -1,5 +1,5 @@
 // Habits of real people that broke something once: a tap that closes a panel, a key held down, a trackpad, a window that
-// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once, a tap before PRESS START and two on it.
+// changes size, Tab inside a panel, the language changed while reading, a tap beside a wall, a chest pressed twice or left at once, a tap before PRESS START and two on it, coming from the home.
 // Needs the dev server (npm run dev). Usage: node scripts/qa/habits.cjs [phone,desk]
 const { chromium, devices } = require('playwright');
 const start = require('../start.cjs');
@@ -9,17 +9,22 @@ let bad = 0;
 const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const open = async (dev) => {
+  const open = async (dev, from = '') => {
     const ctx = await b.newContext(dev);
     await ctx.addInitScript(() => {
       localStorage.setItem('vkeq-cookies', 'no');
       window.__taps = [];
       addEventListener('pointerup', (e) => window.__taps.push(e.timeStamp), true);
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+        if (/webgl/.test(kind)) window.__under ??= !!document.querySelector('#sea');
+        return get.call(this, kind, ...more);
+      };
     });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => ok(false, e.message));
     p.on('console', (m) => m.type() === 'error' && ok(false, m.text()));
-    await p.goto(URL);
+    await p.goto(URL + from);
     await p.waitForSelector('#start.ready', { timeout: 45000 });
     return p;
   };
@@ -54,7 +59,8 @@ const ok = (test, what) => (test ? 0 : (bad++, console.log('FAIL ' + what)));
     const quiet = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1, reducedMotion: 'reduce' });
     await enterTwice(quiet, 195, 330);
     await quiet.context().close();
-    const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
+    const p = await open({ ...devices['iPhone 13'], deviceScaleFactor: 1 }, '#sea');
+    ok(await p.evaluate(() => !location.hash && window.__under === false), 'the 3D starts while the sea of the home is opening, and stops it halfway');
     const menu = await middle(p, '#btn-menu');
     await enterTwice(p, ...(await middle(p, '#btn-sfx'))); // where the menu will be, the title screen has a flag
     ok(!(await p.$('#btn-sfx.off')), 'the tap that enters the game also presses the key below it');

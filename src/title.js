@@ -57,8 +57,8 @@ function hear(news) {
 function see(yes) {
   shown = yes;
   canvas.style.visibility = yes ? '' : 'hidden';
-  if (yes) requestAnimationFrame(() => setTimeout(arrived));
   speak();
+  if (yes) open.then(() => requestAnimationFrame(() => setTimeout(arrived)));
 }
 function end() {
   worker?.terminate();
@@ -103,13 +103,13 @@ strip.observe(foot);
 
 // ---------------- what it says ----------------
 let state = 'loading';
-let open = false;
+let open; // the sea: a promise, done when it has gone
 function speak() {
   start.className = state;
   start.textContent = t({ loading: 'introLoading', ready: 'introStart', broken: 'introBroken', unable: 'introUnable' }[state]);
   tell('say', state === 'ready' ? LANGS.indexOf(getLang()) : -1);
   intro.classList.toggle('plain', !shown && state !== 'loading');
-  if (!open && (shown || state !== 'loading')) (open = true), openSea();
+  if (shown || state !== 'loading') open ??= openSea();
 }
 speak();
 onLangChange(speak);
@@ -118,7 +118,7 @@ start.addEventListener('click', () => ['broken', 'unable'].includes(state) && lo
 
 /** What the game knows of the title. */
 const title = {
-  /** Its first picture is on the screen. */
+  /** Its first picture is on the screen, with no sea over it. */
   drawn: new Promise((ok) => (arrived = ok)),
   /** The picture hides all that is behind it: until the line of the blade has passed. */
   get covers() {

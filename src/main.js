@@ -64,7 +64,7 @@ export async function boot(title) {
   const [kit] = await Promise.all([
     loadKit().catch((e) => console.error(e)),
     Promise.race([Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('600 16px "Pixelify Sans"')]), wait(2.5)]).catch(() => {}),
-    Promise.race([title.drawn, wait(1)]), // the 3D keeps the whole browser busy, and nobody would see the lights come on
+    Promise.race([title.drawn, wait(2)]), // the 3D keeps the whole browser busy: nobody would see the lights come on, and the sea would stay half open
   ]);
   const canvas = $('#game');
   let engine = null;
