@@ -472,6 +472,19 @@ export function createEngine(canvas) {
     for (const l of lamps) l.visible = false;
   }
 
+  function solids(scene, camera) {
+    camera.layers.enableAll();
+    camera.layers.disable(LAYER.effect);
+    renderer.setRenderTarget(shapes);
+    renderer.clear();
+    renderer.render(scene, camera);
+  }
+  function effects(scene, camera) {
+    camera.layers.set(LAYER.effect);
+    renderer.render(scene, camera);
+    camera.layers.enableAll();
+  }
+
   let own = null;
   let turn = 0;
   const stood = new THREE.Vector3(NaN); // where the hero was when his shadow was drawn
@@ -494,11 +507,7 @@ export function createEngine(canvas) {
     }
 
     // 1
-    camera.layers.enableAll();
-    camera.layers.disable(LAYER.effect);
-    renderer.setRenderTarget(shapes);
-    renderer.clear();
-    renderer.render(scene, camera);
+    solids(scene, camera);
 
     // 2
     const k = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -517,9 +526,7 @@ export function createEngine(canvas) {
     full(light, picture);
 
     // 3
-    camera.layers.set(LAYER.effect);
-    renderer.render(scene, camera);
-    camera.layers.enableAll();
+    effects(scene, camera);
     scene.matrixWorldAutoUpdate = true;
     forget(gl.DEPTH_ATTACHMENT);
 
@@ -543,11 +550,51 @@ export function createEngine(canvas) {
     stats.triangles = renderer.info.render.triangles;
   }
 
+  // ---- the first time
+  const drawn = new WeakSet(); // things, and programs, that the card has drawn once
+  let sent = null; // tells when it has done the last ones
+  /**
+   * The first picture with a new kind of thing in it takes a card many times longer than the others, and the same card draws the title screen. So while the rooms are
+   * made it gets a few things at a time, and the title goes on moving. Draws the next ones whose programs are made, if the last are done. Are there others?
+   */
+  function rehearse(scene, camera) {
+    if (gl.isContextLost()) return false; // see prepare()
+    if (sent && gl.getSyncParameter(sent, gl.SYNC_STATUS) === gl.UNSIGNALED) return true;
+    const [now, fresh, all] = [new Set(), new Set(), []];
+    let more = false;
+    scene.traverseVisible((o) => {
+      if (!o.material || drawn.has(o)) return;
+      const programs = [o.material].flat().flatMap((m) => [...(renderer.properties.get(m).programs?.values() ?? [])]).filter((p) => !drawn.has(p) && !fresh.has(p));
+      if (programs.some((p) => !p.isReady()) || (programs.length && fresh.size > 5)) return (more = true);
+      programs.forEach((p) => fresh.add(p));
+      now.add(o);
+    });
+    if (!now.size) return more;
+    scene.traverse((o) => {
+      all.push([o, o.layers.mask, o.frustumCulled]);
+      now.has(o) ? (o.frustumCulled = false) : (o.layers.mask = 0);
+    });
+    const sky = scene.background;
+    scene.background = null;
+    scene.matrixWorldAutoUpdate = renderer.sortObjects = false; // it does not matter where they are, and to sort them three.js would measure for good what is not finished yet
+    solids(scene, camera);
+    renderer.setRenderTarget(picture);
+    effects(scene, camera);
+    scene.matrixWorldAutoUpdate = renderer.sortObjects = true;
+    scene.background = sky;
+    for (const [o, mask, culled] of all) (o.layers.mask = mask), (o.frustumCulled = culled);
+    for (const it of [...now, ...fresh]) drawn.add(it);
+    sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return true;
+  }
+
   return {
     renderer,
     stats,
     resize,
     render,
+    rehearse,
     look: { light: u, end: end.uniforms },
     /** Asks the card for the programs of all that is there by now: it makes them, more than one at a time, while we do something else. */
     prepare(scene) {

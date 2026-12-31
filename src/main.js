@@ -121,12 +121,12 @@ export async function boot(title) {
   const cut = createCutaway();
   const world = buildWorld(scene, grid, kit, cut);
   title.light(5);
-  /** Between two long pieces of work: the card begins to make the programs of what is new, and see breathe() */
-  const rest = () => (engine.prepare(scene), breathe());
+  /** Between two long pieces of work: the card begins to make the programs of what is new, draws a few things for the first time, and see breathe() */
+  const rest = () => (engine.prepare(scene), engine.rehearse(scene, camera), breathe());
   /** Before drawing, also until they are all made, but not for ever: some cards take their time. Meanwhile the title goes on, and who presses start is heard. */
-  const ready = async () => {
+  const ready = async (all = engine.ready) => {
     await rest();
-    for (let n = 0; n < 200 && !engine.ready(); n++) await breathe();
+    for (let n = 0; n < 200 && !all(); n++) await breathe();
   };
   await rest();
 
@@ -870,7 +870,7 @@ export async function boot(title) {
   const secrets = Object.entries(world.hidden);
   action.rehearse(true);
   for (const [, room] of secrets) room.visible = true;
-  await ready();
+  await ready(() => !engine.rehearse(scene, camera));
   engine.warm(scene, camera, player.root.position);
   action.rehearse(false);
   for (const [id, room] of secrets) room.visible = grid.knows({ to: id });
