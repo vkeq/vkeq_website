@@ -675,7 +675,7 @@ export async function boot(title) {
     const time = timer.getElapsed();
     clock.value = time;
     if (title.covers && trial.over && frames) return; // nobody would see it
-    const trying = !photo.pixelScale && !trial.over && !$('#sea');
+    const trying = !photo.pixelScale && !trial.over && !$('#sea') && !UI.isPanelOpen(); // behind a panel most frames are not drawn
     if (trying && trial.watch(timer.getDelta())) resize();
 
     // ---- movement (keyboard has priority over click-to-walk) ----
