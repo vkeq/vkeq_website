@@ -123,6 +123,11 @@ export async function boot(title) {
   title.light(5);
   /** Between two long pieces of work: the card begins to make the programs of what is new, and see breathe() */
   const rest = () => (engine.prepare(scene), breathe());
+  /** Before drawing, also until they are all made, but not for ever: some cards take their time. Meanwhile the title goes on, and who presses start is heard. */
+  const ready = async () => {
+    await rest();
+    for (let n = 0; n < 200 && !engine.ready(); n++) await breathe();
+  };
   await rest();
 
   const player = createPlayer(kit);
@@ -275,7 +280,7 @@ export async function boot(title) {
   marker.rotation.z = Math.PI / 4;
   marker.visible = false;
   scene.add(marker);
-  await rest();
+  await ready();
 
   engine.settle(scene, (lamp, x, z) => sees(grid, lamp.x, lamp.z, x, z));
   // phones take the graphics away from a page left in the background: three.js brings all back but what is drawn only once
@@ -861,7 +866,7 @@ export async function boot(title) {
   const secrets = Object.entries(world.hidden);
   action.rehearse(true);
   for (const [, room] of secrets) room.visible = true;
-  await rest();
+  await ready();
   engine.warm(scene, camera, player.root.position);
   action.rehearse(false);
   for (const [id, room] of secrets) room.visible = grid.knows({ to: id });

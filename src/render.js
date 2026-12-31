@@ -342,6 +342,14 @@ const caster = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   colorWrite: false,
 });
+// one of each kind of thing that casts a shadow: compile() does not know of overrideMaterial, and each kind has its own program
+const casters = new THREE.Group();
+{
+  const shape = new THREE.PlaneGeometry();
+  const tinted = new THREE.InstancedMesh(shape, caster, 1);
+  tinted.setColorAt(0, new THREE.Color());
+  casters.add(new THREE.Mesh(shape, caster), new THREE.SkinnedMesh(shape, caster), new THREE.InstancedMesh(shape, caster, 1), tinted);
+}
 const FLAT = 1 << LAYER.flat;
 const toMap = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const blind = new THREE.Camera(); // it sees no lamp: three.js would make its programs for so many of them, and then again when they do not count
@@ -546,6 +554,8 @@ export function createEngine(canvas) {
       adopt(scene);
       if (!gl.isContextLost()) renderer.compile(scene, blind); // a phone may have taken it away: then all is made again when it gives it back
     },
+    /** Are they all made? Who draws with one that is not stops the whole page until it is. A card that cannot tell says yes. */
+    ready: () => renderer.info.programs.every((program) => program.isReady()),
     /** Call once when everything is in its place. `sees(lamp, x, z)`: does the light of that lamp reach that tile? */
     settle(scene, sees) {
       adopt(scene);
@@ -568,6 +578,7 @@ export function createEngine(canvas) {
       light.fragmentShader = whole(LIGHT(level === 'high' ? 16 : 8));
       light.needsUpdate = true;
       for (quad.material of [light, bright, blur, end]) renderer.compile(quad, flatCamera);
+      renderer.compile(casters, flatCamera);
     },
   };
 }

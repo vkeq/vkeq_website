@@ -35,7 +35,7 @@ export function createSeals({ scene, kit, hero, bursts, props, quests, calm }) {
   if (over) door.open(true);
   else if (found.length) takeCoin(found.length, null, ALL, true, 'seal');
 
-  const finger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshBasicMaterial({ visible: false }));
+  const finger = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.ShaderMaterial({ visible: false }));
   const shape = new KitBatch(kit).add('seal', 0, 0, 0, { scale: 0.62 }).build();
   const gold = solid({ map: palette(), palette: true });
   const golden = () => {

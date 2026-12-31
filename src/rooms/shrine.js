@@ -329,7 +329,7 @@ export function buildShrine({ scene, world, grid, kit, bursts, actions }) {
   let turn = 0; // which of the strokes in `gleam` is the last one
   let rustle = null; // where and when grass begins to grow back
   const box = ([x, y, z, w, h, d]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.ShaderMaterial({ visible: false }));
     m.position.set(x, y, z);
     garden.add(m);
     return m;

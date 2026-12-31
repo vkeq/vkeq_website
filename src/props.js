@@ -19,7 +19,7 @@ export async function buildProps(scene, grid, world, kit, actions, quests, burst
   const secret = {}; // the interactables of the secret rooms, until they are found
   const made = {}; // what a room gives to the quest that lives in it (`life` in main.js)
   const updaters = [];
-  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  const hitMat = new THREE.ShaderMaterial({ visible: false });
 
   const ctx = {
     scene,

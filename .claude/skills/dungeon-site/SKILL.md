@@ -208,6 +208,8 @@ heaviest room. `forget()` throws away what will not be read again: on a phone it
 No NaN in shaders: no `pow` of a negative, no division without `max(d, 1e-4)`, `normalize(v + 1e-5)`, `smoothstep` with growing edges, peaks clamped.
 Shaders are template strings: no backticks in their comments.
 Everything is drawn once under the title screen (`engine.warm`), so nothing is compiled later: build things at the start, hide them, show them when needed.
+Whatever draws while the title is up comes after `await ready()` in `boot()`: a program used before the card has made it stops the whole page, and PRESS START
+does not answer. A new kind of thing that casts a shadow needs its stand-in in `casters` (render.js).
 
 ## What keeps it readable
 - Light must not cover the hero: paint light on a floor (brightness in alpha, peaks about 1.08) instead of adding it, and multiply light in the
